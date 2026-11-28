@@ -368,9 +368,18 @@ function playersOf(j,T){
 }
 /* The badges for the names in some lines of text ("M.Stafford", "A.St. Brown"). */
 function badgesFor(lines,P,TC){
-  var re=/\b[A-Z][a-z]?\.(?:St\. )?[A-Z][A-Za-z'\-]+/g, seen={}, out=[];
-  lines.forEach(function(l){var m;re.lastIndex=0;while((m=re.exec(l||""))){var t=m[0];if(seen[t])continue;seen[t]=1;
-    var c=P[nameKey(t)];if(!c||c.length!==1)continue;   /* unknown or ambiguous: no badge */
-    var tc=TC[c[0].team]||{};out.push({t:t,num:c[0].jersey,id:c[0].id,bg:tc.bg||"#1b1b1b",ink:tc.ink||"#fff"})}});
+  /* Names as ESPN writes them: short ("M.Stafford", "A.St. Brown") or, on some plays (often scores), full
+     ("Caleb Williams", "Amon-Ra St. Brown"), looked up as first initial + last name. In naming order. */
+  var SH=/\b[A-Z][a-z]?\.(?:St\. )?[A-Z][A-Za-z'\-]+/g,
+      FU=/\b([A-Z][a-z'\u2019]+(?:-[A-Z][a-z]+)?)\s+((?:St\. )?[A-Z][A-Za-z'\u2019\-]+(?: (?:Jr\.|Sr\.|II|III|IV))?)/g, seen={}, out=[];
+  lines.forEach(function(l){
+    var hits=[],m; l=l||"";
+    SH.lastIndex=0;while((m=SH.exec(l)))hits.push({i:m.index,t:m[0],k:nameKey(m[0])});
+    FU.lastIndex=0;while((m=FU.exec(l)))hits.push({i:m.index,t:m[0],k:nameKey(m[1].charAt(0)+m[2].replace(/ (Jr\.|Sr\.|II|III|IV)$/,""))});
+    hits.sort(function(a,b){return a.i-b.i}).forEach(function(h){
+      if(seen[h.t])return;seen[h.t]=1;
+      var c=P[h.k];if(!c||c.length!==1)return;   /* unknown or ambiguous: no badge */
+      var tc=TC[c[0].team]||{};out.push({t:h.t,num:c[0].jersey,id:c[0].id,bg:tc.bg||"#1b1b1b",ink:tc.ink||"#fff"})});
+  });
   return out;
 }
