@@ -34,6 +34,27 @@ The checks SHALL run automatically after every push, and a red result SHALL bloc
 - **WHEN** the automatic checks are red on the latest commit
 - **THEN** nothing goes live until they are green
 
+### Requirement: The owner does not review code
+The owner SHALL NOT be asked to read or approve code, diffs or pull requests. He approves behaviour only: the rules in the spec change, the differences from "known good", and what he sees on beta. Code quality is the job of the checks and the independent review. Checked by: by eye.
+
+#### Scenario: Going live
+- **WHEN** a batch is ready to go live
+- **THEN** the owner is shown rules and differences in plain words, never code
+
+### Requirement: Independent code review at go-live
+Before going live, a separate reviewer agent that did not write the changes SHALL review all code changed since the last go-live: bugs, edge cases, conflicts with the specs, leftover debug code, duplication, beta and lab copies out of step, and missing `?v=` bumps. Every finding is fixed on beta, or explained to the owner in plain words if it needs his decision. Checked by: by eye.
+
+#### Scenario: The reviewer finds a bug
+- **WHEN** the review finds a bug the tests missed
+- **THEN** it is fixed on beta, a test is added where possible, and the gate runs again
+
+### Requirement: Every script must load
+Every JavaScript file in production, beta and lab SHALL pass a syntax check in the automatic checks, so a broken file can never go live. Checked by: GitHub checks.
+
+#### Scenario: A typo in a script
+- **WHEN** a pushed script has a syntax error
+- **THEN** the automatic checks turn red
+
 ### Requirement: Game-day hotfix
 If production breaks during a game, a fix SHALL be allowed straight to production once the play, delay and UI checks pass; the spec catches up at the next go-live. Checked by: by eye.
 

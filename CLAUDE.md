@@ -46,9 +46,10 @@ Lab changes get no note; if an experiment becomes beta, add one line for it.
 1. **Write the spec change.** Turn the running note into the OpenSpec change: rename `next-release` to a short name for the batch, finish `proposal.md`, add spec deltas for every rule that is new or changed (`## ADDED` / `## MODIFIED` with the full requirement, each with a scenario and a "Checked by:" line), a short `tasks.md`. `openspec validate <name> --strict` must pass. Show the owner the rules in plain words; he approves.
 2. **Run `./scripts/golive.sh`.** It brings beta into the root files and runs the play, delay and UI checks. Errors, delay failures and UI flags are fixed on beta first.
 3. **Explain every difference from "known good"** that golive.sh lists, in plain words ("punt returns now say −5 yd return"). The owner confirms each is intended. Anything he didn't ask for is fixed on beta, and the gate runs again.
-4. **New rules get a test where possible** (play check fixtures, `tests/delay.js`, `tests/ui.js`); otherwise "Checked by: by eye".
-5. **The automatic GitHub checks must be green** on the latest commit.
-6. Then: `node tests/run.js --accept`, `openspec archive <name> -y`, commit the root files, `tests/golden.json` and `openspec/`, push.
+4. **Independent code review.** Start a separate reviewer agent (fresh context, did not write the changes) on what's about to go live: after golive.sh, `git diff -- '*.js' index.html` shows beta's work against production. Give it the specs too. It looks for bugs, edge cases, spec conflicts, debug leftovers, duplication, beta/lab copies out of step and missing `?v=` bumps. Fix findings on beta; tell the owner only what needs his decision, in plain words.
+5. **New rules get a test where possible** (play check fixtures, `tests/delay.js`, `tests/ui.js`); otherwise "Checked by: by eye".
+6. **The automatic GitHub checks must be green** on the latest commit.
+7. Then: `node tests/run.js --accept`, `openspec archive <name> -y`, commit the root files, `tests/golden.json` and `openspec/`, push.
 
 ### Game-day hotfix
 If production breaks during a game: fix the root files, run the play, delay and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
@@ -62,7 +63,8 @@ All need the repo served: `python3 -m http.server 8765` (from the repo).
 - `tests/fixtures.json` is built by `tests/build_fixtures.py` from a season dump (outside the repo). Add synthetic cases there for new edge cases.
 
 ## Rules for agents
-- Make small and medium changes directly. Use helper agents only for big batches, and skip separate reviewer passes (tests plus the owner on beta replace them).
+- **The owner does not review code.** Never show him code or diffs, never open pull requests; push straight to `main` (beta folder, or root files once approved). He judges behaviour; quality is on you, the checks and the go-live review, so hold a high bar.
+- Make small and medium changes directly. Use helper agents only for big batches. No reviewer passes on the beta loop; the one independent review happens at go-live.
 - Keep reports to a few lines: what changed, beta link, anything to decide. No recaps. Don't mention the 2D fallback; it is maintained silently.
 - A new rule from the owner goes in the running note now and into a spec at go-live, never only into this guide.
 - ESPN can't be reached from the sandbox. To fetch live data, push a temporary workflow to the `scrape-debug` branch (see git history), read the result, then reset: `git push -f origin main:scrape-debug`.

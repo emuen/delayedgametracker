@@ -26,6 +26,8 @@ jobs:
           npx playwright install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           echo "THREE_JS=$RUNNER_TEMP/tools/node_modules/three/build/three.min.js" >> "$GITHUB_ENV"
+      - name: Every script loads (syntax check)
+        run: for f in *.js beta/*.js lab/*.js tests/*.js; do [ -f "$f" ] && node --check "$f"; done
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
