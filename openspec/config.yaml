@@ -1,0 +1,46 @@
+schema: spec-driven
+
+context: |
+  Delay Booth: a personal NFL tracker page held back by the user's delay. The owner is a
+  product manager, not a coder: write proposals and specs in plain words he can approve.
+  Most important rule: never show anything ahead of the delay (spec delay-and-spoilers).
+  Lab and beta changes need no spec; specs are written at go-live from the running note
+  in changes/next-release/proposal.md. See CLAUDE.md, "Going live".
+
+rules:
+  specs:
+    - End every requirement's description with "Checked by:" and the check (play check, delay check, UI check, GitHub checks, or by eye)
+    - Describe what the user sees, not code
+  proposal:
+    - Keep it short; one line per change in What Changes
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

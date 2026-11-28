@@ -1,0 +1,47 @@
+name: Checks
+# Runs the play, delay and UI checks after every push. A red result blocks going live
+# (spec: openspec/specs/environments-and-release).
+on:
+  push:
+    paths-ignore: [players.json, crews.json]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_PATH: ${{ runner.temp }}/tools/node_modules
+      THREE_JS: ${{ runner.temp }}/tools/node_modules/three/build/three.min.js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          npm init -y >/dev/null
+          npm i -s playwright three@0.128.0
+          npx playwright install --with-deps chromium
+      - name: Serve the site
+        run: |
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          sleep 1
+      - name: Play check (production files vs known good)
+        run: node tests/run.js --strict
+      - name: Delay check (production)
+        if: always()
+        run: node tests/delay.js
+      - name: Delay check (beta)
+        if: always()
+        run: node tests/delay.js beta
+      - name: UI check (production)
+        if: always()
+        run: node tests/ui.js
+      - name: UI check (beta)
+        if: always()
+        run: node tests/ui.js beta

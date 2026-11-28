@@ -1,0 +1,41 @@
+# Spec Delta
+
+## Purpose
+The info box tells the user in plain words what happened on the play shown, and the chips label results on the chart. Both must be quick to read on a phone during a game.
+
+## ADDED Requirements
+
+### Requirement: Info box placement
+The info box SHALL sit fixed at the top of the chart with no pointer to the play. Checked by: by eye.
+
+#### Scenario: Stepping through plays
+- **WHEN** the user steps from one play to the next
+- **THEN** the info box stays in the same place
+
+### Requirement: Plain words with bold key words
+The info box SHALL use plain words, with key words in bold in the normal text colour. Result text SHALL never be coloured; team colours are only for team identity. Checked by: play check (text), by eye (styling).
+
+#### Scenario: A sack
+- **WHEN** a sack is shown
+- **THEN** the key words are bold in the normal text colour, not red
+
+### Requirement: Short chips with a true minus sign
+Chips on the chart SHALL use short words, for example "18 yds", "−5 yd return", "TD, 92 yds", "FLAG DAL, 5 yds", "Fair catch", "Kneel". Negative numbers use a true minus sign (−), not a hyphen. Checked by: play check.
+
+#### Scenario: A loss on a return
+- **WHEN** a return loses 5 yards
+- **THEN** the chip reads "−5 yd return" with a true minus sign
+
+### Requirement: Fixed size with room for photo cards
+The info box SHALL keep one size on every play, always leaving room for two player photo cards to its right; a third card shares that room. Players appear as number plates in the text. Checked by: by eye.
+
+#### Scenario: Plays of different length
+- **WHEN** the user steps from a short play text to a long one
+- **THEN** the info box does not change size
+
+### Requirement: Enough time to read
+Each play's result SHALL stay on screen long enough to read before the next play replaces it. Checked by: play check (hold time).
+
+#### Scenario: Live animation of a play
+- **WHEN** a play has finished animating
+- **THEN** its result holds on screen before anything else moves

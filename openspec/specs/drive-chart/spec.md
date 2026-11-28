@@ -1,0 +1,49 @@
+# drive-chart Specification
+
+## Purpose
+
+How a drive is drawn on the chart, so the user can see at a glance where the drive went, what changed hands and what counted.
+
+## Requirements
+
+### Requirement: Clean field markings
+The chart SHALL show a drive start stripe without a flag and a yellow line to gain, and SHALL NOT show a line of scrimmage or a resting football. Checked by: by eye (picture sheet).
+
+#### Scenario: Still picture of a drive
+- **WHEN** a drive's still picture is shown
+- **THEN** it has a start stripe and a yellow line to gain, and no line of scrimmage
+
+### Requirement: Lanes in a fixed order
+Each play SHALL have its own lane with fixed spacing, newest play nearest. On long drives older plays slide off the far side. Checked by: by eye (picture sheet).
+
+#### Scenario: A 15-play drive
+- **WHEN** a drive has more plays than fit
+- **THEN** the newest plays stay in view and the oldest slide off the far side
+
+### Requirement: One look for every change of possession
+Every change of possession SHALL get the same look: a red mark, the recovering team's colour, and a red banner naming it. Red is used only for this. Checked by: play check (banner text), by eye (drawing).
+
+#### Scenario: An interception
+- **WHEN** a pass is intercepted
+- **THEN** a red mark and a red banner name the interception, drawn in the intercepting team's colour
+
+### Requirement: Defensive scores in the scoring team's colour
+A defensive or special teams score SHALL be drawn in the scoring team's colour. Checked by: by eye (picture sheet).
+
+#### Scenario: Pick six
+- **WHEN** an interception is returned for a touchdown
+- **THEN** the return is drawn in the defence's team colour
+
+### Requirement: Plays wiped out by a penalty
+A play wiped out by a penalty SHALL animate as it happened, then be redrawn as the penalty; the wiped-out play does not stay on the chart. Checked by: play check (labels), by eye (animation).
+
+#### Scenario: Holding wipes out a long run
+- **WHEN** a 30-yard run is called back for holding
+- **THEN** the run animates, then the lane shows the holding penalty instead
+
+### Requirement: 3D picture with a flat fallback
+The chart SHALL be drawn in 3D, and fall back automatically to a flat drawing on phones that can't draw 3D, with the same information. Checked by: by eye (picture sheet in both modes).
+
+#### Scenario: A phone without 3D
+- **WHEN** 3D drawing is not available
+- **THEN** the flat chart shows the same drive with the same labels

@@ -1,15 +1,16 @@
 /* Fast regression check over tests/fixtures.json (one browser, no network).
    node tests/run.js            text check: info box, chips, banner, labels, drive caption per example; diff vs tests/golden.json
    node tests/run.js --accept   save this run as the new golden
+   node tests/run.js --strict   exit with code 1 on any change vs golden (errors always fail)
    node tests/run.js --shots [typeRegex] [--3d]   also write result frames + a contact sheet to tests/out/sheet.html
    Needs the repo served on :8765 (python3 -m http.server 8765). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/npm-tools/node_modules/playwright'); }
 const fs = require('fs'), path = require('path');
 const DIR = __dirname, REPO = path.join(DIR, '..'), OUT = path.join(DIR, 'out');
-const args = process.argv.slice(2), ACCEPT = args.includes('--accept'), SHOTS = args.includes('--shots'), USE3D = args.includes('--3d');
+const args = process.argv.slice(2), STRICT = args.includes('--strict'), ACCEPT = args.includes('--accept'), SHOTS = args.includes('--shots'), USE3D = args.includes('--3d');
 const filt = args.find(a => !a.startsWith('--')); const RX = filt ? new RegExp(filt) : null;
 const FX = JSON.parse(fs.readFileSync(path.join(DIR, 'fixtures.json'), 'utf8')).filter(f => !RX || RX.test(f.type));
-const THREE = '/home/claude/test3d/node_modules/three/build/three.min.js';
+const THREE = process.env.THREE_JS || '/home/claude/test3d/node_modules/three/build/three.min.js';
 fs.mkdirSync(path.join(OUT, 'img'), { recursive: true });
 
 const HARNESS = `(function(){
@@ -74,6 +75,7 @@ async function launch() {
   errs.forEach(([k, v]) => console.log('  ERROR ' + k + ': ' + v.err));
   if (ACCEPT || !gold) { const g = {}; for (const k in res) g[k] = strip(res[k]); fs.writeFileSync(gp, JSON.stringify(g, null, 1)); console.log('golden saved'); }
   if (SHOTS) sheet(res);
+  process.exitCode = errs.length || (STRICT && changed && !ACCEPT) ? 1 : 0;
 })();
 function strip(v) { if (!v) return v; const o = Object.assign({}, v); delete o.img; return o; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
