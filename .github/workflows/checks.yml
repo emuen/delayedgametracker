@@ -13,9 +13,6 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      NODE_PATH: ${{ runner.temp }}/tools/node_modules
-      THREE_JS: ${{ runner.temp }}/tools/node_modules/three/build/three.min.js
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +24,8 @@ jobs:
           npm init -y >/dev/null
           npm i -s playwright three@0.128.0
           npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          echo "THREE_JS=$RUNNER_TEMP/tools/node_modules/three/build/three.min.js" >> "$GITHUB_ENV"
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
