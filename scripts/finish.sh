@@ -1,6 +1,6 @@
 #!/bin/sh
 # Last step of going live: refuses to finish unless the independent review is recorded and every
-# finding has an outcome. Then saves the new "known good" and archives the change.
+# bug, risk and tidy finding has an outcome. Open craft findings are moved to the maintenance backlog. Then saves the new "known good" and archives the change.
 # Usage: ./scripts/finish.sh <change-name>     (commit and push afterwards; see CLAUDE.md)
 cd "$(dirname "$0")/.."
 name="$1"
@@ -9,6 +9,7 @@ review="$dir/review.md"
 [ -n "$name" ] && [ -d "$dir" ] || { echo "No change called '$name' in openspec/changes/"; exit 1; }
 [ -f "$review" ] || { echo "Stopped: no review record ($review). Run the golive-reviewer agent first."; exit 1; }
 grep -q '^Reviewed: ' "$review" || { echo "Stopped: $review has no 'Reviewed:' line."; exit 1; }
+python3 scripts/backlog.py "$review" "go-live $name"   # craft findings never block: they go to the backlog
 findings=$(grep -c '^### ' "$review")
 outcomes=$(grep -c '^- Outcome: ' "$review")
 open=$(grep -c '^- Outcome: open' "$review")
