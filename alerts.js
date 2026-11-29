@@ -11,7 +11,18 @@
    is under way (snap to settled result) and come out together right after: one chime, and each scoring chip shows a short line for 10 s.
    Tapping a chip replays the scoring drive (for a defensive score, the drive of the team that
    had the ball, which is where ESPN files that play). */
-var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:0,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null};
+var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:false,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null};
+/* Timings, in ms. The hold window and the live-animation margins run at game speed in a simulation. */
+var DOCK_POLL_MS=15000;         /* the scoreboard is read every 15 s (own name: all page scripts share one global scope) */
+var TICK_MS=1000;               /* the dock and the alert queue are checked every second */
+var HOLD_BEFORE_MS=8000;        /* an alert is held from this long before a play shows (its snap is coming) ... */
+var HOLD_AFTER_MS=2800;         /* ... until this long after (its result has settled) */
+var LIVE_LEAD_MS=500;           /* with the live animation on: held from just before its snap ... */
+var LIVE_TAIL_MS=1000;          /* ... until a moment after its result has settled */
+var KEEP_SNAPS_MS=900000+120000;   /* scoreboards kept: the longest delay (15 min) plus 2 min to spare */
+var SUMMARY_RETRY_MS=60000;     /* ESPN's play list can lag the scoreboard: a new score's play is looked for this long */
+var FLASH_MS=10000;             /* a scoring chip shows its line this long */
+var SIM_WINDOW_MS=75*60000;     /* simulation: other games kicking off this close to yours are replayed alongside */
 var DIVS=[["AFC East",["BUF","MIA","NE","NYJ"]],["AFC North",["BAL","CIN","CLE","PIT"]],["AFC South",["HOU","IND","JAX","TEN"]],["AFC West",["DEN","KC","LV","LAC"]],
   ["NFC East",["DAL","NYG","PHI","WSH"]],["NFC North",["CHI","DET","GB","MIN"]],["NFC South",["ATL","CAR","NO","TB"]],["NFC West",["ARI","LAR","SF","SEA"]]];
 /* Teams: "f" follow (default), "n" not interested (ticker, no alerts), "x" no spoilers (hidden). */
@@ -37,7 +48,7 @@ function dongEnqueue(j,p,o){
 }
 /* Due when your stream reaches it: live, your delay after the page first saw the score (so a changed
    delay moves it); simulated, when your game's clock reaches the scoring play. */
-function isDue(it,now){return it.gs!=null?it.gs<=DG.simCur:it.seenAt+S.delay*1000<=now}
+function isDue(it,now){return it.gs!=null?it.gs<=DG.simCur:Delay.isDue(it.seenAt,now)}
 /* The NFL's day (US Eastern), so a Sunday's early, late and night games are one slate. */
 function etDay(d){var x=new Date(d);if(isNaN(x))return "";try{return x.toLocaleDateString("en-CA",{timeZone:"America/New_York"})}catch(e){return x.toDateString()}}
 
@@ -70,7 +81,7 @@ function dongSimSetup(j){
   getJSON(API+"/scoreboard?dates="+yr+"&seasontype="+(ty||2)+"&week="+wk).then(function(sb){
     var evs=(sb.events||[]).filter(function(e){return String(e.id)!==String(S.pick)&&etDay(e.date)===day});
     DG.sim.events=evs;
-    ids=evs.filter(function(e){return Math.abs(Date.parse(e.date)-kick)<=75*60000}).map(function(e){return String(e.id)});
+    ids=evs.filter(function(e){return Math.abs(Date.parse(e.date)-kick)<=SIM_WINDOW_MS}).map(function(e){return String(e.id)});
     return Promise.all(ids.map(function(id){return getJSON(API+"/summary?event="+id).then(function(g){return g},function(){return null})}));
   }).then(function(gs){
     if(!DG.sim)return;
@@ -83,7 +94,8 @@ function dongSimSetup(j){
 /* Simulator jumped to another quarter: other games keep their loaded data; alerts start over, and
    scores already in the past at the new spot are marked seen (as at setup) once the main game is back. */
 function dongSimJump(){var keep=DG.sim;dongReset();DG.sim=keep;if(DG.sim)DG.sim.resync=true;dongClose&&dongClose();dockRender()}
-function dongSimNow(){if(!S.sum)return 0;var V=visibleIds(S.sum),p=V.plays[V.last];return p?gameSecs(p):0}
+/* Your game's clock as far as your stream has got (reads only: render() does the delay's bookkeeping). */
+function dongSimNow(){if(!S.sum)return 0;var V=Delay.visible(allPlays(S.sum),Date.now()),p=V.plays[V.last];return p?gameSecs(p):0}
 function simGame(e,ent,cur){
   var G=sbGame(e), ps=ent.plays, k=-1;
   for(var i=0;i<ps.length;i++){if(ps[i]._gs<=cur)k=i;else break}
@@ -124,9 +136,9 @@ function dongPollLive(){
     if(S.view!=="game")return;
     var now=Date.now(), games=(sb.events||[]).map(sbGame);
     DG.snaps.push({t:now,seq:++DG.seq,games:games});
-    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="post"&&!finalSafe(G.id))checkFinal(G.id,function(){DG.dockHtml="";dockRender()})});
-    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="in"&&G.id!==String(S.pick)&&gamePref(G.a.ab,G.h.ab)!=="x")fetchEarly(G.id,function(j){DG.sums[G.id]=DG.sums[G.id]||j;DG.dockHtml="";dockRender()})});
-    var cut=now-900000-120000, i=0; while(i<DG.snaps.length-1&&DG.snaps[i+1].t<cut&&DG.snaps[i+1].seq<=DG.dispSeq)i++;
+    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="post"&&!Delay.finalSafe(G.id))Delay.checkFinal(G.id,function(){DG.dockHtml="";dockRender()})});
+    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="in"&&G.id!==String(S.pick)&&gamePref(G.a.ab,G.h.ab)!=="x")Delay.fetchEarly(G.id,function(j){DG.sums[G.id]=DG.sums[G.id]||j;DG.dockHtml="";dockRender()})});
+    var cut=now-KEEP_SNAPS_MS, i=0; while(i<DG.snaps.length-1&&DG.snaps[i+1].t<cut&&DG.snaps[i+1].seq<=DG.dispSeq)i++;
     if(i>0)DG.snaps=DG.snaps.slice(i);
     var first=!DG.scores; DG.scores=DG.scores||{};
     games.forEach(function(G){
@@ -137,9 +149,11 @@ function dongPollLive(){
       var seenAt=DG.first[G.id];
       getJSON(API+"/summary?event="+G.id).then(function(j){
         DG.sums[G.id]=j; var found=false;
-        allPlays(j).forEach(function(p){var t=scoreTotal(p);if(isScore(p)&&t>prev&&t<=tot){found=true;dongEnqueue(j,p,{seenAt:seenAt,gid:G.id})}});
+        /* Any scoring play in the new range explains the rise (an extra point or two-point try too, so a try
+           doesn't make it download the summary again for a minute); only scores (not tries) get an alert. */
+        allPlays(j).forEach(function(p){var t=scoreTotal(p);if(!p.scoringPlay||t<=prev||t>tot)return;found=true;if(isScore(p))dongEnqueue(j,p,{seenAt:seenAt,gid:G.id})});
         /* ESPN's play list can lag the scoreboard a little: try again on the next check, for up to a minute. */
-        if((found||Date.now()-seenAt>60000)&&DG.scores[G.id]===prev){DG.scores[G.id]=tot;DG.first[G.id]=0}
+        if((found||Date.now()-seenAt>SUMMARY_RETRY_MS)&&DG.scores[G.id]===prev){DG.scores[G.id]=tot;DG.first[G.id]=0}
       }).catch(function(){});
     });
   }).catch(function(){});
@@ -149,7 +163,7 @@ function dongPollLive(){
    Called by setDelay(); the dock also notices a change by itself on its next tick. Lowering the delay
    during a freeze shortens it. Simulation follows your game's clock, so needs none of this. */
 function delayCheck(){
-  var d=S.delay*1000, was=DG.delayMs; DG.delayMs=d;
+  var d=Delay.ms(), was=DG.delayMs; DG.delayMs=d;
   if(was==null||was===d||SIM)return;
   if(DG.freeze)DG.freeze.until+=d-was;
   else if(d>was&&DG.shown)DG.freeze={D:DG.shown,until:Date.now()+d-was};
@@ -164,18 +178,19 @@ function dispGames(now){
 }
 function dispLive(now){
   if(!DG.snaps.length)return null;
-  var cut=now-S.delay*1000, cur=null;
-  for(var i=DG.snaps.length-1;i>=0;i--){if(DG.snaps[i].t<=cut){if(DG.snaps[i].seq>DG.dispSeq)DG.dispSeq=DG.snaps[i].seq;break}}
+  /* Never backwards: the newest due scoreboard moves dispSeq on, and the one at dispSeq is shown. */
+  var due=Delay.newestDue(DG.snaps,now), cur=null;
+  if(due&&due.seq>DG.dispSeq)DG.dispSeq=due.seq;
   DG.snaps.forEach(function(sn){if(sn.seq===DG.dispSeq)cur=sn});
   if(cur)return {games:cur.games};
   /* Just opened: nothing collected is old enough yet. Live games show how they stood one delay ago,
-     from their play-by-play (EARLY), finished games show Final once it's known they ended at least your
-     delay ago (finalSafe); the rest say "Syncing…" for now. A game that ended less than your delay ago
+     from their play-by-play (Delay.early), finished games show Final once it's known they ended at least your
+     delay ago (Delay.finalSafe); the rest say "Syncing…" for now. A game that ended less than your delay ago
      is still live on your stream: it syncs like the live ones (not dimmed, not moved to the end). */
   return {games:DG.snaps[DG.snaps.length-1].games.map(function(G){
-    if(G.state==="post"&&finalSafe(G.id)){var y=JSON.parse(JSON.stringify(G));y.early=true;return y}
+    if(G.state==="post"&&Delay.finalSafe(G.id)){var y=JSON.parse(JSON.stringify(G));y.early=true;return y}
     if(G.state==="post"){var z=JSON.parse(JSON.stringify(G));z.state="in";z.name="";z.detail="";return z}
-    var E=earlyOf(G.id); if(G.state!=="in"||!E)return G;
+    var E=Delay.early(G.id); if(G.state!=="in"||!E)return G;
     var x=JSON.parse(JSON.stringify(G)); x.a.score=E.a; x.h.score=E.h; x.period=E.period; x.clock=E.clock; x.pos=E.pos;
     x.name=""; x.detail=""; x.rz=false; x.to=""; x.early=true; return x;
   }),sync:true};
@@ -195,19 +210,25 @@ function isBig(P){
   if(/touchdown/i.test(ty)||(P.scoringPlay&&/TOUCHDOWN/.test(t)))return true;
   return !isKick(P)&&typeof P.statYardage==="number"&&P.statYardage>=20;
 }
-/* 2 while a play in your game is under way (snap until its result has settled, plus a moment), else 0. */
+/* True while a play in your game is under way (snap until its result has settled, plus a moment). */
 function mainHot(now){
-  var V=S.V; if(S.view!=="game"||!S.sum||!V||S.state!=="in")return 0;
-  var sp=SIM?SIM.speed:1, d=S.delay*1000, Lv=S.live, on=null;
-  if(Lv&&Lv.attached&&now>=Lv.tSnap-500&&now<=Lv.settleAt+1000/sp){V.plays.forEach(function(P){if(P.id===Lv.id)on=P});on=on||{}}
+  var V=S.V; if(S.view!=="game"||!S.sum||!V||S.state!=="in")return false;
+  var sp=SIM?SIM.speed:1, Lv=S.live, on=null;
+  if(Lv&&Lv.attached&&now>=Lv.tSnap-LIVE_LEAD_MS&&now<=Lv.settleAt+LIVE_TAIL_MS/sp){V.plays.forEach(function(P){if(P.id===Lv.id)on=P});on=on||{}}
   else for(var k=Math.max(0,V.last-3);k<V.plays.length;k++){
-    var P=V.plays[k], tR=playTime(P)+d; if(isNonPlay(P))continue;
+    var P=V.plays[k], tR=Delay.dueAt(P); if(isNonPlay(P))continue;
     if(Lv&&Lv.id===P.id)continue;
-    if(now>=tR-8000/sp&&now<=tR+2800/sp)on=P;
+    if(now>=tR-HOLD_BEFORE_MS/sp&&now<=tR+HOLD_AFTER_MS/sp)on=P;
   }
-  return on?2:0;
+  return !!on;
 }
 function dongReset(){DG.queue=[];DG.pending=[];DG.heldSince=0;DG.scores=null;DG.first={};DG.snaps=[];DG.dispSeq=-1;DG.simCur=0;DG.sim=null;DG.flash={};DG.dockHtml="";DG.freeze=null;DG.shown=null}
+/* The settings sheet changed the alert mode or a team's setting (games.js calls this): with alerts off
+   or ticker-only, waiting alerts and chip lines are dropped; the ticker is drawn again either way. */
+function dongSettingsChanged(){
+  if(S.dongMode==="off"||S.dongMode==="ticker"){DG.queue=[];DG.pending=[];DG.flash={}}
+  DG.dockHtml=""; dockRender();
+}
 function dongRelease(){var items=DG.pending;DG.pending=[];DG.heldSince=0;if(items.length)scoreShow(items)}
 function dongTick(){
   if(S.view!=="game"){return}
@@ -226,7 +247,7 @@ function dongTick(){
     else{
       if(!DG.heldSince)DG.heldSince=now;
       var busy=!$("dongView").hidden||!$("sheet").hidden||!$("teamSheet").hidden||document.hidden;
-      if(!busy&&DG.hot===0&&!dockFrozen(now))dongRelease();   /* held while the dock is frozen after a longer delay */
+      if(!busy&&!DG.hot&&!dockFrozen(now))dongRelease();   /* held while the dock is frozen after a longer delay */
     }
   }
   dockRender();
@@ -383,7 +404,7 @@ window.dbDoink=doinkSound;
 DG.gddBuf=null;
 function gddLoad(){
   if(DG.gddBuf||DG.gddLoading||!DG.audio)return; DG.gddLoading=true;
-  fetch("gdd.mp3").then(function(r){return r.arrayBuffer()}).then(function(b){
+  fetch(rootUrl("gdd.mp3")).then(function(r){return r.arrayBuffer()}).then(function(b){
     return new Promise(function(res,rej){DG.audio.decodeAudioData(b,res,rej)});
   }).then(function(buf){DG.gddBuf=buf}).catch(function(){DG.gddLoading=false});
 }
@@ -399,7 +420,7 @@ function gddSound(){
 DG.iceBuf=null;
 function iceLoad(){
   if(DG.iceBuf||DG.iceLoading||!DG.audio)return; DG.iceLoading=true;
-  fetch("icecream.mp3").then(function(r){return r.arrayBuffer()}).then(function(b){
+  fetch(rootUrl("icecream.mp3")).then(function(r){return r.arrayBuffer()}).then(function(b){
     return new Promise(function(res,rej){DG.audio.decodeAudioData(b,res,rej)});
   }).then(function(buf){DG.iceBuf=buf}).catch(function(){DG.iceLoading=false});
 }
@@ -417,103 +438,14 @@ document.addEventListener("pointerdown",function(){
   try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){DG.audio=new AC();if(DG.audio.resume)DG.audio.resume();gddLoad();iceLoad()}}catch(e){}
 },true);
 var KINDWORD={TD:"touchdown",FG:"field goal",SAFETY:"safety","DEF TD":"defensive touchdown"};
-/* A player's name in its short form ("J.Gibbs", "A.St. Brown", "K.Walker III"), as a regex group. */
-var NM="([A-Z][a-z]{0,2}\\.\\s?(?:St\\. )?[A-Z][A-Za-z'\\-]+(?: (?:Jr|Sr|II|III|IV)\\.?)?)";
-/* ESPN sometimes writes full names on scoring plays ("Caleb Williams pass to Rome Odunze"). shortNames()
-   turns them into the short form ("C.Williams pass to R.Odunze") so the patterns here read both. The names
-   are found exactly as the info box finds them (chartspec.js badgesFor), and only players in this game's
-   box score count, so other capitalised words ("TOUCHDOWN Caleb") are left alone. */
-function boxNames(j){
-  var P={};
-  ((j&&j.boxscore||{}).players||[]).forEach(function(tb){(tb.statistics||[]).forEach(function(st){(st.athletes||[]).forEach(function(a){
-    var n=String((a.athlete||{}).shortName||(a.athlete||{}).displayName||"");   /* badgesFor looks full names up without "Jr."/"III" */
-    [n,n.replace(/ (Jr\.|Sr\.|III|II|IV)$/,"")].forEach(function(x){var k=nameKey(x);if(k)P[k]=[{id:k}]})})})});
-  return P;
-}
-function shortNames(t,P){
-  badgesFor([t],P,{}).forEach(function(h){
-    if(/^[A-Z][a-z]?\./.test(h.t))return;   /* already short */
-    var sp=h.t.indexOf(" "); t=t.split(h.t).join(h.t.charAt(0)+"."+h.t.slice(sp+1));
-  });
-  return t;
-}
-/* A short detail line: "Z.Gonzalez, 53 yds", "D.Jones to L.Treadwell, 7 yds". */
-function scoreDetail(p,j){
-  var t=shortNames(cleanText(ftext(p.text||"")),boxNames(j)).replace(/^\s*\((?:No Huddle,?\s*)?(?:Shotgun|No Huddle)\)\s*/i,""), m;
-  if((m=t.match(new RegExp(NM+" (\\d+) yard field goal","i"))))return m[1]+", "+ydStr(+m[2]);
-  if((m=t.match(new RegExp("INTERCEPTED by "+NM+"(?:.*? for (-?\\d+) yards?)?"))))return "Intercepted by "+m[1]+(m[2]?", "+ydStr(+m[2],"return"):"");
-  if((m=t.match(new RegExp("RECOVERED by [A-Z]{2,3}-"+NM))))return "Fumble recovered by "+m[1];
-  if((m=t.match(new RegExp(NM+" pass .*?(?:to|intended for) "+NM+" for (-?\\d+) yards?"))))return m[1]+" to "+m[2]+", "+ydStr(+m[3]);
-  if((m=t.match(new RegExp("^"+NM+" .*?for (-?\\d+) yards?, TOUCHDOWN"))))return m[1]+", "+ydStr(+m[2]);
-  /* Scoring-summary wording: "A.St. Brown 23 Yd pass from J.Goff", "J.Gibbs 4 Yd Run". */
-  if((m=t.match(new RegExp("^"+NM+" (\\d+) Yd pass from "+NM))))return m[3]+" to "+m[1]+", "+ydStr(+m[2]);
-  if((m=t.match(new RegExp("^"+NM+" (\\d+) Yd (?:Run|rush)","i"))))return m[1]+", "+ydStr(+m[2]);
-  var f=t.split(/\.\s/)[0].replace(/\bfor (-?\d+) yards?\b/g,function(_,n){return "for "+ydStr(+n)}).replace(/\b(\d+) yards?\b/g,function(_,n){return ydStr(+n)});
-  return f.length>90?f.slice(0,88).replace(/\s+\S*$/,"")+"…":f;
-}
 function itemInfo(it){
   var j=it.j,p=it.p,T=teamsOf(j),TC=teamColors(j,T),sc=scorerOf(j,p),kind=scoreKind(p,sc),c=clockText(p);
   return {kind:kind,col:sc&&TC[sc.id],side:sc&&T.home&&sc.id===T.home.id?"h":"a",
     line:(T.away?T.away.ab:"")+" "+(+p.awayScore||0)+"–"+(+p.homeScore||0)+" "+(T.home?T.home.ab:""),
-    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:scoreDetail(p,j)};
+    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:PlayText.scoreDetail(p,j)};
 }
-/* ---------- what happened on a scoring drive, in words ----------
-   outcome: "Touchdown · 8 plays, 75 yds, 4:12". stars: the drive's biggest contributors with their numbers
-   on the drive ("D.Achane · 4 carries, 38 yds, TD"); for a defensive score just the scorer. */
-function scoreStory(it){
-  var j=it.j, p=it.p, T=teamsOf(j), sc=scorerOf(j,p), kind=scoreKind(p,sc), d=null;
-  drivesOf(j).forEach(function(x){if((x.plays||[]).some(function(q){return q.id===p.id}))d=x});
-  var plays=d?(d.plays||[]).slice(0,(d.plays||[]).findIndex(function(q){return q.id===p.id})+1):[p];
-  var real=plays.filter(function(q){return !isNonPlay(q)&&!isOfficialTO(q)}), BN=boxNames(j);
-  var off=d&&d.team?(T.byId[String(d.team.id)]||{}):{}, offNm=off.nm||off.ab||"";
-  var yds=0; real.forEach(function(q){if(typeof q.statYardage==="number"&&!/kick|punt|field goal|extra point|penalty|timeout/i.test((q.type||{}).text||""))yds+=q.statYardage});
-  var st=(d&&d.start)||{}, dt=d&&d.timeElapsed&&d.timeElapsed.displayValue;
-  var n=real.filter(function(q){return !/extra point|two.?point|kickoff/i.test((q.type||{}).text||"")}).length;
-  var what=kind==="FG"?"Field goal":kind==="SAFETY"?"Safety":kind==="DEF TD"?(/INTERCEPTED/i.test(p.text||"")?"Pick-six":"Fumble return TD"):"Touchdown";
-  var outcome=kind==="DEF TD"||kind==="SAFETY"?[what,offNm?"on the "+offNm+" drive":""].filter(Boolean).join(" "):[what,n+" play"+(n===1?"":"s")+", "+ydStr(yds)+(dt?", "+dt:""),st.text?"from "+st.text:""].filter(Boolean).join(" · ");
-  var t0=shortNames(cleanText(ftext(p.text||"")),BN), m, stars=[];
-  var tdY=(t0.match(/for (\d+) yards?, TOUCHDOWN/)||[])[1];
-  if(kind==="DEF TD"){
-    if((m=t0.match(new RegExp("INTERCEPTED by "+NM))))stars.push({n:m[1],s:"INT"+(tdY?", "+ydStr(+tdY,"return"):"")+", TD"});
-    else if((m=t0.match(new RegExp("RECOVERED by [A-Z]{2,4}-"+NM))))stars.push({n:m[1],s:"Fumble recovery"+(tdY?", "+ydStr(+tdY,"return"):"")+", TD"});
-    return {kind:kind,outcome:outcome,stars:stars};
-  }
-  /* Kick and punt return touchdowns: the returner is the story, not the drive. */
-  if(/kickoff return|punt return/i.test((p.type||{}).text||"")){
-    var ret=/punt/i.test((p.type||{}).text||"")?"Punt return TD":"Kickoff return TD";
-    var rm=t0.match(new RegExp("\\.\\s*"+NM+"(?: [^.]*?)? for (\\d+) yards?, TOUCHDOWN"))||t0.match(new RegExp(NM+"[^.]*? for (\\d+) yards?, TOUCHDOWN"));
-    if(rm)stars.push({n:rm[1],s:ydStr(+rm[2],"return")+", TD"});
-    return {kind:kind,outcome:ret,stars:stars};
-  }
-  if(kind==="SAFETY"){if((m=t0.match(new RegExp("\\(("+NM.slice(1,-1)+")\\)"))))stars.push({n:m[1],s:"Safety"});return {kind:kind,outcome:outcome,stars:stars}}
-  var P={};
-  function pl(nm){return P[nm]=P[nm]||{n:nm,att:0,cmp:0,py:0,car:0,ry:0,rec:0,cy:0,td:0,fg:0}}
-  real.forEach(function(q){
-    var t=shortNames(cleanText(ftext(q.text||"")),BN).replace(/^\s*\([^)]*\)\s*/,""), ty=(q.type||{}).text||"", mm;
-    if(/No Play|NULLIFIED/i.test(t)||/kickoff|punt|extra point|two.?point|timeout/i.test(ty))return;
-    t=t.split(/\.\s+PENALTY/i)[0];
-    var td=/TOUCHDOWN/.test(t);
-    if((mm=t.match(new RegExp("^"+NM+" (\\d+) yard field goal is GOOD"))))return void(pl(mm[1]).fg=+mm[2]);
-    if((mm=t.match(new RegExp("^"+NM+" pass incomplete"))))return void pl(mm[1]).att++;
-    if((mm=t.match(new RegExp("^"+NM+" pass [^.]*?to "+NM+"[^.]*? for (-?\\d+) yards?")))||(mm=t.match(new RegExp("^"+NM+" pass [^.]*?to "+NM+"[^.]*? for (no gain)")))){
-      var g=mm[3]==="no gain"?0:+mm[3], a=pl(mm[1]), r=pl(mm[2]); a.att++;a.cmp++;a.py+=g;r.rec++;r.cy+=g;if(td)r.td++;return}
-    if(/sacked/i.test(t))return;
-    if((mm=t.match(new RegExp("^"+NM+" (?:[a-z][^.]*? )?for (-?\\d+) yards?")))||(mm=t.match(new RegExp("^"+NM+" (?:[a-z][^.]*? )?for (no gain)")))){
-      var c=pl(mm[1]); c.car++; c.ry+=mm[2]==="no gain"?0:+mm[2]; if(td)c.td++;}
-  });
-  var list=Object.keys(P).map(function(k){var x=P[k];x.score=Math.abs(x.py)*0.6+Math.abs(x.ry)+Math.abs(x.cy)+x.td*15+(x.fg?30:0);return x})
-    .filter(function(x){return x.score>0}).sort(function(a,b){return b.score-a.score});
-  list.slice(0,3).forEach(function(x){
-    var bits=[];
-    if(x.att)bits.push(x.cmp+"/"+x.att+", "+ydStr(x.py));
-    if(x.car)bits.push(x.car+(x.car===1?" carry, ":" carries, ")+ydStr(x.ry));
-    if(x.rec)bits.push(x.rec+(x.rec===1?" catch, ":" catches, ")+ydStr(x.cy));
-    if(x.td)bits.push("TD");
-    if(x.fg)bits.push(x.fg+" yd FG");
-    stars.push({n:x.n,s:bits.join(", ")});
-  });
-  return {kind:kind,outcome:outcome,stars:stars};
-}
+/* What happened on a scoring drive, in words (the outcome and the top players): PlayText.driveStory. */
+function scoreStory(it){return PlayText.driveStory(it.j,it.p,scoreKind(it.p,scorerOf(it.j,it.p)))}
 /* A score comes out: one chime, and each scoring game's chip shows a short line for 10 s
    ("TD · J.Gibbs, 12 yds"). The ticker scrolls the newest one into view if it's off-screen. */
 function scoreShow(items){
@@ -522,7 +454,7 @@ function scoreShow(items){
     if(!it.gid||gamePrefOf(it.j)!=="f")return; any=true;
     if(window.Players){var S2=it._story||(it._story=scoreStory(it)),T=teamsOf(it.j);   /* faces for the chip's replay, before it's tapped */
       Players.preload(S2.stars.map(function(x){return x.n}),[T.away,T.home].filter(Boolean).map(function(t){return t.ab}))}
-    var b=itemInfo(it); DG.flash[it.gid]={until:now+10000,kind:b.kind,side:b.side,detail:b.detail}; DG.scrollTo=it.gid;
+    var b=itemInfo(it); DG.flash[it.gid]={until:now+FLASH_MS,kind:b.kind,side:b.side,detail:b.detail}; DG.scrollTo=it.gid;
   });
   if(!any)return; dongChime(); DG.dockHtml=""; dockRender();
 }
@@ -558,10 +490,10 @@ function dongOpen(item,fromList){
   var keep=S.chartDrive;S.chartDrive=null;
   var L=latestDrive(j,T,{ids:ids,plays:plays,last:k});S.chartDrive=keep;
   if(!L)return;
-  var E=(S.engine==="3d"&&window.Chart3D&&window.THREE)?window.Chart3D:window.Chart2D;if(!E||!window.DriveCore)return;
+  if(!window.Chart2D||!window.DriveCore)return;
   var spec=fieldChart3D(L,true), b=itemInfo(item), url;
-  try{url=E.render(spec)}catch(e){   /* 3D can fail (e.g. a lost 3D context): fall back to the flat chart, as the game view does */
-    if(E===window.Chart3D&&window.Chart2D){try{url=window.Chart2D.render(spec)}catch(e2){console.log("Scoring drive failed",e2);return}}else{console.log("Scoring drive failed",e);return}}
+  /* The page's chart; if 3D fails (e.g. a lost 3D context), DriveCore.still draws it flat and the page stays flat. */
+  try{url=DriveCore.still(spec)}catch(e){console.log("Scoring drive failed",e);return}
   /* "Bills touchdown" / "J.Allen, 12 yds" / "MIA 7–21 BUF · Q2 3:40" */
   $("dvTitle").textContent=b.who+" "+b.what;
   $("dvSub").innerHTML=esc(b.detail)+"<br>"+esc(b.line+" · "+b.when);
@@ -575,6 +507,6 @@ $("dongView").addEventListener("click",function(e){if(e.target===this)dongClose(
 /* The page behind can't scroll while a replay, the settings, teams or week sheet is open (every sheet opens the scrim). */
 (function(){var mo=new MutationObserver(function(){document.documentElement.classList.toggle("lock",!$("dongView").hidden||!$("scrim").hidden)});
   ["dongView","scrim"].forEach(function(id){mo.observe($(id),{attributes:true,attributeFilter:["hidden"]})})})();
-setInterval(dongTick,1000);
-setInterval(dongPollLive,15000);
+setInterval(dongTick,TICK_MS);
+setInterval(dongPollLive,DOCK_POLL_MS);
 

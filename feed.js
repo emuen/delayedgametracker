@@ -1,14 +1,15 @@
-/* Delay Booth · Reading the ESPN feed: teams, colours, drive results, field positions, kicks, blocks, fumbles, latestDrive(). */
+/* Delay Booth · Reading the ESPN feed: teams, colours, play kinds, drive results, field positions, kicks,
+   blocks, fumbles, latestDrive(). The delay rule (what may show when) is in delay.js. */
 "use strict";
 /* ---------- reading the feed ---------- */
 function hdrComp(j){return ((j.header||{}).competitions||[])[0]||{}}
+/* The two teams: home and away (by ESPN's homeAway), and byId. */
 function teamsOf(j){
   var out={home:null,away:null,byId:{}};
   (hdrComp(j).competitors||[]).forEach(function(c){
     var tm=c.team||{}, t={id:String(tm.id||c.id),ab:tm.abbreviation||"?",ha:c.homeAway,nm:tm.name||tm.nickname||tm.shortDisplayName||tm.abbreviation||"",loc:tm.location||"",dn:tm.displayName||""};
     out[c.homeAway]=t; out.byId[t.id]=t;
   });
-  out.mine=out.away; out.opp=out.home;
   return out;
 }
 /* Team colours: from the feed, with a fallback table. Picks a shade that stands out
@@ -25,24 +26,33 @@ function labOf(c){
   return [116*h(y)-16,500*(h(x)-h(y)),200*(h(y)-h(z))];
 }
 function near(c,d){var a=labOf(c),b=labOf(d);return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<30}
+var READABLE_CONTRAST=1.8;   /* a team colour is used as is only with at least this contrast to the page's surface */
+var DARK_INK_ABOVE=0.35;     /* on a colour lighter than this (luminance), text is dark */
+function surfaceRgb(){var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;return dark?[42,48,57]:[255,255,255]}
+function inkOn(c){return lum(c)>DARK_INK_ABOVE?"#111":"#fff"}
+/* A team's two colours (primary, alternate) from the feed's team object, with the table as fallback; null where unknown. */
+function teamColorOpts(t){var fb=COLORS[t.abbreviation]||[];return [hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])]}
+/* The colour picker: the first colour that reads on the surface and doesn't look like avoid, else the
+   first that reads, else null. Used for the game view (teamColors) and the game list and ticker (games.js teamStyle). */
+function pickTeamColor(opts,surf,avoid){
+  var best=null;
+  opts.forEach(function(c){if(best)return;if(contrast(c,surf)<READABLE_CONTRAST)return;if(avoid&&near(c,avoid))return;best=c});
+  return best||opts.filter(function(c){return contrast(c,surf)>=READABLE_CONTRAST})[0]||null;
+}
 function teamColors(j,T,badge){
-  var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches, surf=dark?[42,48,57]:[255,255,255];
-  var raw={};
-  (hdrComp(j).competitors||[]).forEach(function(c){var t=c.team||{},ab=t.abbreviation,fb=COLORS[ab]||[];raw[String(t.id)]=[hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])]});
+  var surf=surfaceRgb();
+  var raw={}, edge={};   /* edge[id]: the badge keeps a hard-to-read own colour, so it gets a light edge */
+  (hdrComp(j).competitors||[]).forEach(function(c){raw[String((c.team||{}).id)]=teamColorOpts(c.team||{})});
   function pick(id,avoid){
-    var opts=(raw[id]||[]).filter(Boolean), best=null;
-    opts.forEach(function(c){if(best)return;if(contrast(c,surf)<1.8)return;if(avoid&&near(c,avoid))return;best=c});
-    if(best)return best;
-    var ok=opts.filter(function(c){return contrast(c,surf)>=1.8})[0]||null;
+    var opts=(raw[id]||[]).filter(Boolean), c=pickTeamColor(opts,surf,avoid);
     /* Score badges: if the readable colour would look like the other team's, keep the team's own
        colour instead (dark mode gives it a light edge), as long as that one is clearly different. */
-    if(badge&&ok&&avoid&&near(ok,avoid)&&opts[0]&&!near(opts[0],avoid)){edge[id]=contrast(opts[0],surf)<1.8;return opts[0]}
-    return ok;
+    if(badge&&c&&avoid&&near(c,avoid)&&opts[0]&&!near(opts[0],avoid)){edge[id]=contrast(opts[0],surf)<READABLE_CONTRAST;return opts[0]}
+    return c;
   }
-  var edge={};
   var out={}, h=T.home&&T.home.id, a=T.away&&T.away.id;
   if(h)out[h]=pick(h); if(a)out[a]=pick(a,out[h]);
-  Object.keys(out).forEach(function(k){var c=out[k];if(!c){delete out[k];return}out[k]={bg:"rgb("+c.join(",")+")",ink:lum(c)>0.35?"#111":"#fff",edge:!!edge[k]}});
+  Object.keys(out).forEach(function(k){var c=out[k];if(!c){delete out[k];return}out[k]={bg:"rgb("+c.join(",")+")",ink:inkOn(c),edge:!!edge[k]}});
   return out;
 }
 function qLabel(n){return n>5?(n-4)+"nd overtime":n===5?"Overtime":["","1st","2nd","3rd","4th"][n]+" quarter"}
@@ -57,79 +67,9 @@ function allPlays(j){
   out.sort(function(a,b){return (+a.sequenceNumber||0)-(+b.sequenceNumber||0)});
   return out;
 }
-/* A game as it stood one delay ago, from its play-by-play: the score, quarter, clock and team with the
-   ball after the last play that happened at least your delay ago (play time plus ESPN's usual lag).
-   Used right after opening, before anything collected is your delay old. EARLY caches it per game. */
-var EARLY={};
-function delayedState(j){
-  var cut=Date.now()-S.delay*1000-lagEst()*1000, best=null;
-  allPlays(j).forEach(function(p){var w=Date.parse(p.wallclock);if(!isNaN(w)&&w<=cut&&p.homeScore!=null)best=p});
-  if(!best)return null;
-  return {a:+best.awayScore||0,h:+best.homeScore||0,period:+((best.period||{}).number)||0,clock:((best.clock||{}).displayValue)||"",pos:ballAfter(best)};
-}
-/* Usable for 3 min after it was read; asked again after 1 min. */
-function earlyOf(id){var E=EARLY[id];return E&&!E.loading&&Date.now()-E.t<180000?E:null}
-function fetchEarly(id,done){
-  var E=EARLY[id]; if(E&&(E.loading||Date.now()-E.t<60000))return;
-  EARLY[id]={loading:1};
-  getJSON(API+"/summary?event="+id).then(function(j){
-    var d=delayedState(j); if(!d){delete EARLY[id];return}
-    d.t=Date.now(); EARLY[id]=d; if(done)done(j);
-  }).catch(function(){delete EARLY[id]});
-}
-/* Finished games: "Final" is only shown once the game ended at least your delay ago. Known-safe games are
-   kept (FINALOK, saved) so this is checked once per game: from the game list's saved scoreboards if
-   they already show it finished that long ago, otherwise from its play-by-play (last play's time).
-   Pass j (the summary already loaded) to check the open game without fetching it again. */
-var FINALOK=load("db_finalok",{}), FINALTRY={};
-function finalSafe(id){return !!FINALOK[id]}
-function checkFinal(id,done,j){
-  if(FINALOK[id])return;
-  var cut=Date.now()-S.delay*1000;
-  function ok(){FINALOK[id]=1;save("db_finalok",FINALOK);if(done)done()}
-  /* The saved scoreboards cost nothing to check, so they are checked every time; only the download waits a minute between tries. */
-  if((window.LS&&LS.hist||[]).some(function(x){return x.t<=cut&&x.m[id]&&x.m[id].st==="post"}))return ok();
-  if(!j&&FINALTRY[id]&&Date.now()-FINALTRY[id]<60000)return;
-  if(j)return endedBy(j)&&ok();     /* the open game: its play-by-play is already here */
-  FINALTRY[id]=Date.now();
-  getJSON(API+"/summary?event="+id).then(function(j){if(endedBy(j))ok()}).catch(function(){});
-  function endedBy(j){
-    var last=0; allPlays(j).forEach(function(p){var w=Date.parse(p.wallclock);if(!isNaN(w)&&w>last)last=w});
-    return !!last&&last+lagEst()*1000<=Date.now()-S.delay*1000;
-  }
-}
 function teamIdOf(s){if(!s||s.team==null)return null;return String(typeof s.team==="object"?s.team.id:s.team)}
 /* A game ESPN marks finished that never really finished (postponed, cancelled, suspended): never "Final". */
 function calledOff(detail){return /postponed|canceled|cancelled|suspended/i.test(detail||"")}
-function playTime(p){
-  var seen=S.seen[p.id]||Date.now();
-  if(S.estimated[p.id]){var w=Date.parse(p.wallclock);return isNaN(w)?seen:Math.min(seen,w+lagEst()*1000)}   /* no ESPN time: when the page got it */
-  return seen;
-}
-/* ESPN sometimes edits a play's text after it is shown (a review ruling, the try result added to a TD).
-   Each version of a play's text is kept with the time the page first saw it; the newest version that is
-   at least your delay old is shown (the first version always, as the play itself is held by playTime).
-   The held text is put back into p.text, so everything that reads the play sees it; ESPN's own text
-   stays in p.espnText. */
-function holdTexts(plays,now){
-  var TEXTS=S.texts||(S.texts={});
-  plays.forEach(function(p){
-    if(!("espnText" in p))p.espnText=p.text;
-    var raw=p.espnText, v=TEXTS[p.id];
-    if(!v)v=TEXTS[p.id]=[{t:0,text:raw}];
-    else if(v[v.length-1].text!==raw)v.push({t:now,text:raw});
-    var show=v[0].text;
-    for(var i=1;i<v.length;i++){if(v[i].t<=now-S.delay*1000)show=v[i].text}
-    p.text=show;
-  });
-}
-function visibleIds(j){
-  var now=Date.now(), cut=now-S.delay*1000, plays=allPlays(j), last=-1;
-  holdTexts(plays,now);
-  plays.forEach(function(p,i){if(playTime(p)<=cut)last=i});
-  var ids={}; for(var i=0;i<=last;i++){ids[plays[i].id]=1;if(!S.shownAt[plays[i].id])S.shownAt[plays[i].id]=S.loaded&&!S.estimated[plays[i].id]?now:0}
-  return {ids:ids,plays:plays,last:last};
-}
 function clockText(p){
   var per=((p||{}).period||{}).number||0, clk=((p||{}).clock||{}).displayValue||"";
   return {q:per>4?"OT":per?"Q"+per:"",clk:clk};
@@ -148,23 +88,63 @@ function dropNoise(t){
     .replace(/(?:^|\s)(?:(?:[A-Z][\w'-]*\.\s?)+[A-Z][\w'-]*(?:\s(?:Jr|Sr|II|III|IV)\.?)?(?:\s*(?:,|and)\s*)?)+\s+(?:reported|reports|report) in as (?:an )?eligible(?: receiver)?\.\s*/g," ")
     .replace(/\s*\*\*\s*$/,"").trim();
 }
+/* ---------- play kinds ----------
+   "What kind of play is this", in one place, for the functions in this file. ty is ESPN's play type in
+   lower case ("pass reception", "end period"), t the play's text. Text tests in capitals (BLOCKED,
+   TOUCHDOWN, INTERCEPTED, FUMBLES) are on purpose: ESPN writes those words in capitals in the play's
+   own sentence. Where a function asks a slightly different question, it says so next to its test. */
+function playType(p){return ((p.type||{}).text||"").toLowerCase()}
+var TY_BREAK="end of|end period|end quarter|end game";     /* quarter, half and game breaks */
+var TY_TRY="extra point|two-point|2pt|conversion";         /* the try after a touchdown */
+var PLAY_KIND={
+  /* Listed, but not plays: timeouts, breaks, the two-minute warning, the coin toss. */
+  nonPlayTy:new RegExp("timeout|"+TY_BREAK+"|two-minute|coin toss"),
+  nonPlayTx:/^\s*(official\s+)?timeout\b|^\s*end (of )?(quarter|half|game)|^\s*two-minute warning/i,
+  /* TV breaks: not even listed (type and text are read together). */
+  officialTO:/official timeout|tv timeout/i,
+  /* No team has the ball after a score, the try or a break (halftime too). */
+  noBallTy:new RegExp("touchdown|field goal good|safety|"+TY_TRY+"|"+TY_BREAK+"|halftime"),
+  /* Types where a 4th down can't be a turnover on downs by itself: kicks, timeouts, breaks,
+     and a foul before the snap (type exactly "penalty"). */
+  notDownsTy:/kick|punt|field goal|timeout|end of|two-minute|^penalty$/,
+  puntTx:/\bpunts\b/,                 /* lower case: "X punts 45 yards" */
+  kickoffTx:/\bkicks\b.*\bfrom\b/,    /* "X kicks 65 yards from SEA 35" */
+  blockedPuntTx:/punts? is BLOCKED/i,
+  pickTx:/\bintercepted\b/i
+};
+function isPuntOf(ty,t){return /punt/.test(ty)||PLAY_KIND.puntTx.test(t)}
+function isBlockedPuntOf(ty,t){return /blocked punt/.test(ty)||PLAY_KIND.blockedPuntTx.test(t)}
+function isPickOf(ty,t){return /interception/.test(ty)||PLAY_KIND.pickTx.test(t)}
+function isTouchdownOf(p,ty,t){return /touchdown/.test(ty)||(p.scoringPlay&&/touchdown/i.test(t))}
+/* Timeouts, quarter breaks and warnings: listed, but not plays. */
+function isNonPlay(p){return PLAY_KIND.nonPlayTy.test(playType(p))||PLAY_KIND.nonPlayTx.test(p.text||"")}
+function isOfficialTO(p){return PLAY_KIND.officialTO.test(((p.type||{}).text||"")+" "+(p.text||""))}
+/* Punts and kickoffs. */
+function isKick(p){var ty=playType(p), t=p.text||"";return isPuntOf(ty,t)||/kickoff/.test(ty)||PLAY_KIND.kickoffTx.test(t)}
 /* Team with the ball after a play, for the ticker's yellow dot. None after a score (through the try and
    until the kickoff is caught) or at the end of a quarter, half or game, so it never points at the wrong team. */
 function ballAfter(p){
   if(!p)return null;
-  var ty=((p.type||{}).text||"");
-  if(p.scoringPlay||/touchdown|field goal good|safety|extra point|two-point|2pt|conversion|end of|end period|end quarter|end game|halftime/i.test(ty))return null;
+  if(p.scoringPlay||PLAY_KIND.noBallTy.test(playType(p)))return null;
   return teamIdOf(p.end)||teamIdOf(p.start);
 }
-/* Timeouts, quarter breaks and warnings: listed, but not plays. */
-function isNonPlay(p){var ty=((p.type||{}).text||""),t=p.text||"";return /timeout|end of|end period|end quarter|end game|two-minute|coin toss/i.test(ty)||/^\s*(official\s+)?timeout\b|^\s*end (of )?(quarter|half|game)|^\s*two-minute warning/i.test(t)}
-function isOfficialTO(p){return /official timeout|tv timeout/i.test(((p.type||{}).text||"")+" "+(p.text||""))}
+/* An offence's own touchdown (a pass or a run, not a return, turnover or kick). */
+function isOffenceTD(p,ty,t){
+  if(/passing touchdown|rushing touchdown/.test(ty))return true;
+  return p.scoringPlay&&/TOUCHDOWN/.test(t)&&!/intercept|fumble|kick|punt|return|safety|blocked/.test(ty)&&!/INTERCEPTED|FUMBLES/.test(t);
+}
+/* An ordinary run or pass: no foul, turnover, kick, score type, timeout or break in the type, and no
+   foul, fumble, interception or lateral in the text (any case here). */
+function isPlainPlay(ty,t){
+  return !/penalty|intercept|fumble|kick|punt|safety|field goal|extra point|two.?point|timeout|end of|end period/.test(ty)
+    &&!/\bPENALTY\b|\bFUMBLES\b|\bINTERCEPTED\b|\bLaterals?\b/i.test(t);
+}
 /* What ends a drive: score, punt, turnover, missed FG, safety. */
 function endOf(p,offAb){
-  var ty=((p.type||{}).text||"").toLowerCase(), t=ftext(p.text);
-  if(/touchdown/.test(ty)||(p.scoringPlay&&/touchdown/i.test(t))){
+  var ty=playType(p), t=ftext(p.text);
+  if(isTouchdownOf(p,ty,t)){
     if(/interception/.test(ty)||(/intercepted/i.test(t)&&!/passing|rushing/.test(ty)))return "Pick-six";
-    if(/blocked punt/.test(ty)||/punts? is BLOCKED/i.test(t))return "Blocked punt";
+    if(isBlockedPuntOf(ty,t))return "Blocked punt";
     if(/fumble/.test(ty)&&!/passing|rushing/.test(ty))return "Fumble return TD";
     if(/punt return/.test(ty))return "Punt";
     return "Touchdown";
@@ -172,20 +152,25 @@ function endOf(p,offAb){
   if(/field goal good/.test(ty)||(p.scoringPlay&&/field goal is good/i.test(t)))return "Field goal";
   if(/blocked field goal/.test(ty)||/field goal is blocked/i.test(t))return "Blocked FG";
   if(/field goal missed|missed field goal/.test(ty)||/field goal is no good/i.test(t))return "Missed FG";
-  if(/blocked punt/.test(ty)||/punts? is BLOCKED/i.test(t))return "Blocked punt";
-  if(/punt/.test(ty)||/\bpunts\b/.test(t))return "Punt";
-  if(/interception/.test(ty)||/\bintercepted\b/i.test(t))return "Interception";
+  if(isBlockedPuntOf(ty,t))return "Blocked punt";
+  if(isPuntOf(ty,t))return "Punt";
+  if(isPickOf(ty,t))return "Interception";
   if(/fumble recovery \(opponent\)|fumble return|muffed punt recovery \(opponent\)/.test(ty))return "Fumble";
   if(/safety/.test(ty))return "Safety";
   var a=teamIdOf(p.start), b=teamIdOf(p.end), st=p.start||{};
   if(st.down===4&&a&&b&&a!==b)return "Downs";
-  /* Live, ESPN often still has the offence on the end spot of a failed 4th down for a while: decide from
-     the play itself (4th down, short of the line to gain, no score, no accepted penalty, not a kick). */
-  if(st.down===4&&!p.scoringPlay&&!/kneels|spiked/i.test(t)&&penaltyKeepsResult(t,offAb)&&!/kick|punt|field goal|timeout|end of|two-minute|^penalty$/.test(ty)){
-    var dist=+st.distance||0, gain=/\bincomplete\b/i.test(t)?0:(typeof p.statYardage==="number"?p.statYardage:textGain(t));
-    if(dist>0&&gain!=null&&gain<dist)return "Downs";
-  }
+  if(failedFourth(p,ty,t,offAb))return "Downs";
   return null;
+}
+/* Live, ESPN often still has the offence on the end spot of a failed 4th down for a while: decide from
+   the play itself (4th down, short of the line to gain, no score, no accepted penalty, not a kick). */
+function failedFourth(p,ty,t,offAb){
+  var st=p.start||{};
+  if(st.down!==4||p.scoringPlay||/kneels|spiked/i.test(t))return false;
+  if(!penaltyKeepsResult(t,offAb)||PLAY_KIND.notDownsTy.test(ty))return false;
+  var dist=+st.distance||0;
+  var gain=/\bincomplete\b/i.test(t)?0:(typeof p.statYardage==="number"?p.statYardage:textGain(t));
+  return dist>0&&gain!=null&&gain<dist;
 }
 /* A penalty on a 4th-down play still leaves a turnover on downs when every accepted foul is either by
    the offence (the defence just declines it) or a dead-ball foul after the play (taunting, unsportsmanlike). */
@@ -293,7 +278,6 @@ function parseSpot(s,A){
   if(m[2]==="End Zone")return side==="o"?-4:104;
   var n=+m[2]; return side==="o"?n:100-n;
 }
-function isKick(p){var t=p.text||"",type=((p.type||{}).text||"").toLowerCase();return /punt|kickoff/.test(type)||/\bpunts\b/.test(t)||/\bkicks\b.*\bfrom\b/.test(t)}
 var SPOT_="(?:[A-Z]{2,4} -?\\d{1,2}|50)";
 /* Plain text for parsing: final ruling only, no tackler names in brackets or parentheses. */
 function bare(t){return ftext(t).replace(/\s*\[[^\]]*\]/g,"").replace(/\s*\((?!Aborted)[^)]*\)/g,"")}
@@ -310,7 +294,7 @@ function kickRows(p,off,A,s,e){
   if(!isKick(p))return null;
   var t=bare(p.text), type=((p.type||{}).text||"").toLowerCase();
   if(isNullified(t))return null;   /* wiped out by a foul: drawn as the penalty (latestDrive) */
-  var isPunt=/punt/.test(type)||/\bpunts\b/.test(t);
+  var isPunt=isPuntOf(type,t);
   if(isPunt&&s!=null&&/\bBLOCKED\b/.test(t))return blockRows(p,A,s,e,"kick");
   var fallback=(s!=null||e!=null)?[{s:s!=null?s:e,e:e!=null?e:s,kind:"kick",text:t}]:null;
   var los=isPunt?s:null, land=null, m;
@@ -402,26 +386,61 @@ function blockRows(p,A,s,e,kind){
 /* A lost fumble: the offence's arrow stops where the ball came out (red ring); the recovering team's
    return is a second row in its colour. Fumbles the offence keeps, and texts that can't be read,
    return null (drawn as one row, as before). */
+var FUMBLE_RE=new RegExp("FUMBLES(?: \\(Aborted\\))?(?: at ("+SPOT_+"))?,?\\.?\\s*(?:touched at "+SPOT_+",\\s*)?"+
+  "RECOVERED by ([A-Z]{2,4})-\\S+? at ("+SPOT_+")\\.?\\s*(.*)$","i");
+var RUN_END_RE=new RegExp("(?:to|at|pushed ob at|ran ob at|out of bounds at) ("+SPOT_+")(?: for (?:-?\\d+ yards?|no gain))?[.,]?\\s*$");
+function legYards(legs){return legs.reduce(function(a,x){return a+x.yds},0)}
+/* Where the ball came out when the fumble itself names no spot: the end spot of the run before it,
+   else the start plus the yards gained. */
+function fumbleSpot(before,s,A){
+  var b=before.trim(), m=RUN_END_RE.exec(b);
+  if(m)return parseSpot(m[1],A);
+  if(s==null)return null;
+  if((m=/for (-?\d+) yards?[.,]?\s*$/.exec(b)))return s+(+m[1]);
+  if(/for no gain[.,]?\s*$/.test(b))return s;
+  return null;
+}
 function fumbleRows(p,A,s,e){
   var t=bare(p.text); if(isNullified(t)||/INTERCEPTED/.test(t))return null;
-  var m=new RegExp("FUMBLES(?: \\(Aborted\\))?(?: at ("+SPOT_+"))?,?\\.?\\s*(?:touched at "+SPOT_+",\\s*)?RECOVERED by ([A-Z]{2,4})-\\S+? at ("+SPOT_+")\\.?\\s*(.*)$","i").exec(t);
-  if(!m||sideOf(m[2],A)!=="d")return null;
-  var before=t.slice(0,m.index), F=m[1]?parseSpot(m[1],A):null, R=parseSpot(m[3],A), after=m[4];
-  if(F==null){var sp=new RegExp("(?:to|at|pushed ob at|ran ob at|out of bounds at) ("+SPOT_+")(?: for (?:-?\\d+ yards?|no gain))?[.,]?\\s*$").exec(before.trim());
-    if(sp)F=parseSpot(sp[1],A);
-    else if((sp=/for (-?\d+) yards?[.,]?\s*$/.exec(before.trim()))&&s!=null)F=s+(+sp[1]);
-    else if(/for no gain[.,]?\s*$/.test(before.trim())&&s!=null)F=s;}
+  var m=FUMBLE_RE.exec(t);
+  if(!m||sideOf(m[2],A)!=="d")return null;   /* only fumbles the defence recovers */
+  var F=m[1]?parseSpot(m[1],A):null, R=parseSpot(m[3],A), after=m[4];   /* F: fumbled at, R: recovered at */
+  if(F==null)F=fumbleSpot(t.slice(0,m.index),s,A);
   if(F==null||R==null||s==null)return null;
-  var td=/\bTOUCHDOWN\b/.test(after), lg=legsOf(after,A), E=R, yds=null;
-  if(td)E=lg.length||R>0?0:R;
-  else if(lg.length){var l=lg[lg.length-1];yds=lg.reduce(function(a,x){return a+x.yds},0);E=l.at!=null?l.at:R-yds}
-  if(td&&lg.length)yds=lg.reduce(function(a,x){return a+x.yds},0);
+  var td=/\bTOUCHDOWN\b/.test(after), lg=legsOf(after,A), E=R, yds=null;   /* E: where the return ended */
+  if(td)E=(lg.length||R>0)?0:R;
+  else if(lg.length){var l=lg[lg.length-1];yds=legYards(lg);E=l.at!=null?l.at:R-yds}
+  if(td&&lg.length)yds=legYards(lg);
   var r1={s:s,e:F,kind:"play",fumble:true,ring:true,text:t,poss:"FUMBLE"}, rows=[r1];
   if(Math.abs(E-R)>=1){delete r1.poss;rows.push({s:R,e:E,kind:"ret",byOff:false,text:t,retYds:yds,poss:"FUMBLE",fumRet:true})}
   else if(td)r1.defTDHere=true;
   return rows;
 }
-function scoreLabel(p){var t=ftext(p.text)+" "+((p.type||{}).text||"");return /touchdown/i.test(t)?"TD":/field goal/i.test(t)?"FG":/safety/i.test(t)?"SAFETY":/extra point|two-point|conversion/i.test(t)?"PAT":"PTS"}
+/* The chip on a scoring play, from its text and type together. */
+function scoreLabel(p){
+  var t=ftext(p.text)+" "+((p.type||{}).text||"");
+  if(/touchdown/i.test(t))return "TD";
+  if(/field goal/i.test(t))return "FG";
+  if(/safety/i.test(t))return "SAFETY";
+  if(/extra point|two-point|conversion/i.test(t))return "PAT";
+  return "PTS";
+}
+/* A foul added on after a play that counts (e.g. roughing the passer after a completion): the play
+   runs to the enforcement spot, and the walk-off from there is its own flag row, so the yards aren't
+   all the play's. Returns {at: the enforcement spot, playText: the play's own sentence}, or null when
+   the text doesn't fit: no gain in the play's sentence, the spot on the wrong side of the line, past
+   where the play went, or the play or the walk-off with no length. */
+var ADD_ON_RE=new RegExp("^(.*?)\\.?\\s*PENALTY on [A-Z]{2,4}(?:-[^,]+)?,\\s*[^,]+,\\s*\\d+ yards?, enforced at ("+SPOT_+")");
+function addOnPenalty(ptx,s,e,A){
+  var m=ADD_ON_RE.exec(ptx); if(!m)return null;
+  var at=parseSpot(m[2],A); if(at==null)return null;
+  if(Math.abs(at-s)<0.5||Math.abs(e-at)<0.5)return null;
+  var g=/\bfor (-?\d+) yards?/.exec(m[1]); if(!g)return null;
+  var gain=+g[1];
+  if((at-s)*gain<=0)return null;                  /* the spot is behind the play's direction */
+  if(Math.abs(at-s)>Math.abs(gain)+1)return null;   /* the spot is past where the play went */
+  return {at:at,playText:m[1].replace(/[\s.]*$/,".")};
+}
 
 /* The latest drive you're allowed to see, with chart rows and a one-line summary. */
 function latestDrive(j,T,V){
@@ -453,20 +472,18 @@ function latestDrive(j,T,V){
     /* ESPN's end spot is sometimes wrong (an 18-yard touchdown pass once ended "at the offense's
        own goal line"). For ordinary offensive plays trust the play itself: an offensive touchdown
        ends at the goal line, and otherwise the end is start + yards gained when the two disagree. */
-    var pty=((p.type||{}).text||""), ptx=ft, nul=isNullified(ptx);
+    var pty=playType(p), ptx=ft, nul=isNullified(ptx);
     /* A kick wiped out by a foul: drawn as the penalty (the kick is its ghost). */
     if(isKick(p)&&nul){rows.push({s:s,e:e,kind:"play",score:"",text:ptx,p:p,kickNull:true});return}
-    var offTD=!nul&&(/passing touchdown|rushing touchdown/i.test(pty)||(p.scoringPlay&&/TOUCHDOWN/.test(ptx)&&!/intercept|fumble|kick|punt|return|safety|blocked/i.test(pty)&&!/INTERCEPTED|FUMBLES/.test(ptx)));
-    var plainPlay=!/penalty|intercept|fumble|kick|punt|safety|field goal|extra point|two.?point|timeout|end of|end period/i.test(pty)&&!/\bPENALTY\b|\bFUMBLES\b|\bINTERCEPTED\b|\bLaterals?\b/i.test(ptx);
+    var offTD=!nul&&isOffenceTD(p,pty,ptx);
     if(offTD)e=100;
-    else if(plainPlay&&typeof p.statYardage==="number"&&Math.abs(e-(s+p.statYardage))>5)e=s+p.statYardage;
-    /* A foul added on after a play that counts (e.g. roughing the passer after a completion): the play
-       up to the enforcement spot, then the walk-off as its own flag row, so the yards aren't all the play's. */
+    else if(isPlainPlay(pty,ptx)&&typeof p.statYardage==="number"&&Math.abs(e-(s+p.statYardage))>5)e=s+p.statYardage;
+    /* A foul added on after a play that counts: the play up to the enforcement spot, then the walk-off. */
     if(!nul&&!offTD&&!isOffsetting(ptx)&&!/\bINTERCEPTED\b|\bFUMBLES\b|\bLaterals?\b/.test(ptx)){
-      var am=new RegExp("^(.*?)\\.?\\s*PENALTY on [A-Z]{2,4}(?:-[^,]+)?,\\s*[^,]+,\\s*\\d+ yards?, enforced at ("+SPOT_+")").exec(ptx), asp=am?parseSpot(am[2],A):null;
-      if(am&&asp!=null&&Math.abs(asp-s)>=0.5&&Math.abs(e-asp)>=0.5&&(am[3]=(/\bfor (-?\d+) yards?/.exec(am[1])||[])[1])!=null&&(asp-s)*(+am[3])>0&&Math.abs(asp-s)<=Math.abs(+am[3])+1){
-        rows.push({s:s,e:asp,kind:"play",score:"",text:am[1].replace(/[\s.]*$/,"."),p:p});
-        rows.push({s:asp,e:e,kind:"play",forceKind:"pen",addOn:true,score:p.scoringPlay?scoreLabel(p):"",text:ptx,p:p});
+      var ao=addOnPenalty(ptx,s,e,A);
+      if(ao){
+        rows.push({s:s,e:ao.at,kind:"play",score:"",text:ao.playText,p:p});
+        rows.push({s:ao.at,e:e,kind:"play",forceKind:"pen",addOn:true,score:p.scoringPlay?scoreLabel(p):"",text:ptx,p:p});
         return;
       }
     }

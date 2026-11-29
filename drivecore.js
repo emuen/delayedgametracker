@@ -1,6 +1,8 @@
 /* Delay Booth drive animation core, shared by the 3D (chart3d.js) and flat (chart2d.js) charts.
-   Nothing here needs three.js: the timeline plan, easing, result chips, the info box / chip /
-   banner overlay, and what the overlay shows at any moment of a replay. A renderer supplies:
+   Nothing here needs three.js: the timeline plan, easing, which pieces each play is drawn with
+   (drawPlan), the chart colours (pal, COL), result chips, the info box (boxLayout + drawBox) / chip /
+   banner overlay, what the overlay shows at any moment of a replay, the replay clock (runReplay) and
+   the one still-picture call with its flat-chart fallback (still). A renderer supplies:
      B.rows[k].split / .ghost / .intCross  (path facts the plan needs),
      B.scr(p, W, H) -> [x, y] screen point, B.laneShift(label) -> a point one lane nearer,
      B.startAt / B.startLabel for the drive-start label. */
@@ -11,9 +13,10 @@
   /* Pictures drawn before the fonts arrive would use a fallback font, so the renderers only cache
      pictures once fontsReady() is true, and redraw (onFonts callbacks) when the fonts are in. On a very
      slow connection they stop waiting after 5 s and redraw once more if the fonts come later. */
-  var fontsOk = !(window.document && document.fonts && document.fonts.load), fontCbs = [];
+  var fontsOk = !(window.document && document.fonts && document.fonts.load), fontCbs = [], fontGen = 0;
   function fontsReady() { return fontsOk; }
-  function fontsDone() { fontsOk = true; fontCbs.forEach(function (cb) { try { cb(); } catch (e) {} }); }
+  /* fontGen counts the font arrivals, so text measured before them is measured again (info box layout). */
+  function fontsDone() { fontsOk = true; fontGen++; fontCbs.forEach(function (cb) { try { cb(); } catch (e) {} }); }
   function onFonts(cb) { fontCbs.push(cb); if (fontsOk) cb(); }
   if (!fontsOk) {
     var fontsIn = false;
@@ -31,6 +34,49 @@
     var schemeChanged = function () { schemeWait.forEach(function (cb) { try { cb(); } catch (e) {} }); };
     if (DARKQ.addEventListener) DARKQ.addEventListener("change", schemeChanged); else if (DARKQ.addListener) DARKQ.addListener(schemeChanged);
   }
+
+  /* ---------- Colours ----------
+     The guide's tokens (index.html :root, light and dark) are read from the page's CSS once per mode;
+     the values written here are the same colours, used if the CSS isn't there. Colours the charts
+     use that have no token are named in the palette with what they're for. pal() = the current mode's. */
+  var TOKEN_DEFAULT = {
+    light: { bg: "#f3f2ee", surface: "#ffffff", line: "#d9d7d1", fg: "#161616", muted: "#615f59" },
+    dark: { bg: "#1e232a", surface: "#2a3039", line: "#343b46", fg: "#eef1f4", muted: "#a4acb6" }
+  };
+  function tokens(dk) {
+    var d = TOKEN_DEFAULT[dk ? "dark" : "light"], out = {}, cs = null;
+    try { cs = getComputedStyle(document.documentElement); } catch (e) {}
+    Object.keys(d).forEach(function (k) { var v = cs && String(cs.getPropertyValue("--" + k) || "").trim(); out[k] = v || d[k]; });
+    return out;
+  }
+  function makePal(dk) {
+    var t = tokens(dk);
+    return dk ? {
+      dark: true,
+      sky: [t.bg, "#232930", "#262c34"],        /* top to horizon: the page background, lightening a touch */
+      turf: "#2c4627",                          /* grass around the field */
+      stripes: ["#3a5c33", "#3f6338"],          /* the field's 10-yard bands, alternating */
+      box: t.surface, boxText: "#d7dce2", boxMuted: "#8d96a1",   /* info box: play text, the previous result in grey */
+      boxHead: t.fg, boxNote: t.muted, cardBg: t.bg               /* situation line, notes, behind a player's photo */
+    } : {
+      dark: false,
+      sky: [t.line, "#e9e7e2", t.bg],
+      turf: "#557f47",
+      stripes: ["#76a260", "#7daa66"],
+      box: t.surface, boxText: "#3c463f", boxMuted: "#8b958e",
+      boxHead: "#17201b", boxNote: "#8b958e", cardBg: t.bg
+    };
+  }
+  var palNow = null;
+  function pal() { var dk = dark(); if (!palNow || palNow.dark !== dk) palNow = makePal(dk); return palNow; }
+  /* Chart colours that are the same in both modes. */
+  var COL = {
+    ltg: "#ffd23f",     /* line to gain: brighter than the page's signal yellow so it reads on the turf */
+    red: "#d32f2f",     /* missed kick X, interception X, fumble ring */
+    ret: "#8f1d1d",     /* an interception return when the defence has no colour */
+    ghost: "#1d3f8f",   /* a penalty's erased snap when the team has no colour */
+    posts: "#f4c430"    /* goal posts */
+  };
   function bez(x1, y1, x2, y2) {
     function cx(t) { return 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t; }
     function cy(t) { return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t; }
@@ -112,6 +158,126 @@
     var chip = res === "blocked" ? null : { f: fp - dir * 9, h: GOAL.top + 1, zo: 0, b: 1 };
     return { pieces: pieces, end: end, contact: contact, fp: fp, side: fgSide(s), dir: dir, chip: chip };
   }
+
+  /* ---------- The drawing plan: which pieces each play gets ----------
+     Decided once here for both charts; a renderer only turns the pieces into canvas paths or meshes
+     (and picks its own arc heights, dot spacing and thickness). Positions are field yards (the scale
+     of row.fs / row.fe; play ends kept on the field, -10..110), or [yards, offset, ...] (see pos);
+     lift = yards above the turf; colours are hex strings. Pieces, in drawing (and replay reveal) order:
+       line  a -> b along the turf
+       arc   a -> b through the air; kick: the high kick arc; hLen: the length the height comes from (else |b - a|);
+             peakOf: [p, q]: the 3D chart puts the peak over the middle of p..q instead
+       dots  a dotted arc a -> b (an incomplete pass; drawn solid in flight, dotted once it lands)
+       hop   a short dotted hop a -> b (a lateral)
+       cone  an arrowhead with its tip at `at`, pointing d (+1 / -1)
+       cross an X at `at`, lift yards up
+       fg    a field goal's (or blocked kick's) flight: path = fgPath(row); the renderer draws it from
+             the play's lane to the posts, with its arrowhead or red X
+     plan = { pieces, end (f where the play ends; null for a field goal, where the renderer knows),
+       split (index of the first piece after the catch / interception, or null), intCross (index of the
+       interception X, or null), ring (a red ring where possession changed, at the end), missX ({at, lift}:
+       a missed try's X above the end, or null), ghost ({pieces, end, inc}: a penalty's erased snap,
+       replay only, or null) }. */
+  var HEAD = 2.6,              /* arrowhead length (yards) */
+    HEAD_GAP = HEAD * 0.9,     /* a line stops this short of its arrowhead's tip, so the head covers the join */
+    MIN_LINE = HEAD * 1.1,     /* a play shorter than this is just its arrowhead */
+    LAND_GAP = HEAD * 0.85,    /* a pass arc lands at most this far before its arrowhead ... */
+    LAND_SHARE = 0.35,         /* ... and at most this share of a short pass */
+    STUB_BACK = 3.4,           /* a no-gain stub starts this far behind the spot */
+    X_LIFT = 0.3,              /* an X floats a little above the turf */
+    LAT_BACK = 1.8,            /* a lateral goes this far backwards */
+    MISS_X_LIFT = 2.5;         /* a missed try's X, above where the play ended */
+  function onField(f) { return Math.max(-10, Math.min(110, f)); }
+  /* A position: yards, or [yards, offset, ...] when it's worked out from another spot. Renderers add
+     the offsets themselves (posVal), each in the order it always has, so neither chart's rounding moves. */
+  function pos(base) { var offs = Array.prototype.slice.call(arguments, 1); return typeof base === "number" ? [base].concat(offs) : base.concat(offs); }
+  function val(p) { return typeof p === "number" ? p : p.reduce(function (s, o) { return s + o; }); }
+  function drawPlan(row) {
+    var dir = row.dir || 1, kick = row.type === "kick", main = row.color;
+    var A = onField(row.fs), E = onField(row.fe), out = [];
+    var plan = { pieces: out, end: E, split: null, intCross: null, ring: !!row.ring, missX: null, ghost: null };
+    function line(a, b, col) { out.push({ kind: "line", a: a, b: b, col: col }); }
+    function arc(a, b, col, hLen, isKick) { out.push({ kind: "arc", a: a, b: b, col: col, kick: isKick != null ? isKick : kick, hLen: hLen != null ? hLen : null }); }
+    function cone(at, d, col) { out.push({ kind: "cone", at: at, d: d, col: col }); }
+    function cross(at, col) { out.push({ kind: "cross", at: at, lift: X_LIFT, col: col }); }
+    function stub(at, d, col) { line(pos(at, -d * STUB_BACK), pos(at, -d * HEAD_GAP), col); cone(at, d, col); }
+    /* Along the turf to the arrowhead at b, direction d; just the head when it's very short. */
+    function run(a, b, d, len, col) { if (len > MIN_LINE) line(a, pos(b, -d * HEAD_GAP), col); cone(b, d, col); }
+    if (row.type === "fg" || row.blocked) {
+      out.push({ kind: "fg", path: fgPath(row) }); plan.end = null;
+    } else if (row.intAt != null && row.type === "air") {
+      /* Interception: the pass to where it was caught (red X), then the return in the defence's colour. */
+      var I = onField(row.intAt), rc = row.retColor || COL.ret;
+      if (Math.abs(I - A) >= 1) arc(A, I, main);
+      cross(I, COL.red); plan.intCross = out.length - 1; plan.split = out.length;
+      var rd = E >= I ? 1 : -1, rl = Math.abs(E - I);
+      if (rl > MIN_LINE) line(I, pos(E, -rd * HEAD_GAP), rc);
+      if (rl >= 1) cone(E, rd, rc);
+    } else if (row.type === "none") {
+      plan.end = A;   /* nothing drawn: offsetting fouls (their ghost only) or a defensive 2-pt */
+    } else if (row.lats && (row.type === "air" || row.type === "ground")) {
+      /* Laterals: the catch (or run), at each lateral a short dotted hop back, then the next carrier. */
+      var cur = row.type === "air" ? onField(row.fc != null ? row.fc : row.lats[0]) : A, bd = -dir;
+      if (row.type === "air") { arc(A, cur, main); plan.split = 1; }
+      row.lats.forEach(function (lf) {
+        var Lp = onField(lf), hb = pos(Lp, bd * LAT_BACK);
+        if (Math.abs(Lp - val(cur)) > 0.3) line(cur, Lp, main);
+        out.push({ kind: "hop", a: Lp, b: hb, col: main });
+        cur = hb;
+      });
+      var dd = E >= val(cur) ? 1 : -1;
+      run(cur, E, dd, Math.abs(E - val(cur)), main);
+    } else if (row.type === "dot") {
+      stub(A, dir, main); plan.end = A;
+    } else if (row.type === "air" || row.type === "inc" || kick) {
+      var C = row.fc != null ? onField(row.fc) : E, airLen = Math.abs(C - A), glen = row.fc != null ? Math.abs(E - C) : 0;
+      if (row.type === "inc") {
+        out.push({ kind: "dots", a: A, b: C, col: main, kick: kick }); cross(C, main); plan.end = C;
+      } else if (airLen < 1) {
+        var dg = E >= A ? 1 : -1; run(A, E, dg, Math.abs(E - A), main);
+      } else if (glen > MIN_LINE) {
+        /* Caught, then run: the arc to the catch, then along the turf. */
+        arc(A, C, main); var g = E >= C ? 1 : -1;
+        line(C, pos(E, -g * HEAD_GAP), main); cone(E, g, main); plan.split = 1;
+      } else {
+        var tip = row.fc != null ? E : C, d2 = tip >= A ? 1 : -1, span = Math.abs(tip - A);
+        if (span < 1) stub(tip, dir, main);
+        else { arc(A, pos(tip, -d2 * Math.min(LAND_GAP, span * LAND_SHARE)), main); cone(tip, d2, main); }
+        plan.end = tip;
+      }
+    } else {
+      var d = E >= A ? 1 : -1; run(A, E, d, Math.abs(E - A), main);
+    }
+    if (row.prePlay) {
+      /* Penalty: the snap that happened before the flag (replay only), in the ghost colour. */
+      var pp = row.prePlay, gd = dir, G = pos(A, gd * pp.len), gc = row.ghostColor || COL.ghost, keep = out;
+      out = [];
+      if (pp.type === "kick") {
+        /* A kick that didn't count: its high arc (the 3D chart puts its peak over the whole kick). */
+        var kd = pp.len >= 0 ? gd : -gd;
+        arc(A, pos(G, -kd * LAND_GAP), gc, Math.abs(pp.len), true); cone(G, kd, gc);
+        out[0].peakOf = [A, G];
+      } else if (pp.type === "int") {
+        /* An interception that didn't count: the pass, the red X, the return in the defence's colour. */
+        if (Math.abs(pp.len) >= 1) arc(A, G, gc);
+        cross(G, COL.red);
+        var R = pos(G, gd * (pp.ret || 0)), rd2 = val(R) >= val(G) ? 1 : -1, rl2 = Math.abs(val(R) - val(G)), grc = pp.retColor || COL.ret;
+        if (rl2 >= 1) { run(G, R, rd2, rl2, grc); G = R; }
+      } else if (pp.type === "inc") {
+        out.push({ kind: "dots", a: A, b: G, col: gc, kick: kick }); cross(G, gc);
+      } else if (Math.abs(pp.len) < 1) stub(A, gd, gc);
+      else {
+        var gdir = pp.len > 0 ? gd : -gd;
+        if (pp.type === "air") { arc(A, pos(G, -gdir * Math.min(LAND_GAP, Math.abs(pp.len) * LAND_SHARE)), gc); cone(G, gdir, gc); }
+        else run(A, G, gdir, Math.abs(pp.len), gc);
+      }
+      plan.ghost = { pieces: out, end: G, inc: pp.type === "inc" };
+      out = keep;
+    }
+    if (row.fgMiss && row.type !== "fg" && !row.blocked) plan.missX = { at: E, lift: MISS_X_LIFT };
+    return plan;
+  }
+
   /* Doink impact: a short white starburst at the contact point (e = 0..1 over ~360 ms). */
   function drawBurst(o, x, y, u, e) {
     if (!(e > 0 && e < 1)) return;
@@ -258,7 +424,7 @@
     n = Math.round(+n || 0); var a = Math.abs(n), sg = n < 0 ? "\u2212" : "";
     return noun ? sg + a + " yd " + noun : sg + a + (a === 1 ? " yd" : " yds");
   }
-  var FLAG = "#ffd23f", GREY = "rgba(60,60,60,0.86)";
+  var FLAG = COL.ltg, GREY = "rgba(60,60,60,0.86)";   /* the penalty flag: the line to gain's yellow */
   function chipFor(s, g) {
     /* A row can carry its own chip (kick outcomes, flags, turnovers, scores): null = no chip. */
     if (s.chip !== undefined) return s.chip ? Object.assign({}, s.chip) : null;
@@ -369,6 +535,147 @@
     o.fillStyle = b.ink || "#fff"; o.textAlign = "center"; o.textBaseline = "middle"; o.fillText(b.num, tx + tw / 2, ty + ph / 2 + 0.4 * u);
     o.textAlign = "left";
   }
+  /* ---------- The info box ----------
+     boxLayout() decides what goes on which line, which player cards show and how big the box is; it
+     only measures text, so it can be checked on its own. drawBox() paints that layout. layoutFor()
+     keeps each layout per play text and width, so a replay doesn't lay the box out again every frame.
+     Sizes are px at a 360 px wide chart (u = W / 360). */
+  var BOX = {
+    margin: 6,      /* box and cards from the chart's edges */
+    pad: 8,         /* text inside the box */
+    lh: 14,         /* line height */
+    lines: 3,       /* text lines the box keeps room for, under the head line */
+    card: 52,       /* player card size, */
+    card3: 46,      /* smaller (and overlapping) with 3 players, */
+    cardGap: 5,     /* gap between cards, */
+    cardSlots: 2,   /* room kept for 2 cards: a long play gives it up before the box grows */
+    plateX: 3.2,    /* number plate: padding each side, */
+    plateGap: 3,    /* gap before the name, */
+    plateMin: 15,   /* narrowest plate, */
+    plateH: 12.5,   /* height */
+    corner: 5
+  };
+  function boxFonts(u) {
+    return {
+      text: Math.round(11 * u) + "px " + BODY, bold: "700 " + Math.round(11 * u) + "px " + BODY,
+      plate: "800 " + Math.round(11 * u) + "px " + DISPLAY,
+      head: "700 " + Math.round(11.5 * u) + "px " + BODY, note: "600 " + Math.round(10.5 * u) + "px " + BODY
+    };
+  }
+  /* c: the callout {head, l1, l2, note, hls, badges}; measure(font, text) -> px width; cards: photos
+     can be shown (players.js loaded). Returns {u, fonts, bx, by, bw, bh, pad, lh, avail, headW,
+     rows: [{t, w, note} + pieces: [{text, font, w} | {plate, num, w}]], slots, cards, cardX,
+     cardStep, cardSize, plateGap}. */
+  function boxLayout(c, W, measure, cards) {
+    var u = W / 360, F = boxFonts(u), pad = BOX.pad * u, lh = BOX.lh * u, bpx = BOX.plateX * u, bgap = BOX.plateGap * u;
+    var CW = BOX.card * u, cg = BOX.cardGap * u, side = BOX.margin * u, widths = new Map();
+    /* A line as pieces: plain text, highlighted words (bold) and players (number plate, then the name). */
+    function pieces(line) {
+      var out = [], rest = line || "";
+      while (rest) {
+        var best = null;
+        (c.hls || []).forEach(function (h) { var i = rest.indexOf(h.t); if (i >= 0 && (!best || i < best.i)) best = { i: i, h: h }; });
+        (c.badges || []).forEach(function (b) { var i = rest.indexOf(b.t); if (i >= 0 && (!best || i < best.i)) best = { i: i, b: b }; });
+        if (!best) { out.push([rest, F.text]); break; }
+        if (best.i) out.push([rest.slice(0, best.i), F.text]);
+        if (best.b) { out.push([best.b.num, "badge", null, best.b]); out.push([best.b.t, F.text]); rest = rest.slice(best.i + best.b.t.length); continue; }
+        out.push([best.h.t, F.bold]);
+        rest = rest.slice(best.i + best.h.t.length);
+      }
+      return out;
+    }
+    function pw(p) { return p[1] === "badge" ? Math.max(measure(F.plate, p[0]) + bpx * 2, BOX.plateMin * u) + bgap : measure(p[1], p[0]); }
+    function widthOf(line) {
+      var w = widths.get(line);
+      if (w == null) { w = pieces(line).reduce(function (s, p) { return s + pw(p); }, 0); widths.set(line, w); }
+      return w;
+    }
+    /* The players in the play: up to 3 cards to the right of the box, in the order they're named,
+       and only players named in the text on screen now (no spoilers). */
+    var seen = {}, said = (c.l1 || "") + " " + (c.l2 || "");
+    var PL = cards ? (c.badges || []).filter(function (b) { if (!b.id || seen[b.id] || said.indexOf(b.t) < 0) return false; seen[b.id] = 1; return true; }).slice(0, 3) : [];
+    /* The play text wrapped by words to a width; a player's name ("A.St. Brown") never splits from his
+       number. Any note ("challenge by LAC: reversed") gets a line of its own, in grey. */
+    function wrap(avail) {
+      var out = [];
+      [c.l1, c.l2].forEach(function (l) {
+        if (!l) return; var prot = l, cur = "";
+        (c.badges || []).forEach(function (b) { prot = prot.split(b.t).join(b.t.replace(/ /g, "\u0001")); });
+        prot.split(" ").forEach(function (wd) { wd = wd.replace(/\u0001/g, " "); var t = cur ? cur + " " + wd : wd; if (cur && widthOf(t) > avail) { out.push({ t: cur }); cur = wd; } else cur = t; });
+        if (cur) out.push({ t: cur });
+      });
+      if (c.note) out.push({ t: c.note, note: true });
+      return out;
+    }
+    /* Reading the whole play comes first, then a steady box, then the photos. The box normally keeps room
+       for 2 cards and 3 lines. A play that wouldn't fit gives up card room (1 card, then none) and only
+       then grows taller. Nothing is ever cut. */
+    var rows = [], slots = cards ? BOX.cardSlots : 0;
+    for (; slots >= 0; slots--) {
+      rows = wrap(W - 2 * side - (slots ? slots * CW + (slots - 1) * cg + side : 0) - pad * 2);
+      if (rows.length <= BOX.lines) break;
+    }
+    if (slots < 0) slots = 0;
+    var area = slots ? slots * CW + (slots - 1) * cg : 0, bw = W - 2 * side;
+    if (area) bw -= area + side;
+    PL = PL.slice(0, slots === 2 ? 3 : slots);
+    var cs = PL.length <= 2 ? CW : BOX.card3 * u;
+    /* Head line + at least 3 text lines; the text sits 2 px above each line's middle. */
+    var bh = pad * 2 + lh * (1 + Math.max(BOX.lines, rows.length)) - 4 * u;
+    rows.forEach(function (r) {
+      if (r.note) { r.w = measure(F.note, r.t); return; }
+      r.w = widthOf(r.t);
+      r.pieces = pieces(r.t).map(function (p) { return p[1] === "badge" ? { plate: p[3], num: p[0], w: pw(p) - bgap } : { text: p[0], font: p[1], w: measure(p[1], p[0]) }; });
+    });
+    return { u: u, fonts: F, bx: side, by: side, bw: bw, bh: bh, pad: pad, lh: lh, avail: bw - pad * 2, headW: measure(F.head, c.head),
+      rows: rows, slots: slots, cards: PL, cardX: side + bw + side, cardStep: PL.length <= 2 ? cs + cg : (area - cs) / (PL.length - 1), cardSize: cs, plateGap: bgap };
+  }
+  var layouts = new Map(), LAYOUTS_KEPT = 60;
+  function layoutFor(o, c, W) {
+    var cards = !!window.Players;
+    var key = W + "|" + fontGen + "|" + (cards ? 1 : 0) + "|" + JSON.stringify([c.head, c.l1, c.l2, c.note, c.hls, c.badges]), lay = layouts.get(key);
+    if (!lay) {
+      lay = boxLayout(c, W, function (font, text) { o.font = font; return o.measureText(text).width; }, cards);
+      if (layouts.size >= LAYOUTS_KEPT) layouts.delete(layouts.keys().next().value);
+      layouts.set(key, lay);
+    }
+    return lay;
+  }
+  function rrect(o, x, y, w, h, r) { o.beginPath(); if (o.roundRect) o.roundRect(x, y, w, h, r); else o.rect(x, y, w, h); }
+  /* The info box always sits in the same place, across the top; fx (replay) draws the banner below it. */
+  function drawBox(o, W, H, B, c, fx, lay) {
+    var P = pal(), u = lay.u, F = lay.fonts, bx = lay.bx, by = lay.by, pad = lay.pad, lh = lay.lh;
+    /* Highlighted words are bold in the normal text colour (same as the still picture). */
+    var TEXT = fx && c.muted ? P.boxMuted : P.boxText;
+    o.save(); o.shadowColor = "rgba(0,0,0,0.25)"; o.shadowBlur = 8 * u; o.shadowOffsetY = 2 * u;
+    o.fillStyle = P.box; rrect(o, bx, by, lay.bw, lay.bh, BOX.corner * u);
+    o.fill(); o.restore();
+    if (fx) drawBanner(o, W, H, B, fx.banner, u, by + lay.bh);
+    /* Head line: the situation (squeezed sideways only if it's wider than the box). */
+    var hx = bx + pad, hy = by + pad + lh / 2 - 2 * u;
+    o.save(); o.textAlign = "left";
+    if (lay.headW > lay.avail) { o.translate(hx, hy); o.scale(lay.avail / lay.headW, 1); o.translate(-hx, -hy); }
+    o.font = F.head; o.fillStyle = P.boxHead; o.fillText(c.head, hx, hy);
+    o.restore(); o.textAlign = "left";
+    lay.rows.forEach(function (r, i) {
+      var x = bx + pad, y = by + pad + lh * (1.5 + i) - 2 * u;
+      /* Only a single word wider than the whole box is squeezed (no-op when it fits). */
+      o.save(); if (r.w > lay.avail) { o.translate(x, y); o.scale(lay.avail / r.w, 1); o.translate(-x, -y); }
+      if (r.note) { o.font = F.note; o.fillStyle = P.boxNote; o.fillText(r.t, x, y); o.restore(); return; }
+      r.pieces.forEach(function (p) {
+        if (p.plate) {
+          var b = p.plate, ph = BOX.plateH * u;
+          o.fillStyle = b.bg; rrect(o, x, y - ph / 2 - 0.5 * u, p.w, ph, 2.5 * u); o.fill();
+          o.font = F.plate; o.fillStyle = b.ink || "#fff"; o.textAlign = "center"; o.fillText(p.num, x + p.w / 2, y + 0.3 * u); o.textAlign = "left";
+          x += p.w + lay.plateGap; return;
+        }
+        o.font = p.font; o.fillStyle = TEXT; o.fillText(p.text, x, y); x += p.w;
+      });
+      o.restore();
+    });
+    /* Drawn last to first, so the first player named sits on top when they overlap. */
+    for (var k = lay.cards.length - 1; k >= 0; k--) drawCard(o, lay.cards[k], lay.cardX + k * lay.cardStep, by, lay.cardSize, u, P.cardBg);
+  }
   function drawOverlay(o, W, H, B, labels, callout, at, fx) {
     function scr(p) { return B.scr(p, W, H); }
     var u = W / 360;
@@ -399,103 +706,7 @@
     }
     if (fx) drawFx(o, W, H, B, fx, u, scr);
     if (!callout) { if (fx) drawBanner(o, W, H, B, fx.banner, u, 0); return; }
-    /* The info box always sits in the same place, across the top. */
-    var DKM = dark(), c = callout, pad = 8 * u, lh = 14 * u, TEXT = fx && c.muted ? (DKM ? "#8d96a1" : "#8b958e") : (DKM ? "#d7dce2" : "#3c463f");
-    /* Highlighted words are bold in the normal text colour (same as the still picture). */
-    var FB = Math.round(11 * u) + "px " + BODY, FH = "700 " + Math.round(11 * u) + "px " + BODY;
-    function pieces(line) {
-      var out = [], rest = line || "";
-      while (rest) {
-        var best = null;
-        (c.hls || []).forEach(function (h) { var i = rest.indexOf(h.t); if (i >= 0 && (!best || i < best.i)) best = { i: i, h: h }; });
-        /* A player's name: his number plate first (team colour), then the name. */
-        (c.badges || []).forEach(function (b) { var i = rest.indexOf(b.t); if (i >= 0 && (!best || i < best.i)) best = { i: i, b: b }; });
-        if (!best) { out.push([rest, FB]); break; }
-        if (best.i) out.push([rest.slice(0, best.i), FB]);
-        if (best.b) { out.push([best.b.num, "badge", null, best.b]); out.push([best.b.t, FB]); rest = rest.slice(best.i + best.b.t.length); continue; }
-        out.push([best.h.t, FH]);
-        rest = rest.slice(best.i + best.h.t.length);
-      }
-      return out;
-    }
-    var FBD = "800 " + Math.round(11 * u) + "px " + DISPLAY, bpx = 3.2 * u, bgap = 3 * u;
-    function pw(p) { if (p[1] === "badge") { o.font = FBD; return Math.max(o.measureText(p[0]).width + bpx * 2, 15 * u) + bgap; } o.font = p[1]; return o.measureText(p[0]).width; }
-    function widthOf(line) { return pieces(line).reduce(function (w, p) { return w + pw(p); }, 0); }
-    /* The players in the play: up to 3 cards to the right of the box, in the order they're named.
-       With cards the box has room for 3 text lines and long lines wrap instead of being squeezed. */
-    var seenId = {}, PL = window.Players ? (c.badges || []).filter(function (b) { if (!b.id || seenId[b.id] || ((c.l1 || "") + " " + (c.l2 || "")).indexOf(b.t) < 0) return false;   /* only names on screen now: no spoilers */ seenId[b.id] = 1; return true; }).slice(0, 3) : [];
-    var bw = W - 12 * u, bh = pad * 2 + lh * 3 - 4 * u, bx = 6 * u, by = 6 * u, cs = 0, cg = 5 * u, CW = 52 * u;
-    var CARDS = !!window.Players, rows = [], slots = 0;
-    /* The play text wrapped by words to a width; a player's name ("A.St. Brown") never splits from his number.
-       Any note ("challenge by LAC: reversed") gets a line of its own, in grey. */
-    function wrap(avail) {
-      var out = [];
-      [c.l1, c.l2].forEach(function (l) {
-        if (!l) return; var prot = l, cur = "";
-        (c.badges || []).forEach(function (b) { prot = prot.split(b.t).join(b.t.replace(/ /g, "\u0001")); });
-        prot.split(" ").forEach(function (wd) { wd = wd.replace(/\u0001/g, " "); var t = cur ? cur + " " + wd : wd; if (cur && widthOf(t) > avail) { out.push({ t: cur }); cur = wd; } else cur = t; });
-        if (cur) out.push({ t: cur });
-      });
-      if (c.note) out.push({ t: c.note, note: true });
-      return out;
-    }
-    if (CARDS) {
-      /* Reading the whole play comes first, then a steady box, then the photos. The box normally keeps room
-         for 2 cards and 3 lines. A play that wouldn't fit gives up card room (1 card, then none) and only
-         then grows taller. Nothing is ever cut. */
-      for (slots = 2; slots >= 0; slots--) {
-        rows = wrap(W - 12 * u - (slots ? slots * CW + (slots - 1) * cg + 6 * u : 0) - pad * 2);
-        if (rows.length <= 3) break;
-      }
-      if (slots < 0) slots = 0;
-      var area = slots ? slots * CW + (slots - 1) * cg : 0;
-      if (area) bw -= area + 6 * u;
-      PL = PL.slice(0, slots === 2 ? 3 : slots);
-      cs = PL.length <= 2 ? CW : 46 * u;   /* 3 players: smaller cards that overlap */
-      bh = pad * 2 + lh * (1 + Math.max(3, rows.length)) - 4 * u;
-    }
-    o.save(); o.shadowColor = "rgba(0,0,0,0.25)"; o.shadowBlur = 8 * u; o.shadowOffsetY = 2 * u;
-    o.fillStyle = DKM ? "#2a3039" : "#fff"; o.beginPath();
-    if (o.roundRect) o.roundRect(bx, by, bw, bh, 5 * u); else o.rect(bx, by, bw, bh);
-    o.fill(); o.restore();
-    if (fx) drawBanner(o, W, H, B, fx.banner, u, by + bh);
-    /* Head line: the situation (with cards, the note has its own line below). */
-    var FHD = "700 " + Math.round(11.5 * u) + "px " + BODY, FNT = "600 " + Math.round(10.5 * u) + "px " + BODY;
-    var hx = bx + pad, hy = by + pad + lh / 2 - 2 * u, hAvail = bw - pad * 2;
-    o.font = FHD; var hw = o.measureText(c.head).width, note = !CARDS && c.note ? "  ·  " + c.note : "", nw = 0;
-    if (note) { o.font = FNT; nw = o.measureText(note).width; }
-    o.save(); o.textAlign = "left";
-    if (hw + nw > hAvail) { o.translate(hx, hy); o.scale(hAvail / (hw + nw), 1); o.translate(-hx, -hy); }
-    o.font = FHD; o.fillStyle = DKM ? "#eef1f4" : "#17201b"; o.fillText(c.head, hx, hy);
-    if (note) { o.font = FNT; o.fillStyle = DKM ? "#a4acb6" : "#8b958e"; o.fillText(note, hx + hw, hy); }
-    o.restore(); o.textAlign = "left";
-    function drawLine(line, y, isNote) {
-      var x = bx + pad, avail = bw - pad * 2;
-      if (isNote) { o.save(); o.font = FNT; var nw0 = o.measureText(line).width; if (nw0 > avail) { o.translate(x, y); o.scale(avail / nw0, 1); o.translate(-x, -y); }
-        o.fillStyle = DKM ? "#a4acb6" : "#8b958e"; o.fillText(line, x, y); o.restore(); return; }
-      var w = widthOf(line);
-      /* Only a single word wider than the whole box is squeezed (no-op when it fits). */
-      o.save(); if (w > avail) { o.translate(x, y); o.scale(avail / w, 1); o.translate(-x, -y); }
-      pieces(line).forEach(function (p) {
-        if (p[1] === "badge") {
-          var b = p[3], bw0 = pw(p) - bgap, bh0 = 12.5 * u;
-          o.fillStyle = b.bg; o.beginPath(); if (o.roundRect) o.roundRect(x, y - bh0 / 2 - 0.5 * u, bw0, bh0, 2.5 * u); else o.rect(x, y - bh0 / 2 - 0.5 * u, bw0, bh0); o.fill();
-          o.font = FBD; o.fillStyle = b.ink || "#fff"; o.textAlign = "center"; o.fillText(p[0], x + bw0 / 2, y + 0.3 * u); o.textAlign = "left";
-          x += bw0 + bgap; return;
-        }
-        o.font = p[1]; o.fillStyle = p[2] || TEXT; o.fillText(p[0], x, y); x += o.measureText(p[0]).width; });
-      o.restore();
-    }
-    if (!CARDS) {
-      drawLine(c.l1, by + pad + lh * 1.5 - 2 * u);
-      if (c.l2) drawLine(c.l2, by + pad + lh * 2.5 - 2 * u);
-    } else {
-      rows.forEach(function (r, i) { drawLine(r.t, by + pad + lh * (1.5 + i) - 2 * u, r.note); });
-      var cx = bx + bw + 6 * u;
-      var step = PL.length <= 2 ? cs + cg : (area - cs) / (PL.length - 1);
-      /* Drawn last to first, so the first player named sits on top when they overlap. */
-      for (var k = PL.length - 1; k >= 0; k--) drawCard(o, PL[k], cx + k * step, by, cs, u, DKM ? "#1e232a" : "#f3f2ee");
-    }
+    drawBox(o, W, H, B, callout, fx, layoutFor(o, callout, W));
   }
 
 
@@ -595,6 +806,67 @@
     } else if (outro && spec.callout) co = spec.callout;   /* matches the still image that replaces the replay */
     return { labels: labels, co: co, fx: fx };
   }
+  /* Put every play (or rows 0..upto) on its lane for play cur, slide progress e (1 in a still picture). */
+  function placeAll(spec, B, cur, e, upto) {
+    var n = upto != null ? Math.min(upto + 1, B.rows.length) : B.rows.length;
+    for (var k = 0; k < n; k++) { var ls = laneState(spec, k, cur, e, B.cap); B.place(k, ls.depth, ls.alpha); }
+  }
+  /* The replay's frame: n canvases stacked in a rounded box, added to holder. */
+  function replayBox(holder, W, H, n) {
+    var wrap = document.createElement("div"), canvases = [];
+    wrap.style.cssText = "position:relative;width:100%;aspect-ratio:" + W + "/" + H + ";border-radius:6px;overflow:hidden";
+    for (var i = 0; i < n; i++) {
+      var c = document.createElement("canvas"); c.width = W; c.height = H;
+      c.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; wrap.appendChild(c); canvases.push(c);
+    }
+    holder.appendChild(wrap);
+    return { wrap: wrap, canvases: canvases, remove: function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); } };
+  }
+  /* The replay clock, the same for both charts: renderAt(t) runs off requestAnimationFrame, or, with
+     opts.clock, only when seek / step is called (frame capture, the live animation). cleanup() runs on stop. */
+  function runReplay(P, segs, opts, renderAt, cleanup) {
+    var raf = 0, stopped = false, done = false, start = null, now = 0;
+    function check(t) { if (!done && t >= P.total) { done = true; if (opts.onDone) opts.onDone(); } }
+    function frame(ts) {
+      if (stopped) return;
+      if (start == null) {
+        /* opts.fromLast: begin at the last play (the scoring play, for score alerts); earlier plays are already drawn. */
+        var off = 0;
+        if (opts.fromLast && segs.length) { var li = segs.length - 1; while (li > 0 && segs[li].cont) li--; off = segs[li].t0; }
+        start = ts - off;
+      }
+      var t = Math.min(ts - start, P.total);
+      renderAt(t);
+      if (t >= P.total) { check(t); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    if (!opts.clock) raf = requestAnimationFrame(frame);
+    else renderAt(0);
+    return {
+      total: P.total,
+      timeline: timelineOf(segs),
+      /* Virtual clock (opts.clock): seek to an absolute time or step forward; renders one frame. */
+      seek: function (ms) { if (stopped) return; now = clamp(ms, 0, P.total); renderAt(now); check(now); return now; },
+      step: function (ms) { return this.seek(now + (ms == null ? 1000 / 30 : ms)); },
+      stop: function () { stopped = true; cancelAnimationFrame(raf); cleanup(); }
+    };
+  }
+  /* One still picture of a drive, for every place that shows one (drive list, stepping, other games'
+     scoring drives). 3D when the page uses it, otherwise flat. If 3D fails (e.g. the phone dropped its
+     WebGL context), the flat chart draws it and the page stays on the flat chart from then on
+     (S.no3d, S.engine = "2d"). want3d: true = try 3D whatever the page uses now (the drive list, which
+     decides the page's chart; then S.engine is set either way); left out = follow S.engine.
+     Throws if the flat chart fails too. */
+  function still(spec, want3d) {
+    var S = window.S || {}, pick = want3d != null ? !!want3d : S.engine === "3d";
+    if (pick && window.Chart3D && window.THREE && !S.no3d) {
+      try { var url = window.Chart3D.render(spec); if (want3d != null) S.engine = "3d"; return url; }
+      catch (e) { console.log("3D render failed, using the flat chart", e); S.no3d = true; S.engine = "2d"; }
+    }
+    var flat = window.Chart2D.render(spec);
+    if (want3d != null) S.engine = "2d";
+    return flat;
+  }
   /* Timeline export (same shape for both renderers). */
   function timelineOf(segs) {
     return segs.map(function (g) {
@@ -605,5 +877,6 @@
   }
   window.DriveCore = { HURT: HURT, drawBurst: drawBurst, GOAL: GOAL, fgPath: fgPath, fgSide: fgSide, doinkWatch: doinkWatch, DISPLAY: DISPLAY, BODY: BODY, fontsReady: fontsReady, onFonts: onFonts, dark: dark, onScheme: onScheme, bez: bez, EASE: EASE, backOut: backOut, clamp: clamp, ramp: ramp, plan: plan, newChars: newChars,
     chipFor: chipFor, ydStr: ydStr, flagMark: flagMark, fracOf: fracOf, activeAt: activeAt, LANES: LANES, slideE: slideE, laneState: laneState, inFocus: inFocus, dimOf: dimOf, overlayState: overlayState, timelineOf: timelineOf,
-    pill: pill, drawOverlay: drawOverlay };
+    pill: pill, drawOverlay: drawOverlay, boxLayout: boxLayout, pal: pal, COL: COL, HEAD: HEAD, drawPlan: drawPlan, posVal: val,
+    placeAll: placeAll, replayBox: replayBox, runReplay: runReplay, still: still };
 })();

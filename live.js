@@ -6,15 +6,22 @@
    - the snap text, ball and arrow run so the result lands exactly when the play is due on screen,
    - then the chart settles back to the still picture.
    The next play is already in the page (held back by the delay), so its timing is known. */
+var LIVE_LATE_MS=400;         /* closer than this to the play's due time: too late to animate, just show it */
+var LIVE_PREP_MS=6000;        /* the animation is planned this long before its heads-up starts */
+var LIVE_SETTLE_MS=1800;      /* the result stays on the animation this long, then the still picture returns */
+var LIVE_HURT_SETTLE_MS=300;  /* after an injury moment, the animation stays this much longer */
+var LIVE_HURT_FREEZE_MS=50;   /* the picture stops just after the injury moment */
+var LIVE_HOLD_MARGIN_MS=30;   /* or just before the result's hold ends, so its last frame stays up */
+var LIVE_WAIT_POLL_MS=150;    /* while waiting for the heads-up, check this often */
 function liveTick(j,T,V){
   var E=S.engine?chartEngine():null;
   if(!E||S.replay||S.view!=="game"||S.live||S.chartDrive)return;
   var kP=-1,P=null;
   for(var k=V.last+1;k<V.plays.length;k++){if(!isNonPlay(V.plays[k])){kP=k;P=V.plays[k];break}}
   if(!P||S.liveDone[P.id])return;
-  var now=Date.now(), tReveal=playTime(P)+S.delay*1000;
-  if(now>=tReveal-400){S.liveDone[P.id]=1;return}          /* too late to animate: just show it */
-  if(now<tReveal-S.lead*1000-6000)return;                  /* not yet: prepare a few seconds ahead */
+  var now=Date.now(), tReveal=Delay.dueAt(P);
+  if(now>=tReveal-LIVE_LATE_MS){S.liveDone[P.id]=1;return}          /* too late to animate: just show it */
+  if(now<tReveal-S.lead*1000-LIVE_PREP_MS)return;                   /* not yet: prepare a few seconds ahead */
   var ids={};for(var q=0;q<=kP;q++)ids[V.plays[q].id]=1;
   var L2=latestDrive(j,T,{ids:ids,plays:V.plays,last:kP});
   if(!L2||L2.vis.indexOf(P)<0){S.liveDone[P.id]=1;return}
@@ -23,18 +30,23 @@ function liveTick(j,T,V){
   L2.rows.forEach(function(r,i){if(r.p===P){if(k0<0)k0=i;k1=i}});
   if(k0<0){S.liveDone[P.id]=1;return}
   var tmp=document.createElement("div"), ctrl;
-  try{ctrl=E.replay(tmp,spec,{clock:true,linger:S.linger,onDoink:window.dbDoink,onGdd:gddSound,onHurt:hurtSound,doinkOnSeek:true})}catch(e){console.log("Live animation failed",e);S.liveDone[P.id]=1;return}
+  var opts={clock:true,linger:S.linger,onDoink:window.dbDoink,onGdd:gddSound,onHurt:hurtSound,doinkOnSeek:true};
+  try{ctrl=E.replay(tmp,spec,opts)}
+  catch(e){console.log("Live animation failed",e);S.liveDone[P.id]=1;return}
   var g0=ctrl.timeline[k0], g1=ctrl.timeline[k1], F=g1.end-g0.snap;
   var tSnap=tReveal-F, tPre=tSnap-S.lead*1000;
+  /* The picture stops (freeze) on the result, and the still picture returns (settleAt) a moment after. */
+  var freeze=g1.hurtEnd?g1.hurtEnd+LIVE_HURT_FREEZE_MS:Math.min(g1.holdEnd-LIVE_HOLD_MARGIN_MS,g1.end+LIVE_SETTLE_MS);
+  var settleAt=tReveal+(g1.hurtEnd?g1.hurtEnd-g1.end+LIVE_HURT_SETTLE_MS:LIVE_SETTLE_MS);
   S.live={ctrl:ctrl,tmp:tmp,attached:false,id:P.id,tPre:tPre,tSnap:tSnap,t0:g0.t0,preEnd:g0.snap-1,snap:g0.snap,
-    freeze:g1.hurtEnd?g1.hurtEnd+50:Math.min(g1.holdEnd-30,g1.end+1800),settleAt:tReveal+(g1.hurtEnd?g1.hurtEnd-g1.end+300:1800)};
+    freeze:freeze,settleAt:settleAt};
   var Lv=S.live; requestAnimationFrame(function(){liveFrame(Lv)});
 }
 /* One frame loop per lined-up animation: a loop stops as soon as its animation is no longer S.live. */
 function liveFrame(Lv){
   if(!Lv||S.live!==Lv)return;
   var next=function(){liveFrame(Lv)}, now=Date.now();
-  if(now<Lv.tPre){setTimeout(function(){requestAnimationFrame(next)},150);return}
+  if(now<Lv.tPre){setTimeout(function(){requestAnimationFrame(next)},LIVE_WAIT_POLL_MS);return}
   if(!Lv.attached){
     var h=$("c3d"); if(!h||!Lv.tmp.firstChild){endLive();return}
     var img=h.querySelector("img"); if(img)img.hidden=true;

@@ -5,13 +5,21 @@ var API="https://site.api.espn.com/apis/site/v2/sports/football/nfl";
    it were live. Plays are released one by one, spaced like the real game (breaks capped at 40 s),
    so the delay, heads-up and live animation behave as in a real game. Stats are hidden (final). */
 var SIM=/[?&]sim=1\b/.test(location.search)?{speed:+((location.search.match(/[?&]speed=(\d+)/)||[])[1]||2),from:+((location.search.match(/[?&]from=(\d)/)||[])[1]||1)}:null;
+var SIM_GAP_MIN_MS=2500;    /* plays are released at least this far apart */
+var SIM_GAP_MAX_MS=40000;   /* breaks between plays (timeouts, quarters) are shortened to this */
+var SIM_LEAD_IN_MS=6000;    /* a jump to a quarter starts this long (game time) before its first play */
 function simView(full){
   if(full){
     var plays=[];
-    ((full.drives||{}).previous||[]).concat((full.drives||{}).current?[full.drives.current]:[]).forEach(function(d){(d.plays||[]).forEach(function(p){plays.push(p)})});
+    drivesOf(full).forEach(function(d){(d.plays||[]).forEach(function(p){plays.push(p)})});
     plays.sort(function(a,b){return (+a.sequenceNumber||0)-(+b.sequenceNumber||0)});
     var t=0,pw=null,at={};
-    plays.forEach(function(p){var w=Date.parse(p.wallclock);if(pw!=null&&!isNaN(w))t+=Math.max(2500,Math.min(40000,w-pw));if(!isNaN(w))pw=w;at[p.id]=t});
+    plays.forEach(function(p){
+      var w=Date.parse(p.wallclock);
+      if(pw!=null&&!isNaN(w))t+=Math.max(SIM_GAP_MIN_MS,Math.min(SIM_GAP_MAX_MS,w-pw));
+      if(!isNaN(w))pw=w;
+      at[p.id]=t;
+    });
     /* Game clock: SIM.at = each play's time in the real game (ms); first[q] = the first play of quarter q. */
     SIM.at=at; SIM.first={};
     [1,2,3,4,5].forEach(function(q){var s0=plays.filter(function(p){return ((p.period||{}).number||0)>=q})[0];if(s0)SIM.first[q]=at[s0.id]});
@@ -19,7 +27,7 @@ function simView(full){
     if(SIM.base==null)simStartAt(SIM.from);
   }
   var el=simNow(), src=SIM.src, out=[], n=0;
-  ((src.drives||{}).previous||[]).concat((src.drives||{}).current?[src.drives.current]:[]).forEach(function(d){
+  drivesOf(src).forEach(function(d){
     var ps=(d.plays||[]).filter(function(p){return SIM.at[p.id]<=el});
     if(ps.length){n+=ps.length;out.push(Object.assign({},d,{plays:ps}))}
   });
@@ -34,7 +42,7 @@ function simView(full){
    Changing the speed keeps the clock where it is; jumping to a quarter restarts the game view there.
    Both update the address (so a reload keeps them) without reloading the page. */
 function simNow(){return SIM.base+(Date.now()-SIM.anchor)*SIM.speed}
-function simStartAt(q){var f=SIM.first&&(SIM.first[q]!=null?SIM.first[q]:SIM.first[1]);SIM.base=(f||0)-6000*SIM.speed;SIM.anchor=Date.now()}
+function simStartAt(q){var f=SIM.first&&(SIM.first[q]!=null?SIM.first[q]:SIM.first[1]);SIM.base=(f||0)-SIM_LEAD_IN_MS*SIM.speed;SIM.anchor=Date.now()}
 function simUrl(){try{history.replaceState(null,"",location.pathname+"?sim=1&speed="+SIM.speed+"&from="+SIM.from+(/[?&]chart=2d\b/.test(location.search)?"&chart=2d":"")+location.hash)}catch(e){}}
 function simSetSpeed(v){if(!SIM||v===SIM.speed)return;if(SIM.base!=null){SIM.base=simNow();SIM.anchor=Date.now()}SIM.speed=v;simUrl();simBar()}
 function simJump(q){
@@ -59,12 +67,18 @@ var S={
   tab:"drives", openState:{}, keys:{}, crews:null
 };
 var $=function(id){return document.getElementById(id)};
+/* A file kept only in the site root (crews.json, players.json, the sounds; list: scripts/shared.sh):
+   the beta/ and lab/ copies load it from "../". */
+function rootUrl(n){return (/\/(beta|lab)\/[^\/]*$/.test(location.pathname)?"../":"")+n}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function getJSON(url){return fetch(url,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 
 /* ---------- polling ----------
    Every play is held back for the full delay from the moment this page first
-   receives it, so ESPN's quick corrections land before the play is shown. */
+   receives it, so ESPN's quick corrections land before the play is shown (delay.js). */
+var CATCHUP_GAP_MS=30000;   /* after a gap this long between good polls (phone asleep, offline), new plays
+                               are timed from when they happened, like plays found on opening */
+var POLL_MS={live:6000,simLive:2500,post:120000,simPost:5000,other:60000,error:15000};   /* time to the next poll */
 var timer=null;
 function poll(){
   clearTimeout(timer);
@@ -77,31 +91,41 @@ function poll(){
   }).then(function(j){
     if(id!==S.pick)return;
     var now=Date.now();
-    var catchUp=!S.loaded||(S.lastOk&&now-S.lastOk>30000);
+    var catchUp=!S.loaded||(S.lastOk&&now-S.lastOk>CATCHUP_GAP_MS);
     allPlays(j).forEach(function(p){
       if(!p.id||S.seen[p.id])return;
       S.seen[p.id]=now;
-      if(catchUp){S.estimated[p.id]=1;return}
-      var w=Date.parse(p.wallclock);
-      if(!isNaN(w)){var lag=(now-w)/1000;if(lag>=0&&lag<180){S.lagSamples.push(Math.round(lag));if(S.lagSamples.length>25)S.lagSamples.shift();save("db_lag",S.lagSamples)}}
+      if(catchUp)S.estimated[p.id]=1;
+      else Delay.noteFeedLag(p,now);
     });
     S.loaded=true; S.sum=j; S.sumVer++; S.err=""; S.lastOk=now;
     S.state=(((hdrComp(j).status||{}).type||{}).state)||"pre";
-    if(j.boxscore)S.snaps.push({t:now,box:j.boxscore});
-    pruneSnaps();
+    /* Box scores for the stats tabs, kept with when they arrived; a box score that didn't change since
+       the last one isn't kept again (the stats tab shows the same numbers either way). */
+    if(j.boxscore){
+      var bk=JSON.stringify(j.boxscore), lastSnap=S.snaps[S.snaps.length-1];
+      if(!lastSnap||lastSnap.key!==bk)S.snaps.push({t:now,box:j.boxscore,key:bk});
+    }
+    Delay.pruneSnaps();
   }).catch(function(e){
     S.err=(e&&/fetch|network|load/i.test(e.message||""))?"Offline":(e.message||"Feed error");
   }).then(function(){
     if(S.view!=="game"||S.pick!==id)return;
-    var wait=S.err?15000:S.state==="in"?(SIM?2500:6000):S.state==="post"?(SIM?5000:120000):60000;
+    var wait=pollWait();
     S.nextPollAt=Date.now()+wait;
     timer=setTimeout(poll,wait);
     render();
   });
 }
+function pollWait(){
+  if(S.err)return POLL_MS.error;
+  if(S.state==="in")return SIM?POLL_MS.simLive:POLL_MS.live;
+  if(S.state==="post")return SIM?POLL_MS.simPost:POLL_MS.post;
+  return POLL_MS.other;
+}
 /* Broadcast crews, refreshed every few hours by a GitHub job from 506sports.com. */
 function loadCrews(){
-  fetch("crews.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
+  fetch(rootUrl("crews.json")+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
     .then(function(c){if(c){S.crews=c;S.keys.info=null;render()}}).catch(function(){});
 }
 function crewFor(j,T){
@@ -113,13 +137,3 @@ function crewFor(j,T){
   });
   return m[0]||null;
 }
-function pruneSnaps(){
-  var cut=Date.now()-S.delay*1000-60000, s=S.snaps, i=0;
-  while(i<s.length-1&&s[i+1].t<cut)i++;
-  if(i>0)S.snaps=s.slice(i);
-}
-function lagEst(){
-  var a=S.lagSamples.slice().sort(function(x,y){return x-y});
-  return a.length?a[Math.floor(a.length/2)]:20;
-}
-

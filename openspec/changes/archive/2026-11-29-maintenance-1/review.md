@@ -28,7 +28,7 @@ Reviewed: 2026-11-29 · 17 files · Not ready: the game view asks ESPN for the g
 - What: The maintenance pass gave magic numbers names, which helps, but most of them are top-level globals in files that share one scope. Unprefixed names like `POLL_MS` and `TICK_MS` will clash again (finding 1 is the first clash), and nothing warns when they do: the later file silently wins.
 - Suggestion: Give each file's constants its own prefix (alerts.js already almost has one: `DOCK_`/`DG_`), or group them in one object per file (`var DOCK_MS={poll:15000,tick:1000,...}`, as core.js's table does). Also add a duplicate-global guard to the checks: a few lines in tests/rules.js that list every file's top-level `var`/`function` names and fail on any name declared twice.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-035
 
 ### 5. Dark mode checked three different ways
 - Severity: craft
@@ -36,4 +36,4 @@ Reviewed: 2026-11-29 · 17 files · Not ready: the game view asks ESPN for the g
 - What: Each file asks the browser about dark mode in its own way, and feed.js still hard-codes the surface colours ([42,48,57] / white), while the charts now read the guide's tokens. A colour or mode change has to be found in three places, and the score-badge cache key (render.js `isDark`) could drift from what the colour picker (feed.js) actually used.
 - Suggestion: Use `DriveCore.dark()` in feed.js and render.js (drivecore.js loads first) and remove `isDark()`. Optionally take the surface colour from the same token reader drivecore.js uses for `pal()`.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-036
