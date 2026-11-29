@@ -1,0 +1,35 @@
+# other-games Specification
+
+## Purpose
+
+Keep the user up to date on other games without distracting from or spoiling the main game.
+
+## Requirements
+
+### Requirement: The main game comes first
+The main game SHALL be the most important thing on screen; other games are shown in a dock (ticker) at the bottom. Checked by: by eye.
+
+#### Scenario: Busy Sunday
+- **WHEN** several other games score at once
+- **THEN** they appear in the dock, and the main game's chart and info box stay in place
+
+### Requirement: Alerts hold while a play is under way
+Other-game alerts SHALL wait silently while a play in the main game is under way (from the snap to the settled result) and come out between plays. No "waiting" indicator is shown. Checked by: by eye.
+
+#### Scenario: A touchdown elsewhere during a snap
+- **WHEN** another game scores while a main-game play is animating
+- **THEN** the alert appears after the play has settled, with no waiting sign before
+
+### Requirement: Scoring chips
+A score in another game SHALL show a chip in short words, such as "TD · J.Gibbs, 12 yds", for 10 seconds, scrolled into view. Tapping it opens the scoring drive in the drive card, with outcome and top contributors underneath. Checked by: by eye.
+
+#### Scenario: Tapping a scoring chip
+- **WHEN** the user taps a touchdown chip
+- **THEN** the scoring drive opens on its still picture, with the outcome and top contributors below
+
+### Requirement: Sounds only when live
+The page SHALL play a chime for other-game scores, a doink sound for kicks off the post, and a sack shout easter egg for the Colts, only in live games and only if sounds are on. Checked by: by eye.
+
+#### Scenario: Watching a replay
+- **WHEN** the user replays an old drive
+- **THEN** no sounds play

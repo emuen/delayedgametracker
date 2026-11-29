@@ -3,12 +3,13 @@
    node tests/ui.js beta|lab   checks the beta/ or lab/ folder instead of the root files
    Needs the repo served on :8765 (python3 -m http.server 8765).
    Flags: anything wider than the screen, tap targets under 44 px, controls closer than 8 px to the
-   screen edge, controls still in the phone's native look, text cut off without an ellipsis. */
+   screen edge, controls still in the phone's native look, text cut off without an ellipsis.
+   Exits with code 1 if there are any flags. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/npm-tools/node_modules/playwright'); }
 const fs = require('fs'), path = require('path');
 const DIR = __dirname, OUT = path.join(DIR, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const BASE = 'http://localhost:8765/' + (/^(beta|lab)$/.test(process.argv[2] || '') ? process.argv[2] + '/' : '') + 'index.html';
-const THREE = '/home/claude/test3d/node_modules/three/build/three.min.js';
+const THREE = process.env.THREE_JS || '/home/claude/test3d/node_modules/three/build/three.min.js';
 
 /* Sample week from the test fixtures: two live games, three upcoming, the rest final. */
 function mock() {
@@ -112,4 +113,5 @@ const FLAGS = () => {
   await b.close();
   let total = 0; for (const k in flags) { if (!flags[k].length) continue; console.log('\n' + k); flags[k].forEach(f => console.log('  - ' + f)); total += flags[k].length; }
   console.log('\n' + shots.length + ' screens · ' + total + ' flags · sheet: tests/out/ui.png');
+  process.exitCode = total ? 1 : 0;
 })();
