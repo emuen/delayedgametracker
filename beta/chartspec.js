@@ -369,16 +369,18 @@ function playersOf(j,T){
 /* The badges for the names in some lines of text ("M.Stafford", "A.St. Brown"). */
 function badgesFor(lines,P,TC){
   /* Names as ESPN writes them: short ("M.Stafford", "A.St. Brown") or, on some plays (often scores), full
-     ("Caleb Williams", "Amon-Ra St. Brown"), looked up as first initial + last name. In naming order. */
+     ("Caleb Williams", "Amon-Ra St. Brown", "DJ Moore", "Ja'Marr Chase"), looked up as first initial + last name. In naming order. */
   var SH=/\b[A-Z][a-z]?\.(?:St\. )?[A-Z][A-Za-z'\-]+/g,
-      FU=/\b([A-Z][a-z'\u2019]+(?:-[A-Z][a-z]+)?)\s+((?:St\. )?[A-Z][A-Za-z'\u2019\-]+(?: (?:Jr\.|Sr\.|II|III|IV))?)/g, seen={}, out=[];
+      FU=/\b([A-Z][A-Za-z'\u2019]+(?:-[A-Z][A-Za-z]+)?)\s+((?:St\. )?[A-Z][A-Za-z'\u2019\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?)/g, seen={}, out=[];
   lines.forEach(function(l){
     var hits=[],m; l=l||"";
     SH.lastIndex=0;while((m=SH.exec(l)))hits.push({i:m.index,t:m[0],k:nameKey(m[0])});
-    FU.lastIndex=0;while((m=FU.exec(l)))hits.push({i:m.index,t:m[0],k:nameKey(m[1].charAt(0)+m[2].replace(/ (Jr\.|Sr\.|II|III|IV)$/,""))});
+    FU.lastIndex=0;while((m=FU.exec(l))){FU.lastIndex=m.index+m[0].indexOf(m[2],m[1].length);   /* also try the 2nd word as a first name ("TOUCHDOWN Caleb Williams") */
+      hits.push({i:m.index,t:m[0],k:nameKey(m[1].charAt(0)+m[2].replace(/ (Jr\.|Sr\.|III|II|IV)$/,""))})}
     hits.sort(function(a,b){return a.i-b.i}).forEach(function(h){
       if(seen[h.t])return;seen[h.t]=1;
-      var c=P[h.k];if(!c||c.length!==1)return;   /* unknown or ambiguous: no badge */
+      var c=P[h.k];if(!c||c.length!==1||seen["#"+c[0].id])return;   /* unknown, ambiguous or already named: no badge */
+      seen["#"+c[0].id]=1;
       var tc=TC[c[0].team]||{};out.push({t:h.t,num:c[0].jersey,id:c[0].id,bg:tc.bg||"#1b1b1b",ink:tc.ink||"#fff"})});
   });
   return out;

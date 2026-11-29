@@ -157,7 +157,7 @@ function endOf(p,offAb){
   if(st.down===4&&a&&b&&a!==b)return "Downs";
   /* Live, ESPN often still has the offence on the end spot of a failed 4th down for a while: decide from
      the play itself (4th down, short of the line to gain, no score, no accepted penalty, not a kick). */
-  if(st.down===4&&!p.scoringPlay&&!/kneels|spiked/i.test(t)&&penaltyKeepsResult(t,offAb)&&!/kick|punt|field goal|timeout|end of|two-minute/.test(ty)){
+  if(st.down===4&&!p.scoringPlay&&!/kneels|spiked/i.test(t)&&penaltyKeepsResult(t,offAb)&&!/kick|punt|field goal|timeout|end of|two-minute|^penalty$/.test(ty)){
     var dist=+st.distance||0, gain=/\bincomplete\b/i.test(t)?0:(typeof p.statYardage==="number"?p.statYardage:textGain(t));
     if(dist>0&&gain!=null&&gain<dist)return "Downs";
   }
