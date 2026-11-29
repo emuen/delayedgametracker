@@ -26,20 +26,20 @@ def cut(j,pid):
     return None
 fx=[]
 for t in T:
-    n=0; seen_dir=set()
-    exs=sorted(t['examples'],key=lambda e:(e['away'] in seen_dir))
-    for i,e in enumerate(t['examples']):
+    n=0
+    for e in t['examples']:
         if n>=3: break
         j=game(e['game']); d=cut(j,e['play'])
         if not d: continue
         fx.append({'type':t['id'],'family':t['family'],'name':t['name'],'i':n,'count':t['count'],'play':e['play'],
                    'text':e['text'],'game':{'header':slim_header(j),'drives':{'previous':[d]}}})
         n+=1
-# Synthetic cases for things that never happened this season (made from a real neighbour).
+# Synthetic cases for things that never happened this season (made from a real neighbour). If the type has
+# real examples by now, the synthetic one is numbered after them so each example keeps its own key (type#i).
 def synth(src_type,new_type,name,edit):
     base=next((f for f in fx if f['type']==src_type),None)
     if not base: return
-    f=copy.deepcopy(base); f.update(type=new_type,name=name+' (synthetic)',i=0,count=0)
+    f=copy.deepcopy(base); f.update(type=new_type,name=name+' (synthetic)',i=sum(1 for g in fx if g['type']==new_type),count=0)
     p=f['game']['drives']['previous'][0]['plays'][-1]; edit(p); f['text']=p['text']; f['play']=p['id']; fx.append(f)
 def ed_text(s): 
     def g(p): p['text']=s

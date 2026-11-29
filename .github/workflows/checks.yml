@@ -1,18 +1,18 @@
 name: Checks
-# Runs the play, delay and UI checks after every push. A red result blocks going live
-# (spec: openspec/specs/environments-and-release).
+# Runs the play, delay, rules and UI checks after every push, including the roster and crew bots'
+# commits (their workflows start this one, because a bot's own push can't), so the latest commit
+# always has a result. A red result blocks going live (spec: openspec/specs/environments-and-release).
 on:
   push:
-    paths-ignore: [players.json, crews.json]
   pull_request:
   workflow_dispatch:
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: checks-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +27,17 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           echo "THREE_JS=$RUNNER_TEMP/tools/node_modules/three/build/three.min.js" >> "$GITHUB_ENV"
       - name: Every script loads (syntax check)
-        run: for f in *.js beta/*.js lab/*.js tests/*.js; do [ -f "$f" ] && node --check "$f"; done
+        run: |
+          fail=0
+          for f in *.js beta/*.js lab/*.js tests/*.js; do
+            if [ -f "$f" ]; then node --check "$f" || fail=1; fi
+          done
+          exit $fail
+      - name: Shared data files are readable (players.json, crews.json)
+        if: always()
+        run: |
+          python3 -c "import json; d=json.load(open('players.json')); n=len(d['players']); print(n, 'players'); assert n >= 1700, 'players.json looks incomplete'"
+          python3 -c "import json; json.load(open('crews.json')); print('crews.json ok')"
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
@@ -40,12 +50,18 @@ jobs:
       - name: Delay check (beta)
         if: always()
         run: node tests/delay.js beta
+      - name: Delay check (lab, if there is one)
+        if: always()
+        run: if [ -d lab ]; then node tests/delay.js lab; else echo "No lab"; fi
       - name: Rules check (production)
         if: always()
         run: node tests/rules.js
       - name: Rules check (beta)
         if: always()
         run: node tests/rules.js beta
+      - name: Rules check (lab, if there is one)
+        if: always()
+        run: if [ -d lab ]; then node tests/rules.js lab; else echo "No lab"; fi
       - name: UI check (production)
         if: always()
         run: node tests/ui.js

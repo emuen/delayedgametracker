@@ -22,6 +22,9 @@ function render(){
   if(window.Players){Players.warm([T.away&&T.away.ab,T.home&&T.home.ab]);
     if(!S.pfHook){S.pfHook=1;Players.onChange(function(){if(S.view==="game"){S.keys.drives=null;render()}})}}   /* redraw the still picture when photos arrive */   /* headshots of both teams, ready before they're needed */
   var allShown=V.plays.length>0&&V.last===V.plays.length-1;
+  /* Game over on screen: ESPN says it's over, every play is shown, and the game ended at least your delay ago */
+  if(S.state==="post"&&allShown&&!finalSafe(S.pick))checkFinal(S.pick,null,j);
+  var over=S.state==="post"&&allShown&&finalSafe(S.pick);
   var L=latestDrive(j,T,V);
   $("awayAb").textContent=T.away?T.away.ab:"AWAY"; $("homeAb").textContent=T.home?T.home.ab:"HOME";
   var TCh=teamColors(j,T,true); ["away","home"].forEach(function(k){var el=$(k+"Ab"),c=T[k]&&TCh[T[k].id],edge=!!(c&&c.edge);if(!c&&T[k]){var cc=(hdrComp(j).competitors||[]).filter(function(x){return x.homeAway===k})[0],col=cc&&cc.team&&cc.team.color;if(col){c={bg:"#"+String(col).replace("#",""),ink:"#fff"};edge=true}}el.style.boxShadow=edge?"inset 0 0 0 1px rgba(255,255,255,.4)":"";if(c){el.style.setProperty("--tc",c.bg);el.style.setProperty("--tci",c.ink)}else{el.style.removeProperty("--tc");el.style.removeProperty("--tci")}});
@@ -29,14 +32,14 @@ function render(){
   $("awayPts").textContent=lastP?(lastP.awayScore||0):(started?0:"–");
   $("homePts").textContent=lastP?(lastP.homeScore||0):(started?0:"–");
 
-  var tol=timeoutsLeft(j,T,V), showTol=!!tol&&!(S.state==="post"&&allShown);
+  var tol=timeoutsLeft(j,T,V), showTol=!!tol&&!over;
   ["away","home"].forEach(function(k){var el=$(k+"Tol");if(!el)return;el.classList.toggle("on",showTol);if(!tol)return;
     var h="";for(var i=0;i<tol.max;i++)h+='<i'+(i>=tol[k]?' class="used"':'')+'></i>';el.innerHTML=h;el.setAttribute("aria-label",tol[k]+" timeouts left")});
   var mid=$("mid"), sit="", posId=null;
   if(S.state==="pre"&&!V.plays.length){
     var d=new Date(hdrComp(j).date||now);
     mid.innerHTML="Kickoff<small>"+esc(d.toLocaleString(undefined,{weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}))+"</small>";
-  }else if(S.state==="post"&&allShown){
+  }else if(over){
     mid.innerHTML="Final<small>&nbsp;</small>";
   }else if(lastP){
     var c=clockText(lastP);
@@ -49,7 +52,7 @@ function render(){
   }
   var sp=aliasCodes(sit).split(/\s+at\s+/i); $("sit").innerHTML=sit?esc(sp[0])+(sp[1]?"<small>at "+esc(sp[1])+"</small>":""):"";
   S.bug={a:T.away?T.away.ab:"",h:T.home?T.home.ab:"",ap:$("awayPts").textContent,hp:$("homePts").textContent,
-    clk:S.state==="post"&&allShown?"Final":lastP?(clockText(lastP).q+" "+clockText(lastP).clk).trim():"",sit:sit,
+    clk:over?"Final":lastP?(clockText(lastP).q+" "+clockText(lastP).clk).trim():"",sit:sit,
     pos:posId&&T.away&&T.away.id===posId?"a":posId&&T.home&&T.home.id===posId?"h":null};
   bugUpdate();
   $("scoreRow").classList.toggle("known",!!posId);
@@ -58,7 +61,7 @@ function render(){
 
   if(!S.err){
     st.className="status";
-    st.textContent=S.state==="post"&&allShown?"Game over. Everything is shown."
+    st.textContent=over?"Game over. Everything is shown."
       :S.state==="pre"&&!V.plays.length?"Pre-game · checking every minute"
       :"Live · in sync";
   }
@@ -66,7 +69,7 @@ function render(){
   if(S.keys.drives!==dk&&!S.replay&&!(S.live&&S.live.attached)){S.keys.drives=dk;renderDrives(j,T,V,L)}
   liveTick(j,T,V);
   if(S.keys.info!==S.sumVer){S.keys.info=S.sumVer;renderInfo(j)}
-  renderStats(j,T,allShown);
+  renderStats(j,T,over);
 }
 
 function renderDrives(j,T,V,L){
@@ -113,7 +116,6 @@ function renderDrives(j,T,V,L){
    away end zone on the left and home on the right in team colours. Passes and kicks
    arc through the air, runs and penalties run along the turf (newest play nearest),
    a football at the ball spot, blue line of scrimmage and yellow line to gain. */
-var PK={run:["#ffffff","Run"],pass:["#7fd4ff","Pass"],pen:["#ffd23f","Penalty"],kick:["#cfd6d0","Kick"],ret:["#d9c2ff","Return"],to:["#ff7a6b","Turnover"]};
 function playKind(r){
   if(r.forceKind)return r.forceKind;
   if(r.kind==="kick")return "kick"; if(r.kind==="ret")return "ret";

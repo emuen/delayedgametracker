@@ -28,7 +28,7 @@ function fieldChart3D(L,specOnly){
       kind:k,yds:yds,td:r.score==="TD",fg:(/\d+ yard field goal is/i.test(t)||/^(?:field goal (?:good|missed)|blocked field goal)/i.test(ty))&&r.kind==="play"&&k!=="pen"&&k!=="off"&&!isNullified(t),to:isInt,
       sack:/sack/i.test(ty.replace(/two.?point.*/i,"")+" "+t0)&&k!=="pen",kneel:/\bkneels\b/.test(t0),
       spike:/spike/i.test(t),safety:safety,gdd:L.offAb==="IND"&&r.kind==="play"&&/\(Shotgun\)/i.test((r.p||{}).text||"")&&/\bsacked\b/i.test(t)&&!isNullified(t),punt:k==="kick"&&/punt/i.test(ty+" "+t),defTD:defTD,retColor:k==="to"?defCol:undefined,retInk:k==="to"?defInk:undefined,
-      scoreColor:defTD?defCol:col,scoreInk:defTD?defInk:ink,cont:i>0&&!!r.p&&L.rows[i-1].p===r.p});
+      scoreColor:defTD||safety?defCol:col,scoreInk:defTD||safety?defInk:ink,cont:i>0&&!!r.p&&L.rows[i-1].p===r.p});
     var row=rows[rows.length-1], ct=cleanText(t).replace(/\s*\[[^\]]*\]/g,""), m;
     if(r.p&&isKick(r.p))row.uncounted=true;   /* kickoffs and punts: not in the drive's play count */
     /* Injury: "NYG-C.Hood was injured during the play." (live only: the player-down scene with the robots). */
@@ -62,7 +62,7 @@ function fieldChart3D(L,specOnly){
     if(r.place)row.chip={text:"FLAG "+r.place.team+", ball at the "+(r.place.at.match(/-?\d+$/)||["?"])[0],bg:FLAGC,fg:"#17201b",flag:true};
     else if(k==="kick"&&r.onside){var rt=r.onside.team||(r.byOff===false?L.offAb:L.defAb), rc=sideOf(rt,L.A)==="d"?defCol:offCol;row.chip={text:"Onside · "+rt+" recovers",bg:rc,fg:rc===defCol?defInk:offInk}}
     else if(k==="kick"&&r.end)row.chip={text:r.end};
-    else if(row.sack&&!row.td&&r.kind==="play"&&(sm=/sacked at \S+ \S+ for (-?\d+) yards?/.exec(t0)))row.chip={text:"Sack, "+ydStr(+sm[1]),bg:"#b4441d"};
+    else if(row.sack&&!row.td&&r.kind==="play"&&(sm=/sacked at \S+ \S+ for (-?\d+) yards?/.exec(t0)))row.chip={text:"Sack, "+ydStr(+sm[1])};   /* neutral: the minus sign says it */
     if(r.def2){row.chip={text:"Defensive 2-pt",bg:defCol,fg:defInk};row.label=""}
     if(isInt&&!row.td){
       if(row.touchback)row.chip={text:"Touchback",bg:defCol,fg:defInk};
@@ -90,7 +90,7 @@ function fieldChart3D(L,specOnly){
       lastR.banner={text:nm,bg:lastR.scoreColor,fg:lastR.scoreInk,sub:tn};
     }
     else if(lastR.fg&&!lastR.fgMiss)lastR.banner={text:"FIELD GOAL",bg:lastR.color,fg:lastR.ink,size:18};
-    else if(lastR.safety)lastR.banner={text:"SAFETY",bg:RED};
+    else if(lastR.safety)lastR.banner={text:"SAFETY",bg:lastR.scoreColor,fg:lastR.scoreInk};   /* a defensive score: the defence's colour */
     else if(poss)lastR.banner={text:poss,bg:RED};
     else lastR.banner=null;
     for(q=gi;q<gj;q++)rows[q].banner=null;
@@ -284,16 +284,15 @@ function fieldChart3D(L,specOnly){
     var conv=/extra point|two.?point|2pt|conversion/i.test(ty0)&&!/touchdown/i.test(ty0);
     var head=aliasCodes(conv?"Conversion"+(c0.clk?"  ("+c0.q+" "+c0.clk+")":""):[(st0.down>0?st0.shortDownDistanceText:""),st0.possessionText||""].filter(Boolean).join(" · ")+(c0.clk?"  ("+c0.q+" "+c0.clk+")":""));
     var txt=condense(only||cp.text,cp), hls=[];
-    function mark(re,kind){var m;re.lastIndex=0;while((m=re.exec(txt))){var t=m[0].replace(/ /g," ");txt=txt.slice(0,m.index)+t+txt.slice(m.index+m[0].length);hls.push({t:t,k:kind});re.lastIndex=m.index+t.length}}
-    mark(/\bfor (?:a loss of )?[−-]?\d+ yds?(?![a-z])|\bfor no gain\b|\bincomplete\b|[−]?\d+ yd return\b|\bno return\b/gi,"yd");
-    mark(/\bINTERCEPTED\b|\bintercepted\b|\bField goal (?:NO GOOD|BLOCKED)\b|\bPunt BLOCKED\b/g,"to");
-    /* Fumbles and muffs: red only when the other team got the ball. */
-    (function(){var re=/\b(?:FUMBLE|MUFFED), (?:([A-Z]{2,4}) recovers|recovered)\b/g,mm,found=[];while((mm=re.exec(txt)))found.push(mm);
-      found.forEach(function(x){mark(new RegExp(x[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"g"),x[1]&&!isOff(x[1])?"to":"fum")})})();
-    mark(/\bPAT missed\b|\b2-pt failed\b|\b(?:INT|TD|Fumble) wiped out\b/g,"fum");
-    mark(/\bSAFETY\b/g,"to");   /* points against the offence */
-    mark(/\bTOUCHDOWN\b|\bField goal GOOD\b|\bPAT good\b|\b2-pt good\b|\bDefensive 2-pt\b/g,"sc");
-    mark(/^Penalty [A-Z]{2,4}/g,"yd");
+    /* Key words, drawn bold in the normal text colour (their spaces become non-breaking). */
+    function mark(re){var m;re.lastIndex=0;while((m=re.exec(txt))){var t=m[0].replace(/ /g," ");txt=txt.slice(0,m.index)+t+txt.slice(m.index+m[0].length);hls.push({t:t});re.lastIndex=m.index+t.length}}
+    mark(/\bfor (?:a loss of )?[−-]?\d+ yds?(?![a-z])|\bfor no gain\b|\bincomplete\b|[−]?\d+ yd return\b|\bno return\b/gi);
+    mark(/\bINTERCEPTED\b|\bintercepted\b|\bField goal (?:NO GOOD|BLOCKED)\b|\bPunt BLOCKED\b/g);
+    mark(/\b(?:FUMBLE|MUFFED), (?:[A-Z]{2,4} recovers|recovered)\b/g);
+    mark(/\bPAT missed\b|\b2-pt failed\b|\b(?:INT|TD|Fumble) wiped out\b/g);
+    mark(/\bSAFETY\b/g);
+    mark(/\bTOUCHDOWN\b|\bField goal GOOD\b|\bPAT good\b|\b2-pt good\b|\bDefensive 2-pt\b/g);
+    mark(/^Penalty [A-Z]{2,4}/g);
     var parts=txt.split("\n"), l1="", l2="";
     if(parts.length>1){l1=fitLine(parts[0]);l2=fitLine(parts.slice(1).join(" · "))}
     else if(txt.length<=LINE)l1=txt;
@@ -331,8 +330,7 @@ function fieldChart3D(L,specOnly){
   var first=null, tbRow=null;
   L.rows.forEach(function(r,i){if(!first&&r.kind==="play")first=r;if(tbRow==null&&r.kind==="kick"&&/touchback/i.test(r.text||""))tbRow=i});
   var start=first?{f:+F(first.s).toFixed(2),color:offCol,dir:odir,label:tbRow!=null?"Touchback":"Drive start",tb:tbRow!=null?{row:tbRow,from:rows[tbRow].fe}:null}:null;
-  var spec={away:tm(T.away),home:tm(T.home),rows:rows,los:null,ltg:ltg,callout:callout,start:start,width:Math.round(cw*dpr),height:Math.round(cw*0.56*dpr)};
-  if(LANEMODE)spec.laneMode=LANEMODE;
+  var spec={away:tm(T.away),home:tm(T.home),rows:rows,ltg:ltg,callout:callout,start:start,width:Math.round(cw*dpr),height:Math.round(cw*0.56*dpr)};
   if(specOnly)return spec;
   /* While the drive is still going (and it's the live drive, not one tapped from the list), keep
      earlier plays dimmed like the animation does; the latest play stays in full colour. */
@@ -348,7 +346,7 @@ function fieldChart3D(L,specOnly){
 /* Player badges: each player's jersey number on a plate in his team's colour, so the same player is
    easy to spot again. Numbers come from the game's box score, with the team roster as a fallback.
    Only names already in the shown play text get a badge, so nothing runs ahead of the delay. */
-var ROSTER={};   /* team id -> {key: {j: jersey, id: player id}} from the team roster (fetched once per session) */
+var ROSTER={};   /* team id -> {key: {j: jersey, id: player id}} from the team roster (fetched once per session; retried if it fails) */
 function nameKey(n){return String(n||"").toLowerCase().replace(/[^a-z]/g,"")}
 function rosterLoad(id){
   if(!id||ROSTER[id])return; ROSTER[id]={};
@@ -356,7 +354,7 @@ function rosterLoad(id){
     var m={}, add=function(a){if(a&&a.jersey&&(a.shortName||a.displayName)){var k=nameKey(a.shortName||a.displayName);m[k]=m[k]&&m[k].id!==String(a.id)?"?":{j:a.jersey,id:String(a.id||"")}}};
     (x.athletes||[]).forEach(function(g){if(g&&g.items)g.items.forEach(add);else add(g)});
     ROSTER[id]=m; if(S.view==="game"){S.keys.drives=null;render()}
-  }).catch(function(){});
+  }).catch(function(){var failed=ROSTER[id];setTimeout(function(){if(ROSTER[id]===failed)delete ROSTER[id]},30000)});   /* e.g. a weak signal: the next render after 30 s tries again */
 }
 /* key -> [{team, jersey}] for both teams of a game. */
 function playersOf(j,T){

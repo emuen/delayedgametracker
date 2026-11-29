@@ -13,6 +13,15 @@ var DriveCard = (function () {
     return g;
   }
   function engine() { return S.engine === "3d" && window.Chart3D && window.THREE ? window.Chart3D : window.Chart2D; }
+  /* A still picture. If 3D fails (e.g. the phone dropped its WebGL context), the flat chart draws it
+     and the page stays on the flat chart, as chartspec.js does for the drive list. */
+  function still(E, sp) {
+    try { return E.render(sp); } catch (e) {
+      if (E === window.Chart2D) throw e;
+      console.log("3D render failed, using the flat chart", e); S.no3d = true; S.engine = "2d";
+      return window.Chart2D.render(sp);
+    }
+  }
 
   /* The summary line: "Drive  [LAR] Touchdown · 9 plays · 75 yds · 4:12". */
   function capHTML(L) {
@@ -36,10 +45,11 @@ var DriveCard = (function () {
     opts = opts || {};
     var holder = root.querySelector(".dc-c"), img = holder.querySelector("img"), rp = root.querySelector(".dc-rp");
     var prev = root.querySelector(".dc-prev"), next = root.querySelector(".dc-next"), num = root.querySelector(".dc-n");
-    var P = plays(spec), restUrl = img.getAttribute("src"), mode = "rest", idx = -1, ctrl = null, shown = spec, hitCache = null, busy = false;
+    var P = plays(spec), restUrl = img.getAttribute("src"), mode = "rest", idx = -1, ctrl = null, doneTimer = 0, shown = spec, hitCache = null, busy = false;
     var card = { stop: function () { toRest(true); }, root: root };
     function setBusy(on, quiet) { if (on === busy) return; busy = on; if (opts.onBusy && !(quiet && !on)) opts.onBusy(on, card); }
-    function stopCtrl() { if (ctrl) { try { ctrl.stop(); } catch (e) {} ctrl = null; } img.hidden = false; }
+    /* Also clears a finished replay's pending return to rest, so it can't stop the next replay. */
+    function stopCtrl() { clearTimeout(doneTimer); if (ctrl) { try { ctrl.stop(); } catch (e) {} ctrl = null; } img.hidden = false; }
     function ui() {
       rp.textContent = mode === "replay" ? "■ Stop" : mode === "step" ? "Whole drive" : "▶ Replay drive";
       rp.classList.toggle("on", mode === "replay");
@@ -61,7 +71,7 @@ var DriveCard = (function () {
       var E = engine(); if (!E) return;
       stopCtrl(); mode = "replay"; img.src = restUrl; shown = spec; hitCache = null; img.hidden = true; ui(); setBusy(true);
       try {
-        ctrl = E.replay(holder, spec, { linger: S.linger, onDoink: window.dbDoink, onDone: function () { setTimeout(function () { if (mode === "replay") toRest(); }, Math.max(600, S.linger * 1000)); } });
+        ctrl = E.replay(holder, spec, { linger: S.linger, onDoink: window.dbDoink, onDone: function () { doneTimer = setTimeout(function () { if (mode === "replay") toRest(); }, Math.max(600, S.linger * 1000)); } });
       } catch (e) { console.log("Replay failed", e); toRest(); }
     }
     function step(i) {
@@ -69,7 +79,7 @@ var DriveCard = (function () {
       i = Math.max(0, Math.min(P.length - 1, i));
       var g = P[i], r0 = spec.rows[g[0]], r1 = spec.rows[g[1]];
       var sp = Object.assign({}, spec, { focus: g[0], focusTo: g[1], dimFrom: 0, callout: r1.callout || spec.callout, ltg: r0.ltg != null ? r0.ltg : spec.ltg });
-      var url; try { url = E.render(sp); } catch (e) { console.log("Step render failed", e); return; }
+      var url; try { url = still(E, sp); } catch (e) { console.log("Step render failed", e); return; }
       if (!url) return;
       stopCtrl(); mode = "step"; idx = i; shown = sp; hitCache = null; img.src = url; ui(); setBusy(true);
       if (!load("db_stepped", false)) { save("db_stepped", true); var h = root.querySelector(".dc-hint"); if (h) h.remove(); }
@@ -108,5 +118,5 @@ var DriveCard = (function () {
     ui();
     return card;
   }
-  return { html: html, bind: bind, plays: plays };
+  return { html: html, bind: bind };
 })();

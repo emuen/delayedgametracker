@@ -66,7 +66,7 @@ def parse(page, season, week):
         people = [p.strip() for p in re.split(r",|\band\b|/", text(main)) if p.strip()]
         games.append({
             "season": season, "week": week, "away": away, "home": home,
-            "network": network.replace("FOX", "FOX").strip(), "slot": slot,
+            "network": network.strip(), "slot": slot,
             "crew": people, "note": text("<br" + note) if note else "",
         })
     return games

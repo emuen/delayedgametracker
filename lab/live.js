@@ -28,12 +28,13 @@ function liveTick(j,T,V){
   var tSnap=tReveal-F, tPre=tSnap-S.lead*1000;
   S.live={ctrl:ctrl,tmp:tmp,attached:false,id:P.id,tPre:tPre,tSnap:tSnap,t0:g0.t0,preEnd:g0.snap-1,snap:g0.snap,
     freeze:g1.hurtEnd?g1.hurtEnd+50:Math.min(g1.holdEnd-30,g1.end+1800),settleAt:tReveal+(g1.hurtEnd?g1.hurtEnd-g1.end+300:1800)};
-  requestAnimationFrame(liveFrame);
+  var Lv=S.live; requestAnimationFrame(function(){liveFrame(Lv)});
 }
-function liveFrame(){
-  var Lv=S.live; if(!Lv)return;
-  var now=Date.now();
-  if(now<Lv.tPre){setTimeout(function(){requestAnimationFrame(liveFrame)},150);return}
+/* One frame loop per lined-up animation: a loop stops as soon as its animation is no longer S.live. */
+function liveFrame(Lv){
+  if(!Lv||S.live!==Lv)return;
+  var next=function(){liveFrame(Lv)}, now=Date.now();
+  if(now<Lv.tPre){setTimeout(function(){requestAnimationFrame(next)},150);return}
   if(!Lv.attached){
     var h=$("c3d"); if(!h||!Lv.tmp.firstChild){endLive();return}
     var img=h.querySelector("img"); if(img)img.hidden=true;
@@ -42,13 +43,16 @@ function liveFrame(){
   var v=now<Lv.tSnap?Math.min(Lv.t0+(now-Lv.tPre),Lv.preEnd):Lv.snap+(now-Lv.tSnap);
   Lv.ctrl.seek(Math.min(v,Lv.freeze));
   if(now>=Lv.settleAt){endLive();render();return}
-  requestAnimationFrame(liveFrame);
+  requestAnimationFrame(next);
 }
-function endLive(){
+function endLive(replan){
   var Lv=S.live; if(!Lv)return;
-  S.liveDone[Lv.id]=1; S.live=null;
+  if(!replan)S.liveDone[Lv.id]=1;
+  S.live=null;
   try{Lv.ctrl.stop()}catch(e){}
   var img=document.querySelector("#c3d img"); if(img)img.hidden=false;
   S.keys.drives=null;
 }
-
+/* The delay changed: the lined-up animation was timed for the old delay, so drop it (back to the still
+   picture). liveTick plans it again for the new delay, or just shows the play if it is now due. */
+function liveDelayChanged(){endLive(true)}

@@ -24,7 +24,7 @@ function loadWeek(){
     if(!LS.cal)buildCal(sb);
     if(!w)LS.cur={year:+sb.season.year,type:+sb.season.type,week:+sb.week.number};
     LS.data=sb; LS.err=""; if(LS.cal)spanKeep(wkKey(w||LS.cur),sb.events); lsKeep(sb); lsEarly(sb);
-  }).catch(function(e){LS.err=/fetch|network|load/i.test(e.message||"")?"Offline · retrying":"Couldn't load games ("+e.message+")"})
+  }).catch(function(e){if(wkKey(LS.sel)!==asked)return;LS.err=/fetch|network|load/i.test(e.message||"")?"Offline · retrying":"Couldn't load games ("+e.message+")"})
   .then(function(){
     if(S.view!=="list")return;
     renderList();
@@ -44,27 +44,29 @@ function evClock(e){
 function evComp(e){return (e.competitions||[])[0]||{}}
 function evState(e){return (((evComp(e).status||e.status||{}).type)||{}).state||"pre"}
 function evTeam(e,ha){return (evComp(e).competitors||[]).filter(function(c){return c.homeAway===ha})[0]||null}
-function evNets(e){
-  var c=evComp(e), out=[];
-  (c.broadcasts||[]).forEach(function(b){(b.names||[]).forEach(function(n){if(out.indexOf(n)<0)out.push(n)})});
-  (c.geoBroadcasts||[]).forEach(function(b){var n=(b.media||{}).shortName;if(n&&out.indexOf(n)<0)out.push(n)});
-  return out;
-}
+function evDetail(e){return (((evComp(e).status||{}).type)||{}).shortDetail||""}
+/* Kickoff time not set yet: decided the same way for the card ("TBD") and the day heading. */
+function evTbd(e){var c=evComp(e);return c.timeValid===false||/tbd/i.test((((c.status||{}).type)||{}).detail||"")}
+/* ESPN marks cancelled games as finished: the list treats them (and postponed or suspended ones that
+   ESPN has closed) as not played, so no "Final", no score and no change to the records. */
+function evOff(e){return evState(e)==="post"&&/postponed|canceled|cancelled|suspended/i.test(evDetail(e))}
 function teamStyle(t,avoid){
   if(!t||!t.team)return {css:"",rgb:null};
-  var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches, surf=dark?[24,32,28]:[255,255,255];
+  var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches, surf=dark?[42,48,57]:[255,255,255];
   var fb=COLORS[t.team.abbreviation]||[], opts=[hexRgb(t.team.color)||hexRgb(fb[0]),hexRgb(t.team.alternateColor)||hexRgb(fb[1])].filter(Boolean), c=null;
   opts.forEach(function(o){if(c||contrast(o,surf)<1.8)return;if(avoid&&near(o,avoid))return;c=o});
   c=c||opts.filter(function(o){return contrast(o,surf)>=1.8})[0];
   return c?{css:' style="--tc:rgb('+c.join(",")+');--tci:'+(lum(c)>0.35?"#111":"#fff")+'"',rgb:c}:{css:"",rgb:null};
 }
 /* Win-loss record. With scores hidden, a finished game shows the records from
-   before kickoff, so the updated record can't give the result away. */
-function recordOf(t,opp,st,hide){
+   before kickoff, so the updated record can't give the result away. Until the game ended at least
+   one delay ago (safe), no record at all: ESPN may or may not have counted the result yet. */
+function recordOf(t,opp,st,hide,safe){
   var r=((t&&t.records)||[]).filter(function(x){return x.type==="total"||x.name==="overall"||x.name==="Overall"})[0]||((t&&t.records)||[])[0];
   if(!r||!r.summary)return "";
   var n=String(r.summary).split("-").map(Number);
   if(n.some(isNaN))return r.summary;
+  if(st==="post"&&(hide||!LS.scores)&&!safe)return "";
   if(st==="post"&&(hide||!LS.scores)&&opp&&t.score!=null&&opp.score!=null){
     var a=+t.score,b=+opp.score,i=a>b?0:a<b?1:2;
     if(n[i]>0)n[i]--;
@@ -107,10 +109,12 @@ function lsKeep(sb){
   try{localStorage.setItem("db_lshist",JSON.stringify({k:key,h:LS.hist}))}catch(e){}
 }
 /* A reload keeps the scoreboards already collected, so delayed scores show at once instead of
-   starting over. Only if they're recent (within your delay plus 2 min); older ones are dropped. */
+   starting over. Only if they're recent (within your delay plus 2 min); older ones are dropped,
+   on reload and when coming back from a game (lsFresh), so the list never shows an old scoreboard. */
+function lsFresh(H){return H.length&&Date.now()-H[H.length-1].t<S.delay*1000+120000}
 (function(){try{
   var o=JSON.parse(localStorage.getItem("db_lshist")||"null"), H=o&&o.h||[];
-  if(H.length&&Date.now()-H[H.length-1].t<S.delay*1000+120000){LS.hist=H;LS.histKey=o.k}
+  if(lsFresh(H)){LS.hist=H;LS.histKey=o.k}
 }catch(e){}})();
 /* Just opened, so nothing collected is your delay old yet: each live game's score as it stood one
    delay ago comes from its play-by-play (delayedState), until the collected scoreboards catch up. */
@@ -121,7 +125,26 @@ function lsEarly(sb){
     fetchEarly(e.id,function(){if(S.view==="list")renderList()});
   });
 }
+/* What the list shows for a game: state, scores, clock, and sync (true while its delayed score
+   isn't known yet). "Final" only once the game ended at least one delay ago; until then a finished
+   game shows as live and syncing, like a live game whose delayed score isn't known yet. */
 function lsView(e){
+  if(evOff(e))return {st:"pre",a:0,h:0};
+  var v=lsPick(e);
+  if(v.st!=="post"||lsFinalOk(e))return v;
+  LS.pendFinal=true;
+  return {st:"in",a:v.a,h:v.h,sync:true};
+}
+/* finalSafe/checkFinal (feed.js) answer at once from the collected scoreboards when they can, otherwise
+   from the play-by-play, then the list redraws. A game that kicked off over 12 h ago ended long ago. */
+var LONG_AGO=12*3600*1000;
+function lsFinalOk(e){
+  if(finalSafe(e.id)||Date.now()-Date.parse(e.date)>LONG_AGO)return true;
+  checkFinal(e.id,function(){setTimeout(function(){if(S.view==="list")renderList()},0)});
+  return finalSafe(e.id);
+}
+/* The newest collected scoreboard that is at least one delay old (or the play-by-play while none is). */
+function lsPick(e){
   var live={st:evState(e),a:+((evTeam(e,"away")||{}).score)||0,h:+((evTeam(e,"home")||{}).score)||0}, H=LS.hist||[];
   var E=earlyOf(e.id);
   if(!H.length){live.sync=live.st==="in";return live.sync&&E?{st:"in",a:E.a,h:E.h}:live}
@@ -144,22 +167,23 @@ function teamMark(tm,ab,sty){
   return '<span class="logo"><picture><source media="(prefers-color-scheme: dark)" srcset="'+esc(logoUrl(tm,ab,true))+'"><img src="'+esc(u)+'" alt="'+esc(ab)+'" width="36" height="36" onerror="var p=this.closest(\'.logo\');p.nextSibling.hidden=false;p.remove()"></picture></span>'+badge;
 }
 function gameRow(e){
-  var dl=lsView(e), st=dl.st, c=evComp(e), a=evTeam(e,"away"), h=evTeam(e,"home");
+  var dl=lsView(e), st=dl.st, a=evTeam(e,"away"), h=evTeam(e,"home");
   function isFav(t){return !!(t&&t.team&&isFavAb(t.team.abbreviation))}
   var fav=isFav(a)||isFav(h), nos=a&&h&&a.team&&h.team&&gamePref(a.team.abbreviation,h.team.abbreviation)==="x";
   var hs=teamStyle(h), as=teamStyle(a,hs.rgb), show=LS.scores&&st!=="pre"&&!dl.sync&&!nos;
+  var lst=evOff(e)?"pre":evState(e), safe=lst==="post"&&lsFinalOk(e);
   var aw=show&&dl.a>dl.h, hw=show&&dl.h>dl.a;
   function tr(t,sty,win,opp,pts){
-    var tm=(t&&t.team)||{}, ab=tm.abbreviation||"TBD", nm=tm.name||tm.shortDisplayName||tm.displayName||"To be decided", rec=recordOf(t,opp,evState(e),!show||st!=="post");
+    var tm=(t&&t.team)||{}, ab=tm.abbreviation||"TBD", nm=tm.name||tm.shortDisplayName||tm.displayName||"To be decided", rec=recordOf(t,opp,lst,!show||st!=="post",safe);
     return '<div class="tr'+(win?" win":"")+'">'+teamMark(tm,ab,sty)+'<span class="nm">'+esc(nm)+(isFav(t)?'<span class="star" aria-label="Favourite">★</span>':'')+(rec?'<small>'+esc(rec)+'</small>':'')+'</span><span class="sc">'+(show&&t?esc(pts):LS.scores&&dl.sync&&!nos&&t?'<span class="pend" aria-label="Score shows once it matches your delay">–</span>':"")+'</span></div>';
   }
   var meta;
-  var tbd=c.timeValid===false||/tbd/i.test((((c.status||{}).type)||{}).detail||"");
+  var tbd=evTbd(e);
   /* Live: quarter above clock ("Q2" / "3:45"), so the chip is no wider than "Final" or a kickoff time. */
   if(st==="in"){var lc=!dl.sync&&dl.c?String(dl.c):"LIVE", sp=lc.lastIndexOf(" ");meta='<span class="livechip">'+(sp>0?esc(lc.slice(0,sp))+'<br>'+esc(lc.slice(sp+1)):esc(lc))+'</span>'}
   else if(st==="post")meta='<b>Final</b>';
   else{
-    var d=new Date(e.date), det=((((c.status||{}).type)||{}).shortDetail)||"";
+    var d=new Date(e.date), det=evDetail(e);
     var special=/postponed|canceled|cancelled|delayed|suspended/i.test(det);
     meta='<b>'+(special?esc(det):tbd?"TBD":esc(d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})))+'</b>'+(fav&&!tbd&&!special&&!isNaN(d)?'<small>'+esc(d.toLocaleDateString(undefined,{weekday:"short",day:"numeric"}))+'</small>':'');
   }
@@ -169,6 +193,7 @@ function gameRow(e){
 }
 function renderList(){
   var w=LS.sel||LS.cur, ce0=calEntry(w);
+  LS.pendFinal=false;
   $("wkSel").innerHTML=ce0?esc(weekName(ce0))+(LS.cur&&wkKey(ce0)===wkKey(LS.cur)?'<small>This week</small>':''):"Week";
   var i=LS.flat.map(wkKey).indexOf(wkKey(w));
   $("wkPrev").disabled=i<=0; $("wkNext").disabled=i<0||i>=LS.flat.length-1;
@@ -189,7 +214,7 @@ function renderList(){
     if(["away","home"].some(function(ha){var t=evTeam(e,ha);return t&&t.team&&isFavAb(t.team.abbreviation)}))return mine.push(e);
     if(st==="in")return live.push(e);
     if(st==="post")return done.push(e);
-    var tbd=evComp(e).timeValid===false, k=tbd?"zz":new Date(e.date).toDateString();
+    var tbd=evTbd(e), k=tbd?"zz":new Date(e.date).toDateString();
     if(!byDay[k]){byDay[k]=[];days.push(k)}
     byDay[k].push(e);
   });
@@ -206,8 +231,9 @@ function renderList(){
   if(done.length)html.push('<h2 class="day">Finished</h2>'+done.map(function(e){return gameRow(e)}).join(""));
   var out=html.join(""); if(out!==LS.html||!box.firstChild){LS.html=out;box.innerHTML=out}
 }
-/* Delayed scores mature over time: refresh the list quietly while it shows scores. */
-setInterval(function(){if(S.view==="list"&&LS.scores&&LS.data)renderList()},5000);
+/* Delayed scores mature over time: refresh the list quietly while it shows scores, or while a
+   finished game waits to be shown as final. */
+setInterval(function(){if(S.view==="list"&&(LS.scores||LS.pendFinal)&&LS.data)renderList()},5000);
 /* Each week's span of games (first kickoff to last, your local dates), read from that week's
    scoreboard and kept on the phone: finished weeks for good, other weeks refreshed after a day. */
 var WS=(function(){try{return JSON.parse(localStorage.getItem("db_wkspan")||"{}")}catch(e){return {}}})();
@@ -282,7 +308,7 @@ function route(){
     S.view="game"; clearTimeout(LS.timer);
     $("listView").hidden=true; $("gameView").hidden=false;
     $("back").setAttribute("href","#"+listHash);
-        if(S.pick!==m[1]){S.pick=m[1];S.statTab="team";S.sum=null;S.keys={};tab("drives");dongReset()}
+    if(S.pick!==m[1]){if(S.replay)stopReplay();if(S.live)endLive();S.pick=m[1];S.statTab="team";S.sum=null;S.keys={};tab("drives");dongReset()}   /* switching games: the old game's animation ends */
     if(SIM)simBar();
     window.scrollTo(0,0); render(); poll(); dongPollLive();
     return;
@@ -290,15 +316,21 @@ function route(){
   S.view="list"; clearTimeout(timer); if(S.replay)stopReplay(); if(S.live)endLive(); dongReset(); dongClose(); dockRender();
   $("gameView").hidden=true; $("listView").hidden=false;
   listHash=h;
+  if(LS.hist&&!lsFresh(LS.hist))LS.hist=[];
   var wm=h.match(/^w-(\d{4})-(\d)-(\d{1,2})$/);
   var nsel=wm?{year:+wm[1],type:+wm[2],week:+wm[3]}:null;
-  if(wkKey(nsel)!==wkKey(LS.sel)){LS.sel=nsel;LS.data=null;$("games").innerHTML='<div class="empty">Loading games…</div>';LS.html=""}
+  if(wkKey(nsel)!==wkKey(LS.sel)){LS.sel=nsel;LS.data=null;LS.err="";$("games").innerHTML='<div class="empty">Loading games…</div>';LS.html=""}
   renderList(); loadWeek();
 }
 
 /* ---------- controls ---------- */
 function chips(){var t="Delay "+fmtDelay(S.delay)+(S.wantWake?" · Screen on":"")+" · Settings";$("openSettings").textContent=t;$("openSettings2").textContent=t;$("delayVal").textContent=fmtDelay(S.delay)}
-function setDelay(v){S.delay=Math.max(0,Math.min(900,Math.round(v)));save("db_delay",S.delay);S.keys={};chips();render()}
+function setDelay(v){
+  S.delay=Math.max(0,Math.min(900,Math.round(v)));save("db_delay",S.delay);S.keys={};chips();render();
+  /* Let the live animation and the ticker adjust to the new delay (live.js, alerts.js). */
+  if(typeof liveDelayChanged==="function")liveDelayChanged();
+  if(typeof dockDelayChanged==="function")dockDelayChanged();
+}
 $("m30").onclick=function(){setDelay(S.delay-30)};
 $("m5").onclick=function(){setDelay(S.delay-5)};
 $("p5").onclick=function(){setDelay(S.delay+5)};

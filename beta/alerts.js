@@ -5,13 +5,13 @@
    Live: the week's scoreboard is read every 15 s and each response is kept with the time it arrived.
    The dock shows the newest one that is at least your delay old (it never goes backwards), and a
    score alert becomes due when the scoreboard that first showed it is that old. So changing the delay
-   re-times both. Simulation: the other games in the same window are replayed alongside the simulated
+   re-times both; after a longer delay the dock freezes until your stream has caught up (dockDelayChanged). Simulation: the other games in the same window are replayed alongside the simulated
    one, by game clock.
    Alerts only come for followed games (Settings › Teams). They wait silently while a play in your game
    is under way (snap to settled result) and come out together right after: one chime, and each scoring chip shows a short line for 10 s.
    Tapping a chip replays the scoring drive (for a defensive score, the drive of the team that
    had the ball, which is where ESPN files that play). */
-var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:0,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,log:[]};
+var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:0,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null};
 var DIVS=[["AFC East",["BUF","MIA","NE","NYJ"]],["AFC North",["BAL","CIN","CLE","PIT"]],["AFC South",["HOU","IND","JAX","TEN"]],["AFC West",["DEN","KC","LV","LAC"]],
   ["NFC East",["DAL","NYG","PHI","WSH"]],["NFC North",["CHI","DET","GB","MIN"]],["NFC South",["ATL","CAR","NO","TB"]],["NFC West",["ARI","LAR","SF","SEA"]]];
 /* Teams: "f" follow (default), "n" not interested (ticker, no alerts), "x" no spoilers (hidden). */
@@ -143,9 +143,25 @@ function dongPollLive(){
     });
   }).catch(function(){});
 }
+/* A longer delay: the dock freezes on what it shows now (no new scores, alerts or sounds) until your
+   stream has caught up with it, then carries on; so it never runs ahead of the stream or goes backwards.
+   Called by setDelay(); the dock also notices a change by itself on its next tick. Lowering the delay
+   during a freeze shortens it. Simulation follows your game's clock, so needs none of this. */
+function delayCheck(){
+  var d=S.delay*1000, was=DG.delayMs; DG.delayMs=d;
+  if(was==null||was===d||SIM)return;
+  if(DG.freeze)DG.freeze.until+=d-was;
+  else if(d>was&&DG.shown)DG.freeze={D:DG.shown,until:Date.now()+d-was};
+}
+function dockFrozen(now){delayCheck();if(DG.freeze&&now>=DG.freeze.until)DG.freeze=null;return !!DG.freeze}
+function dockDelayChanged(){delayCheck();DG.dockHtml="";dockRender()}
 /* The other games as your stream would show them now. */
 function dispGames(now){
   if(SIM){if(!DG.sim||!DG.sim.ready||!S.sum)return null;return {games:simGames(DG.simCur)}}
+  if(dockFrozen(now))return DG.freeze.D;
+  return DG.shown=dispLive(now);
+}
+function dispLive(now){
   if(!DG.snaps.length)return null;
   var cut=now-S.delay*1000, cur=null;
   for(var i=DG.snaps.length-1;i>=0;i--){if(DG.snaps[i].t<=cut){if(DG.snaps[i].seq>DG.dispSeq)DG.dispSeq=DG.snaps[i].seq;break}}
@@ -153,9 +169,11 @@ function dispGames(now){
   if(cur)return {games:cur.games};
   /* Just opened: nothing collected is old enough yet. Live games show how they stood one delay ago,
      from their play-by-play (EARLY), finished games show Final once it's known they ended at least your
-     delay ago (finalSafe); the rest say "Syncing…" for now. */
+     delay ago (finalSafe); the rest say "Syncing…" for now. A game that ended less than your delay ago
+     is still live on your stream: it syncs like the live ones (not dimmed, not moved to the end). */
   return {games:DG.snaps[DG.snaps.length-1].games.map(function(G){
     if(G.state==="post"&&finalSafe(G.id)){var y=JSON.parse(JSON.stringify(G));y.early=true;return y}
+    if(G.state==="post"){var z=JSON.parse(JSON.stringify(G));z.state="in";z.name="";z.detail="";return z}
     var E=earlyOf(G.id); if(G.state!=="in"||!E)return G;
     var x=JSON.parse(JSON.stringify(G)); x.a.score=E.a; x.h.score=E.h; x.period=E.period; x.clock=E.clock; x.pos=E.pos;
     x.name=""; x.detail=""; x.rz=false; x.to=""; x.early=true; return x;
@@ -176,21 +194,19 @@ function isBig(P){
   if(/touchdown/i.test(ty)||(P.scoringPlay&&/TOUCHDOWN/.test(t)))return true;
   return !isKick(P)&&typeof P.statYardage==="number"&&P.statYardage>=20;
 }
-/* 2 while a play in your game is under way (snap until its result has settled, plus a moment), else 0.
-   DG.big: that play is a big one (the ticker dims a little). */
+/* 2 while a play in your game is under way (snap until its result has settled, plus a moment), else 0. */
 function mainHot(now){
-  var V=S.V; DG.big=false; if(S.view!=="game"||!S.sum||!V||S.state!=="in")return 0;
+  var V=S.V; if(S.view!=="game"||!S.sum||!V||S.state!=="in")return 0;
   var sp=SIM?SIM.speed:1, d=S.delay*1000, Lv=S.live, on=null;
   if(Lv&&Lv.attached&&now>=Lv.tSnap-500&&now<=Lv.settleAt+1000/sp){V.plays.forEach(function(P){if(P.id===Lv.id)on=P});on=on||{}}
   else for(var k=Math.max(0,V.last-3);k<V.plays.length;k++){
     var P=V.plays[k], tR=playTime(P)+d; if(isNonPlay(P))continue;
     if(Lv&&Lv.id===P.id)continue;
-    if(now>=tR-8000/sp&&now<=tR+2800/sp){on=P;if(isBig(P))DG.big=true}
+    if(now>=tR-8000/sp&&now<=tR+2800/sp)on=P;
   }
-  if(!on)return 0;
-  if(Lv&&Lv.attached&&on.id)DG.big=isBig(on); return 2;
+  return on?2:0;
 }
-function dongReset(){DG.queue=[];DG.pending=[];DG.heldSince=0;DG.scores=null;DG.first={};DG.snaps=[];DG.dispSeq=-1;DG.simCur=0;DG.sim=null;DG.log=[];DG.flash={};DG.dockHtml=""}
+function dongReset(){DG.queue=[];DG.pending=[];DG.heldSince=0;DG.scores=null;DG.first={};DG.snaps=[];DG.dispSeq=-1;DG.simCur=0;DG.sim=null;DG.flash={};DG.dockHtml="";DG.freeze=null;DG.shown=null}
 function dongRelease(){var items=DG.pending;DG.pending=[];DG.heldSince=0;if(items.length)scoreShow(items)}
 function dongTick(){
   if(S.view!=="game"){return}
@@ -209,7 +225,7 @@ function dongTick(){
     else{
       if(!DG.heldSince)DG.heldSince=now;
       var busy=!$("dongView").hidden||!$("sheet").hidden||!$("teamSheet").hidden||document.hidden;
-      if(!busy&&DG.hot===0)dongRelease();
+      if(!busy&&DG.hot===0&&!dockFrozen(now))dongRelease();   /* held while the dock is frozen after a longer delay */
     }
   }
   dockRender();
@@ -269,7 +285,6 @@ function dockRender(){
 }
 $("tkrow").addEventListener("click",function(e){
   var b=e.target.closest(".tk"); if(!b)return;
-  var act=b.getAttribute("data-act");
   var gid=b.getAttribute("data-g"); if(gid)dockOpen(gid);
 });
 /* Tap a chip: that game, as far as your stream has got. The score and quarter at the top, then every
@@ -401,15 +416,37 @@ document.addEventListener("pointerdown",function(){
   try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){DG.audio=new AC();if(DG.audio.resume)DG.audio.resume();gddLoad();iceLoad()}}catch(e){}
 },true);
 var KINDWORD={TD:"touchdown",FG:"field goal",SAFETY:"safety","DEF TD":"defensive touchdown"};
+/* A player's name in its short form ("J.Gibbs", "A.St. Brown", "K.Walker III"), as a regex group. */
+var NM="([A-Z][a-z]{0,2}\\.\\s?(?:St\\. )?[A-Z][A-Za-z'\\-]+(?: (?:Jr|Sr|II|III|IV)\\.?)?)";
+/* ESPN sometimes writes full names on scoring plays ("Caleb Williams pass to Rome Odunze"). shortNames()
+   turns them into the short form ("C.Williams pass to R.Odunze") so the patterns here read both. The names
+   are found exactly as the info box finds them (chartspec.js badgesFor), and only players in this game's
+   box score count, so other capitalised words ("TOUCHDOWN Caleb") are left alone. */
+function boxNames(j){
+  var P={};
+  ((j&&j.boxscore||{}).players||[]).forEach(function(tb){(tb.statistics||[]).forEach(function(st){(st.athletes||[]).forEach(function(a){
+    var n=String((a.athlete||{}).shortName||(a.athlete||{}).displayName||"");   /* badgesFor looks full names up without "Jr."/"III" */
+    [n,n.replace(/ (Jr\.|Sr\.|III|II|IV)$/,"")].forEach(function(x){var k=nameKey(x);if(k)P[k]=[{id:k}]})})})});
+  return P;
+}
+function shortNames(t,P){
+  badgesFor([t],P,{}).forEach(function(h){
+    if(/^[A-Z][a-z]?\./.test(h.t))return;   /* already short */
+    var sp=h.t.indexOf(" "); t=t.split(h.t).join(h.t.charAt(0)+"."+h.t.slice(sp+1));
+  });
+  return t;
+}
 /* A short detail line: "Z.Gonzalez, 53 yds", "D.Jones to L.Treadwell, 7 yds". */
-function scoreDetail(p){
-  var t=cleanText(ftext(p.text||"")).replace(/^\s*\((?:No Huddle,?\s*)?(?:Shotgun|No Huddle)\)\s*/i,""), m;
-  var NM="([A-Z][a-z]{0,2}\\.\\s?[A-Z][A-Za-z'\\-]+)";
+function scoreDetail(p,j){
+  var t=shortNames(cleanText(ftext(p.text||"")),boxNames(j)).replace(/^\s*\((?:No Huddle,?\s*)?(?:Shotgun|No Huddle)\)\s*/i,""), m;
   if((m=t.match(new RegExp(NM+" (\\d+) yard field goal","i"))))return m[1]+", "+ydStr(+m[2]);
   if((m=t.match(new RegExp("INTERCEPTED by "+NM+"(?:.*? for (-?\\d+) yards?)?"))))return "Intercepted by "+m[1]+(m[2]?", "+ydStr(+m[2],"return"):"");
   if((m=t.match(new RegExp("RECOVERED by [A-Z]{2,3}-"+NM))))return "Fumble recovered by "+m[1];
   if((m=t.match(new RegExp(NM+" pass .*?(?:to|intended for) "+NM+" for (-?\\d+) yards?"))))return m[1]+" to "+m[2]+", "+ydStr(+m[3]);
   if((m=t.match(new RegExp("^"+NM+" .*?for (-?\\d+) yards?, TOUCHDOWN"))))return m[1]+", "+ydStr(+m[2]);
+  /* Scoring-summary wording: "A.St. Brown 23 Yd pass from J.Goff", "J.Gibbs 4 Yd Run". */
+  if((m=t.match(new RegExp("^"+NM+" (\\d+) Yd pass from "+NM))))return m[3]+" to "+m[1]+", "+ydStr(+m[2]);
+  if((m=t.match(new RegExp("^"+NM+" (\\d+) Yd (?:Run|rush)","i"))))return m[1]+", "+ydStr(+m[2]);
   var f=t.split(/\.\s/)[0].replace(/\bfor (-?\d+) yards?\b/g,function(_,n){return "for "+ydStr(+n)}).replace(/\b(\d+) yards?\b/g,function(_,n){return ydStr(+n)});
   return f.length>90?f.slice(0,88).replace(/\s+\S*$/,"")+"…":f;
 }
@@ -417,7 +454,7 @@ function itemInfo(it){
   var j=it.j,p=it.p,T=teamsOf(j),TC=teamColors(j,T),sc=scorerOf(j,p),kind=scoreKind(p,sc),c=clockText(p);
   return {kind:kind,col:sc&&TC[sc.id],side:sc&&T.home&&sc.id===T.home.id?"h":"a",
     line:(T.away?T.away.ab:"")+" "+(+p.awayScore||0)+"–"+(+p.homeScore||0)+" "+(T.home?T.home.ab:""),
-    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:scoreDetail(p)};
+    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:scoreDetail(p,j)};
 }
 /* ---------- what happened on a scoring drive, in words ----------
    outcome: "Touchdown · 8 plays, 75 yds, 4:12". stars: the drive's biggest contributors with their numbers
@@ -426,14 +463,14 @@ function scoreStory(it){
   var j=it.j, p=it.p, T=teamsOf(j), sc=scorerOf(j,p), kind=scoreKind(p,sc), d=null;
   drivesOf(j).forEach(function(x){if((x.plays||[]).some(function(q){return q.id===p.id}))d=x});
   var plays=d?(d.plays||[]).slice(0,(d.plays||[]).findIndex(function(q){return q.id===p.id})+1):[p];
-  var real=plays.filter(function(q){return !isNonPlay(q)&&!isOfficialTO(q)}), NM="([A-Z][a-z]{0,2}\\.\\s?[A-Z][A-Za-z'\\-]+(?: (?:Jr|Sr|II|III)\\.?)?)";
+  var real=plays.filter(function(q){return !isNonPlay(q)&&!isOfficialTO(q)}), BN=boxNames(j);
   var off=d&&d.team?(T.byId[String(d.team.id)]||{}):{}, offNm=off.nm||off.ab||"";
   var yds=0; real.forEach(function(q){if(typeof q.statYardage==="number"&&!/kick|punt|field goal|extra point|penalty|timeout/i.test((q.type||{}).text||""))yds+=q.statYardage});
   var st=(d&&d.start)||{}, dt=d&&d.timeElapsed&&d.timeElapsed.displayValue;
   var n=real.filter(function(q){return !/extra point|two.?point|kickoff/i.test((q.type||{}).text||"")}).length;
   var what=kind==="FG"?"Field goal":kind==="SAFETY"?"Safety":kind==="DEF TD"?(/INTERCEPTED/i.test(p.text||"")?"Pick-six":"Fumble return TD"):"Touchdown";
   var outcome=kind==="DEF TD"||kind==="SAFETY"?[what,offNm?"on the "+offNm+" drive":""].filter(Boolean).join(" "):[what,n+" play"+(n===1?"":"s")+", "+ydStr(yds)+(dt?", "+dt:""),st.text?"from "+st.text:""].filter(Boolean).join(" · ");
-  var t0=cleanText(ftext(p.text||"")), m, stars=[];
+  var t0=shortNames(cleanText(ftext(p.text||"")),BN), m, stars=[];
   var tdY=(t0.match(/for (\d+) yards?, TOUCHDOWN/)||[])[1];
   if(kind==="DEF TD"){
     if((m=t0.match(new RegExp("INTERCEPTED by "+NM))))stars.push({n:m[1],s:"INT"+(tdY?", "+ydStr(+tdY,"return"):"")+", TD"});
@@ -451,7 +488,7 @@ function scoreStory(it){
   var P={};
   function pl(nm){return P[nm]=P[nm]||{n:nm,att:0,cmp:0,py:0,car:0,ry:0,rec:0,cy:0,td:0,fg:0}}
   real.forEach(function(q){
-    var t=cleanText(ftext(q.text||"")).replace(/^\s*\([^)]*\)\s*/,""), ty=(q.type||{}).text||"", mm;
+    var t=shortNames(cleanText(ftext(q.text||"")),BN).replace(/^\s*\([^)]*\)\s*/,""), ty=(q.type||{}).text||"", mm;
     if(/No Play|NULLIFIED/i.test(t)||/kickoff|punt|extra point|two.?point|timeout/i.test(ty))return;
     t=t.split(/\.\s+PENALTY/i)[0];
     var td=/TOUCHDOWN/.test(t);
@@ -498,12 +535,13 @@ function storyHTML(it){
   var T=teamsOf(it.j), TC=teamColors(it.j,T), abs=[T.away,T.home].filter(Boolean).map(function(t){return t.ab});
   var idOf={}; [T.away,T.home].forEach(function(t){if(t)idOf[t.ab]=t.id});
   if(!window.Players)return oc+'<ul>'+S2.stars.map(function(x){return '<li><b>'+esc(x.n)+'</b> · '+esc(x.s)+'</li>'}).join("")+'</ul>';
-  Players.ready(function(){if(DG.cur===it&&!$("dvStory").hidden&&!$("dvStory").querySelector(".pf"))$("dvStory").innerHTML=storyHTML(it)});
+  /* Drawn before the roster arrived (silhouettes): redraw this story once it has (ready() runs at once if it's already there). */
+  var ver=Players.ver(); Players.ready(function(){if(Players.ver()!==ver&&DG.cur===it&&!$("dvStory").hidden)$("dvStory").innerHTML=storyHTML(it)});
   return oc+'<ul class="stars">'+S2.stars.map(function(x){
     var pl=Players.find(x.n,abs), tc=pl?TC[idOf[pl.team]]||{}:{};
     return '<li>'+Players.face(pl,{size:44,bg:tc.bg,ink:tc.ink})+'<span><b>'+esc(x.n)+'</b>'+(pl&&pl.pos?' <i>'+esc(pl.pos)+'</i>':'')+'<br>'+esc(x.s)+'</span></li>'}).join("")+'</ul>';
 }
-/* The strip with your own game is no longer shown here. */
+/* The strip with your own game is no longer shown: render() still calls this, and it keeps it hidden. */
 function bugUpdate(){$("dvBug").hidden=true}
 function dongMsg(title,msg,gid,sub){
   $("dvStory").hidden=true;
@@ -523,18 +561,18 @@ function dongOpen(item,fromList){
   if(!L)return;
   var E=(S.engine==="3d"&&window.Chart3D&&window.THREE)?window.Chart3D:window.Chart2D;if(!E||!window.DriveCore)return;
   var spec=fieldChart3D(L,true), b=itemInfo(item), url;
-  try{url=E.render(spec)}catch(e){console.log("Scoring drive failed",e);return}
+  try{url=E.render(spec)}catch(e){   /* 3D can fail (e.g. a lost 3D context): fall back to the flat chart, as the game view does */
+    if(E===window.Chart3D&&window.Chart2D){try{url=window.Chart2D.render(spec)}catch(e2){console.log("Scoring drive failed",e2);return}}else{console.log("Scoring drive failed",e);return}}
   /* "Bills touchdown" / "J.Allen, 12 yds" / "MIA 7–21 BUF · Q2 3:40" */
   $("dvTitle").textContent=b.who+" "+b.what;
   $("dvSub").innerHTML=esc(b.detail)+"<br>"+esc(b.line+" · "+b.when);
   /* The same drive card as the game view, opening on the still picture; the story belongs to this sheet. */
-  var holder=$("dvChart");holder.innerHTML=DriveCard.html(L,url);DG.msgFor=null;$("dongView").hidden=false;$("dvHint").hidden=true;$("dvStory").innerHTML=storyHTML(item);$("dvStory").hidden=false;
+  var holder=$("dvChart");holder.innerHTML=DriveCard.html(L,url);DG.msgFor=null;$("dongView").hidden=false;$("dvHint").hidden=true;DG.cur=item;$("dvStory").innerHTML=storyHTML(item);$("dvStory").hidden=false;
   DG.view=DriveCard.bind(holder.querySelector(".dcard"),spec);
 }
 function dongClose(){DG.cur=null;DG.msgFor=null;if(DG.view){try{DG.view.stop()}catch(e){}DG.view=null}$("dvChart").innerHTML="";$("dvList").hidden=true;$("dvStory").hidden=true;$("dongView").hidden=true;DG.fromList=false;DG.game=null}
 $("dvClose").onclick=function(){if(DG.fromList)dongGame();else dongClose()};
 $("dongView").addEventListener("click",function(e){if(e.target===this)dongClose()});
-/* While the game's scores are open, the page behind can't scroll. */
 /* The page behind can't scroll while a replay, the settings, teams or week sheet is open (every sheet opens the scrim). */
 (function(){var mo=new MutationObserver(function(){document.documentElement.classList.toggle("lock",!$("dongView").hidden||!$("scrim").hidden)});
   ["dongView","scrim"].forEach(function(id){mo.observe($(id),{attributes:true,attributeFilter:["hidden"]})})})();

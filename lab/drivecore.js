@@ -6,7 +6,31 @@
      B.startAt / B.startLabel for the drive-start label. */
 (function () {
   "use strict";
-  var DISPLAY = '"Barlow Condensed","Arial Narrow",sans-serif';
+  /* The page's two fonts, as index.html loads them: display (numbers, labels, chips) and body (info box). */
+  var DISPLAY = '"Big Shoulders Display","Arial Narrow",sans-serif', BODY = "'Work Sans', system-ui, sans-serif";
+  /* Pictures drawn before the fonts arrive would use a fallback font, so the renderers only cache
+     pictures once fontsReady() is true, and redraw (onFonts callbacks) when the fonts are in. On a very
+     slow connection they stop waiting after 5 s and redraw once more if the fonts come later. */
+  var fontsOk = !(window.document && document.fonts && document.fonts.load), fontCbs = [];
+  function fontsReady() { return fontsOk; }
+  function fontsDone() { fontsOk = true; fontCbs.forEach(function (cb) { try { cb(); } catch (e) {} }); }
+  function onFonts(cb) { fontCbs.push(cb); if (fontsOk) cb(); }
+  if (!fontsOk) {
+    var fontsIn = false;
+    Promise.all(['italic 800 40px "Big Shoulders Display"', '700 40px "Big Shoulders Display"', '400 20px "Work Sans"', '600 20px "Work Sans"', '700 20px "Work Sans"']
+      .map(function (f) { return document.fonts.load(f); }))
+      .catch(function () {})
+      .then(function () { fontsIn = true; fontsDone(); });
+    setTimeout(function () { if (!fontsIn) fontsDone(); }, 5000);
+  }
+  /* Light or dark, as the phone is set now; onScheme(cb) runs cb when the phone switches. */
+  var DARKQ = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null, schemeWait = [];
+  function dark() { return !!(DARKQ && DARKQ.matches); }
+  function onScheme(cb) { schemeWait.push(cb); }
+  if (DARKQ) {
+    var schemeChanged = function () { schemeWait.forEach(function (cb) { try { cb(); } catch (e) {} }); };
+    if (DARKQ.addEventListener) DARKQ.addEventListener("change", schemeChanged); else if (DARKQ.addListener) DARKQ.addListener(schemeChanged);
+  }
   function bez(x1, y1, x2, y2) {
     function cx(t) { return 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t; }
     function cy(t) { return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t; }
@@ -32,11 +56,11 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function ramp(t, a, d) { return clamp((t - a) / (d || 1), 0, 1); }
 
+  /* Injury scene timing (ms): starts this long after the result, lasts this long; the shout comes in at .shout. */
+  var HURT = { lead: 1700, len: 7800, shout: 2300 };
   /* Goal posts (yards): crossbar height, half the width between the uprights, top of the uprights
      (kept lower than the real 35 ft so they don't crowd the chart), and how far behind the end
      line the base stands (the gooseneck brings the uprights over the end line). */
-  /* Injury scene timing (ms): starts this long after the result, lasts this long; the shout comes in at .shout. */
-  var HURT = { lead: 1700, len: 7800, shout: 2300 };
   var GOAL = { cb: 3.33, hw: 3.1, top: 3.33 + 7, back: 2 };
   /* Which upright / side of the posts, from the kicker's view: -1 left, 1 right, 0 neither. */
   function fgSide(s) {
@@ -189,8 +213,8 @@
       if (kind === "pen" && r.ghost) { g.ghostEnd = g.phases[0].a + g.phases[0].d; g.walkAt = g.phases[2].a; }
       if (kind === "off" && r.ghost) { g.ghostEnd = g.phases[0].a + g.phases[0].d; g.walkAt = g.phases[1].a + g.phases[1].d; }
       g.end = tt;
-      /* A missed kick holds a little longer (more so off an upright) so the miss can be seen. */
-      /* Every change of possession (and a missed field goal) holds the same 1300 ms; a doink a bit longer. */
+      /* Every change of possession (and a missed field goal) holds the same 1300 ms; a doink (more so a
+         missed one) a bit longer, so it can be seen. */
       var emph = g.gdd ? 1300 : kind === "td" ? 1200 : kind === "to" || g.poss ? 1300 : kind === "fg" ? (g.miss ? (g.contactI ? 1500 : 1300) : g.contactI ? 1300 : 1000) : kind === "safety" ? 1000 : big ? 350 : 0;
       /* Reading time counts only text the snap line did not already show. */
       g.newChars = newChars(s.callout || {});
@@ -248,7 +272,7 @@
       case "nogain": return { text: "No gain", bg: GREY };
       case "none": return null;
       case "off": return { text: "Offsetting \u00b7 no play", bg: GREY };
-      case "sack": return { text: "Sack, " + ydStr(y), bg: "#b4441d" };
+      case "sack": return { text: "Sack, " + ydStr(y) };   /* neutral: red is only for changes of possession */
       case "pen": return { text: "FLAG" + (s.flagTeam ? " " + s.flagTeam : "") + ", " + ydStr(Math.abs(s.fe - s.fs)), bg: FLAG, fg: "#17201b", flag: true };
       case "to":
         if (s.intAt != null) { var ry = Math.round((s.fe - s.intAt) * -(s.dir || 1)); return { text: ry ? ydStr(ry, "return") : "No return", bg: s.retColor || "#8f1d1d", fg: s.retInk }; }
@@ -257,7 +281,7 @@
       case "fg": return g.miss ? { text: FGCHIP[s.fgResult] || "No good", bg: "#c62828" } : null;
       case "td": return { text: (y ? "TD, " + ydStr(y) : "TD") + (s.tryNote ? " \u00b7 " + s.tryNote : ""), bg: s.scoreColor || s.color, fg: s.scoreInk || s.ink, big: true, td: true };
       /* A big play: the offence's colour with a white ring (the penalty flag keeps the yellow). */
-      default: return y < 0 ? { text: ydStr(y), bg: "#b4441d" } : y === 0 ? { text: "No gain", bg: GREY } : g.big ? { text: ydStr(y), bg: s.color, fg: s.ink, ring: "#ffffff", big: true } : { text: ydStr(y) };
+      default: return y < 0 ? { text: ydStr(y) } : y === 0 ? { text: "No gain", bg: GREY } : g.big ? { text: ydStr(y), bg: s.color, fg: s.ink, ring: "#ffffff", big: true } : { text: ydStr(y) };
     }
   }
   /* A small penalty flag drawn inside a chip (x, y = left edge, cap middle; h = cap height). */
@@ -318,7 +342,7 @@
       o.restore();
     }
   }
-  /* Player cards (lab): the "Card" design with the player's photo: team-colour frame, rounded corners,
+  /* Player cards: the "Card" design with the player's photo: team-colour frame, rounded corners,
      the jersey number on a team-colour tab over the bottom edge. Photo from Players (players.js); silhouette if none. */
   function drawCard(o, b, x, y, s, u, frameBg) {
     var bw = Math.max(1.6 * u, s * 0.05), r = s * 0.18, img = window.Players && window.Players.imgOf(b.id);
@@ -372,12 +396,9 @@
     if (fx) drawFx(o, W, H, B, fx, u, scr);
     if (!callout) return;
     /* The info box always sits in the same place, across the top. */
-    var DKM = (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches), c = callout, pad = 8 * u, lh = 14 * u, TEXT = fx && c.muted ? (DKM ? "#8d96a1" : "#8b958e") : (DKM ? "#d7dce2" : "#3c463f");
+    var DKM = dark(), c = callout, pad = 8 * u, lh = 14 * u, TEXT = fx && c.muted ? (DKM ? "#8d96a1" : "#8b958e") : (DKM ? "#d7dce2" : "#3c463f");
     /* Highlighted words are bold in the normal text colour (same as the still picture). */
-    var HLC = {};
-    var FB = Math.round(11 * u) + "px 'Work Sans', system-ui, sans-serif", FH = "700 " + Math.round(11 * u) + "px 'Work Sans', system-ui, sans-serif";
-    o.font = "700 " + Math.round(11.5 * u) + "px 'Work Sans', system-ui, sans-serif";
-    var w1 = o.measureText(c.head).width;
+    var FB = Math.round(11 * u) + "px " + BODY, FH = "700 " + Math.round(11 * u) + "px " + BODY;
     function pieces(line) {
       var out = [], rest = line || "";
       while (rest) {
@@ -388,7 +409,7 @@
         if (!best) { out.push([rest, FB]); break; }
         if (best.i) out.push([rest.slice(0, best.i), FB]);
         if (best.b) { out.push([best.b.num, "badge", null, best.b]); out.push([best.b.t, FB]); rest = rest.slice(best.i + best.b.t.length); continue; }
-        out.push([best.h.t, FH, HLC[best.h.k]]);
+        out.push([best.h.t, FH]);
         rest = rest.slice(best.i + best.h.t.length);
       }
       return out;
@@ -396,24 +417,32 @@
     var FBD = "800 " + Math.round(11 * u) + "px " + DISPLAY, bpx = 3.2 * u, bgap = 3 * u;
     function pw(p) { if (p[1] === "badge") { o.font = FBD; return Math.max(o.measureText(p[0]).width + bpx * 2, 15 * u) + bgap; } o.font = p[1]; return o.measureText(p[0]).width; }
     function widthOf(line) { return pieces(line).reduce(function (w, p) { return w + pw(p); }, 0); }
-    /* The players in the play (lab): up to 3 cards to the right of the box, in the order they're named.
+    /* The players in the play: up to 3 cards to the right of the box, in the order they're named.
        With cards the box has room for 3 text lines and long lines wrap instead of being squeezed. */
     var seenId = {}, PL = window.Players ? (c.badges || []).filter(function (b) { if (!b.id || seenId[b.id] || ((c.l1 || "") + " " + (c.l2 || "")).indexOf(b.t) < 0) return false;   /* only names on screen now: no spoilers */ seenId[b.id] = 1; return true; }).slice(0, 3) : [];
     var bw = W - 12 * u, bh = pad * 2 + lh * 3 - 4 * u, bx = 6 * u, by = 6 * u, cs = 0, cg = 5 * u;
     /* The box keeps one size on every play: room for 2 cards on the right is always reserved; a 3rd player shares that room. */
     var CARDS = !!window.Players, area = 2 * 52 * u + cg;
-    if (CARDS) { bh = pad * 2 + lh * 4 - 4 * u; cs = PL.length <= 2 ? 52 * u : 46 * u;   /* 3 players: bigger cards that overlap */ bw -= area + 6 * u; }
+    if (CARDS) { bh = pad * 2 + lh * 4 - 4 * u; cs = PL.length <= 2 ? 52 * u : 46 * u;   /* 3 players: smaller cards that overlap */ bw -= area + 6 * u; }
     o.save(); o.shadowColor = "rgba(0,0,0,0.25)"; o.shadowBlur = 8 * u; o.shadowOffsetY = 2 * u;
     o.fillStyle = DKM ? "#2a3039" : "#fff"; o.beginPath();
     if (o.roundRect) o.roundRect(bx, by, bw, bh, 5 * u); else o.rect(bx, by, bw, bh);
     o.fill(); o.restore();
-    o.textAlign = "left"; o.fillStyle = DKM ? "#eef1f4" : "#17201b";
-    o.font = "700 " + Math.round(11.5 * u) + "px 'Work Sans', system-ui, sans-serif"; o.fillText(c.head, bx + pad, by + pad + lh / 2 - 2 * u);
-    if (c.note) {
-      var hw = o.measureText(c.head).width;
-      o.font = "600 " + Math.round(10.5 * u) + "px 'Work Sans', system-ui, sans-serif"; o.fillStyle = DKM ? "#a4acb6" : "#8b958e";
-      o.fillText("  ·  " + c.note, bx + pad + hw, by + pad + lh / 2 - 2 * u);
+    /* Head line: the situation, then any note ("challenge by LAC: reversed") in grey. It stays inside the
+       box, clear of the photo cards: squeezed a little if needed, then the note shortened with an ellipsis. */
+    var FHD = "700 " + Math.round(11.5 * u) + "px " + BODY, FNT = "600 " + Math.round(10.5 * u) + "px " + BODY;
+    var hx = bx + pad, hy = by + pad + lh / 2 - 2 * u, hAvail = bw - pad * 2, SQ = 0.8;
+    o.font = FHD; var hw = o.measureText(c.head).width, note = c.note ? "  ·  " + c.note : "", nw = 0;
+    if (note) {
+      o.font = FNT; nw = o.measureText(note).width;
+      for (var cut = c.note.length; cut > 4 && hw + nw > hAvail / SQ; cut--) { note = "  ·  " + c.note.slice(0, cut - 1).replace(/[\s·:,]+$/, "") + "…"; nw = o.measureText(note).width; }
+      if (hw + nw > hAvail / SQ) { note = ""; nw = 0; }
     }
+    o.save(); o.textAlign = "left";
+    if (hw + nw > hAvail) { o.translate(hx, hy); o.scale(hAvail / (hw + nw), 1); o.translate(-hx, -hy); }
+    o.font = FHD; o.fillStyle = DKM ? "#eef1f4" : "#17201b"; o.fillText(c.head, hx, hy);
+    if (note) { o.font = FNT; o.fillStyle = DKM ? "#a4acb6" : "#8b958e"; o.fillText(note, hx + hw, hy); }
+    o.restore(); o.textAlign = "left";
     function drawLine(line, y) {
       var x = bx + pad, avail = bw - pad * 2, w = widthOf(line);
       /* A line that would overflow the box is squeezed to fit (no-op when it fits). */
@@ -466,13 +495,8 @@
   /* Lanes: every play gets the same lane spacing whatever the drive's length. The newest play is on
      the lane nearest the viewer (depth 0); each earlier play is one step further away. When a play
      is spotted (its pre-snap beat), the earlier plays slide one step back over 300 ms. LANES lanes
-     are fully visible; the next one fades out over that last step, and anything further is not drawn. */
+     fit on the field; on longer drives the older plays keep sliding back (laneState). */
   var LANES = 13, SLIDE = 300;
-  function laneDepth(segs, k, cur, t) {
-    if (k >= cur) return 0;
-    return (cur - 1 - k) + EASE.out(ramp(t, segs[cur].t0, SLIDE));
-  }
-  function laneAlpha(depth) { return clamp(LANES - depth, 0, 1); }
   /* Long drives: older plays keep sliding back beyond the far sideline until they would reach the
      info box (cap = the renderer's last usable depth). e = slide progress of the current play
      (0..1; 1 in a still picture). */
@@ -489,7 +513,6 @@
   }
   /* Is row k part of the picked play (spec.focus .. spec.focusTo)? */
   function inFocus(spec, k) { return k >= spec.focus && k <= (spec.focusTo != null ? spec.focusTo : spec.focus); }
-  function summaryState() { return null; }
   function activeAt(segs, t) { for (var k = segs.length - 1; k >= 0; k--) if (t >= segs[k].t0) return k; return -1; }
   /* How dimmed a finished play is: it fades as the next snap (after a kick's return) is spotted. */
   function dimOf(segs, k, cur, t, undim) {
@@ -538,7 +561,7 @@
       else if (s.banner === undefined && t >= g.end && !g.miss && (g.kind === "td" || g.kind === "to" || g.kind === "fg" || g.kind === "safety")) {
         var bt = g.kind === "td" ? "TOUCHDOWN" : g.kind === "fg" ? "FIELD GOAL" : g.kind === "safety" ? "SAFETY" : (/fumble/i.test((s.callout || {}).l1 + " " + (s.callout || {}).l2) ? "FUMBLE" : "INTERCEPTED");
         var bin = backOut(ramp(t, g.end + 120, 300)), bout = 1 - ramp(t, Math.min(g.holdEnd - 220, g.end + 1500), 250);
-        fx.banner = { text: bt, bg: g.kind === "to" || g.kind === "safety" ? "#c62828" : s.color, fg: "#fff", s: bin, a: bout, size: g.kind === "fg" ? 18 : 22 };
+        fx.banner = { text: bt, bg: g.kind === "to" ? "#c62828" : g.kind === "safety" ? (s.scoreColor || s.color) : s.color, fg: g.kind === "safety" ? (s.scoreInk || "#fff") : "#fff", s: bin, a: bout, size: g.kind === "fg" ? 18 : 22 };
       }
     }
     segs.forEach(function (sg, k) { var lb = label(k); if ((k < cur || (k === cur && t >= sg.end) || outro) && lb && !chipRows[k]) labels.push(lb); });
@@ -561,7 +584,7 @@
         phases: g.phases.map(function (p) { return { tgt: p.tgt, a: p.a, d: p.d, f0: p.f0, f1: p.f1 }; }) };
     });
   }
-  window.DriveCore = { HURT: HURT, drawBurst: drawBurst, GOAL: GOAL, fgPath: fgPath, fgSide: fgSide, doinkWatch: doinkWatch, DISPLAY: DISPLAY, bez: bez, EASE: EASE, backOut: backOut, clamp: clamp, ramp: ramp, plan: plan, newChars: newChars,
-    chipFor: chipFor, ydStr: ydStr, flagMark: flagMark, fracOf: fracOf, activeAt: activeAt, LANES: LANES, laneDepth: laneDepth, laneAlpha: laneAlpha, slideE: slideE, laneState: laneState, inFocus: inFocus, summaryState: summaryState, dimOf: dimOf, overlayState: overlayState, timelineOf: timelineOf,
+  window.DriveCore = { HURT: HURT, drawBurst: drawBurst, GOAL: GOAL, fgPath: fgPath, fgSide: fgSide, doinkWatch: doinkWatch, DISPLAY: DISPLAY, BODY: BODY, fontsReady: fontsReady, onFonts: onFonts, dark: dark, onScheme: onScheme, bez: bez, EASE: EASE, backOut: backOut, clamp: clamp, ramp: ramp, plan: plan, newChars: newChars,
+    chipFor: chipFor, ydStr: ydStr, flagMark: flagMark, fracOf: fracOf, activeAt: activeAt, LANES: LANES, slideE: slideE, laneState: laneState, inFocus: inFocus, dimOf: dimOf, overlayState: overlayState, timelineOf: timelineOf,
     pill: pill, drawOverlay: drawOverlay };
 })();

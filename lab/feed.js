@@ -79,28 +79,51 @@ function fetchEarly(id,done){
 }
 /* Finished games: "Final" is only shown once the game ended at least your delay ago. Known-safe games are
    kept (FINALOK, saved) so this is checked once per game: from the game list's saved scoreboards if
-   they already show it finished that long ago, otherwise from its play-by-play (last play's time). */
+   they already show it finished that long ago, otherwise from its play-by-play (last play's time).
+   Pass j (the summary already loaded) to check the open game without fetching it again. */
 var FINALOK=load("db_finalok",{}), FINALTRY={};
 function finalSafe(id){return !!FINALOK[id]}
-function checkFinal(id,done){
-  if(FINALOK[id]||(FINALTRY[id]&&Date.now()-FINALTRY[id]<60000))return;
+function checkFinal(id,done,j){
+  if(FINALOK[id])return;
   var cut=Date.now()-S.delay*1000;
   function ok(){FINALOK[id]=1;save("db_finalok",FINALOK);if(done)done()}
+  /* The saved scoreboards cost nothing to check, so they are checked every time; only the download waits a minute between tries. */
   if((window.LS&&LS.hist||[]).some(function(x){return x.t<=cut&&x.m[id]&&x.m[id].st==="post"}))return ok();
+  if(!j&&FINALTRY[id]&&Date.now()-FINALTRY[id]<60000)return;
+  if(j)return endedBy(j)&&ok();     /* the open game: its play-by-play is already here */
   FINALTRY[id]=Date.now();
-  getJSON(API+"/summary?event="+id).then(function(j){
+  getJSON(API+"/summary?event="+id).then(function(j){if(endedBy(j))ok()}).catch(function(){});
+  function endedBy(j){
     var last=0; allPlays(j).forEach(function(p){var w=Date.parse(p.wallclock);if(!isNaN(w)&&w>last)last=w});
-    if(last&&last+lagEst()*1000<=Date.now()-S.delay*1000)ok();
-  }).catch(function(){});
+    return !!last&&last+lagEst()*1000<=Date.now()-S.delay*1000;
+  }
 }
 function teamIdOf(s){if(!s||s.team==null)return null;return String(typeof s.team==="object"?s.team.id:s.team)}
 function playTime(p){
   var seen=S.seen[p.id]||Date.now();
-  if(S.estimated[p.id]){var w=Date.parse(p.wallclock);return isNaN(w)?0:Math.min(seen,w+lagEst()*1000)}
+  if(S.estimated[p.id]){var w=Date.parse(p.wallclock);return isNaN(w)?seen:Math.min(seen,w+lagEst()*1000)}   /* no ESPN time: when the page got it */
   return seen;
+}
+/* ESPN sometimes edits a play's text after it is shown (a review ruling, the try result added to a TD).
+   Each version of a play's text is kept with the time the page first saw it; the newest version that is
+   at least your delay old is shown (the first version always, as the play itself is held by playTime).
+   The held text is put back into p.text, so everything that reads the play sees it; ESPN's own text
+   stays in p.espnText. */
+function holdTexts(plays,now){
+  var TEXTS=S.texts||(S.texts={});
+  plays.forEach(function(p){
+    if(!("espnText" in p))p.espnText=p.text;
+    var raw=p.espnText, v=TEXTS[p.id];
+    if(!v)v=TEXTS[p.id]=[{t:0,text:raw}];
+    else if(v[v.length-1].text!==raw)v.push({t:now,text:raw});
+    var show=v[0].text;
+    for(var i=1;i<v.length;i++){if(v[i].t<=now-S.delay*1000)show=v[i].text}
+    p.text=show;
+  });
 }
 function visibleIds(j){
   var now=Date.now(), cut=now-S.delay*1000, plays=allPlays(j), last=-1;
+  holdTexts(plays,now);
   plays.forEach(function(p,i){if(playTime(p)<=cut)last=i});
   var ids={}; for(var i=0;i<=last;i++){ids[plays[i].id]=1;if(!S.shownAt[plays[i].id])S.shownAt[plays[i].id]=S.loaded&&!S.estimated[plays[i].id]?now:0}
   return {ids:ids,plays:plays,last:last};
@@ -123,8 +146,6 @@ function dropNoise(t){
     .replace(/(?:^|\s)(?:(?:[A-Z][\w'-]*\.\s?)+[A-Z][\w'-]*(?:\s(?:Jr|Sr|II|III|IV)\.?)?(?:\s*(?:,|and)\s*)?)+\s+(?:reported|reports|report) in as (?:an )?eligible(?: receiver)?\.\s*/g," ")
     .replace(/\s*\*\*\s*$/,"").trim();
 }
-var NOYARD=/timeout|end of|two-minute|kickoff|punt|extra point|field goal|coin toss|end period|official/i;
-/* Timeouts, quarter breaks and warnings: listed, but not plays. */
 /* Team with the ball after a play, for the ticker's yellow dot. None after a score (through the try and
    until the kickoff is caught) or at the end of a quarter, half or game, so it never points at the wrong team. */
 function ballAfter(p){
@@ -133,6 +154,7 @@ function ballAfter(p){
   if(p.scoringPlay||/touchdown|field goal good|safety|extra point|two-point|2pt|conversion|end of|end period|end quarter|end game|halftime/i.test(ty))return null;
   return teamIdOf(p.end)||teamIdOf(p.start);
 }
+/* Timeouts, quarter breaks and warnings: listed, but not plays. */
 function isNonPlay(p){var ty=((p.type||{}).text||""),t=p.text||"";return /timeout|end of|end period|end quarter|end game|two-minute|coin toss/i.test(ty)||/^\s*(official\s+)?timeout\b|^\s*end (of )?(quarter|half|game)|^\s*two-minute warning/i.test(t)}
 function isOfficialTO(p){return /official timeout|tv timeout/i.test(((p.type||{}).text||"")+" "+(p.text||""))}
 /* What ends a drive: score, punt, turnover, missed FG, safety. */

@@ -1,8 +1,8 @@
 /* Players: headshots and roster details from the open nflverse dataset (players.json, refreshed daily
-   by .github/workflows/players.yml). Images are the NFL's own headshot URLs, shown directly and
-   resized by the image server; a neutral silhouette stands in when a photo is missing or won't load.
+   by .github/workflows/players.yml). Images are the NFL's own headshot URLs in one size (160 px, cut by
+   the image server), kept on the phone; a neutral silhouette stands in when a photo is missing or won't load.
 
-   Players.ready(cb)            load once (lazy), then cb()
+   Players.ready(cb)            load once (lazy), then cb(); if the download fails it is tried again later
    Players.byId(espnId)         the player with this ESPN athlete id, or null
    Players.find(name, teams)    by "D.Achane" / "De'Von Achane", limited to a team code or list (["MIA","NYJ"]); null if unknown or ambiguous
    Players.warm(teams)          preload the active players' headshots (skill players first) for team codes (["LAR","SEA"]), once per team, a few at a time
@@ -10,10 +10,10 @@
    Players.imgOf(espnId)        a shared, CORS-enabled Image for drawing in the chart (starts loading if needed), or null
    Players.onChange(fn)         fn() runs (debounced) when the data or a photo arrives, so pictures can be redrawn
    Players.face(p, opts)        HTML for a framed headshot with the jersey number on a plate at the bottom.
-                                opts: {size: px (default 44, the size that is preloaded), num: override, bg/ink: plate colours (team colours)} */
+                                opts: {size: shown size in css px (default 44; the photo file is the same at any size), num: override, bg/ink: plate colours (team colours)} */
 var Players=(function(){
   var SRC=/\/(beta|lab)\/[^\/]*$/.test(location.pathname)?"../players.json":"players.json";   /* one shared file in the site root */
-  var IMG="https://static.www.nfl.com/image/", D=null, byName={}, waiting=[], loading=false;
+  var IMG="https://static.www.nfl.com/image/", D=null, byName={}, waiting=[], loading=false, fails=0, retryAt=0;
   function key(n){return String(n||"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,"").replace(/[^a-z]/g,"")}
   function shortOf(full){var w=String(full||"").replace(/\s+(Jr|Sr|II|III|IV)\.?$/,"").split(/\s+/);return w.length>1?w[0][0]+"."+w.slice(1).join(" "):full}
   function index(){
@@ -32,14 +32,20 @@ var Players=(function(){
   function ready(cb){
     if(D){cb&&cb();return}
     if(cb)waiting.push(cb);
-    if(loading)return; loading=true;
+    if(loading||Date.now()<retryAt)return; loading=true;
     store().then(function(c){
       return (c?c.match("players.json"):Promise.resolve(null)).then(function(hit){
         if(!hit)return refresh(c);
         var age=Date.now()-(+hit.headers.get("x-saved")||0);
         return hit.json().then(function(x){use(x);if(age>FRESH)refresh(c)}).catch(function(){return refresh(c)});
       });
-    }).catch(function(){}).then(function(){if(!D){D={};flush()}});
+    }).catch(function(){}).then(function(){
+      loading=false; if(D)return;
+      /* No roster yet (offline or server trouble): faces stay silhouettes and the callbacks keep waiting.
+         Try again after 15 s, then 30 s, 1 min ... at most every 5 min, until it arrives. */
+      var wait=Math.min(300e3,15e3*Math.pow(2,fails++)); retryAt=Date.now()+wait;
+      setTimeout(function(){if(!D)ready()},wait);
+    });
   }
   function refresh(c){
     return fetch(SRC,{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
@@ -97,8 +103,7 @@ var Players=(function(){
     return '<span class="pf'+(u?"":" pf-none")+'" style="--pf:'+px+'px;'+tc+'" title="'+esc(p?p.name+(p.pos?" · "+p.pos:""):"")+'"><span class="pf-in">'+SIL+img+'</span>'+
       (num!==""?'<b class="pf-num">'+esc(num)+'</b>':"")+'</span>';
   }
-  /* Preloading: the browser keeps each fetched image in its cache, so a face shows at once later.
-     Same URL as face() at the default size, or the cache wouldn't match. */
+  /* Preloading: each photo is fetched once into the phone's store (imgFor), so a face shows at once later. */
   var SIZE=80, warmed={}, queue=[], busy=0, seen={};
   function pump(){
     while(busy<4&&queue.length){var u=queue.shift();if(IMGS[u])continue;var im=imgFor(u,false);busy++;

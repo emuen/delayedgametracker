@@ -8,6 +8,7 @@ on:
     paths: [scripts/players.py, .github/workflows/players.yml]
 permissions:
   contents: write
+  actions: write     # to start the checks on the new commit (a bot's push doesn't start them by itself)
 concurrency: players
 jobs:
   update:
@@ -23,3 +24,6 @@ jobs:
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update player rosters"
           git pull --rebase -q && git push
+          gh workflow run checks.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

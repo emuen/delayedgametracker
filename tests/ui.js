@@ -4,12 +4,13 @@
    Needs the repo served on :8765 (python3 -m http.server 8765).
    Flags: anything wider than the screen, tap targets under 44 px, controls closer than 8 px to the
    screen edge, controls still in the phone's native look, text cut off without an ellipsis.
-   Exits with code 1 if there are any flags. */
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/npm-tools/node_modules/playwright'); }
+   Every control is checked: inside sheets, the ticker row and the scoring list too, and below the first
+   screen (each screen, sheet and scrolling row is scrolled through). Only the width check leaves out what
+   sits inside a real sideways scroller. Exits with code 1 if there are any flags or page errors. */
+const B = require('./browser');
 const fs = require('fs'), path = require('path');
 const DIR = __dirname, OUT = path.join(DIR, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://localhost:8765/' + (/^(beta|lab)$/.test(process.argv[2] || '') ? process.argv[2] + '/' : '') + 'index.html';
-const THREE = process.env.THREE_JS || '/home/claude/test3d/node_modules/three/build/three.min.js';
+const SUB = B.folder();
 
 /* Sample week from the test fixtures: two live games, three upcoming, the rest final. */
 function mock() {
@@ -35,29 +36,41 @@ function mock() {
     { value: '1', label: 'Preseason', entries: ['Hall of Fame Weekend', 'Preseason Week 1', 'Preseason Week 2', 'Preseason Week 3'].map((l, i) => ({ value: String(i + 1), label: l, startDate: day(-35 + 7 * i) })) },
     { value: '2', label: 'Regular Season', entries: Array.from({ length: 18 }, (_, i) => ({ value: String(i + 1), label: 'Week ' + (i + 1), startDate: day(7 * i) })) },
     { value: '3', label: 'Postseason', entries: ['Wild Card', 'Divisional Round', 'Conference Championship', 'Super Bowl'].map((l, i) => ({ value: String(i + 1), label: l, startDate: day(126 + 7 * i) })) }];
-  return { sb: { season: { year: 2026, type: 2 }, week: { number: wk }, events, leagues: [{ calendar: cal }] }, sums, main: games[0].header.id, wk };
+  const scoring = JSON.parse(fs.readFileSync(path.join(DIR, 'fixtures.json'), 'utf8')).filter(x => /^(pass_td|run_td|fg_good)$/.test(x.type) && x.i === 0).map(x => x.game);
+  return { scoring, sb: { season: { year: 2026, type: 2 }, week: { number: wk }, events, leagues: [{ calendar: cal }] }, sums, main: games[0].header.id, wk };
 }
 
+/* Flags for what is on screen right now (runs in the page). */
 const FLAGS = () => {
-  const W = innerWidth, out = [], seen = new Set();
+  const W = innerWidth, H = innerHeight, out = [], seen = new Set();
   const name = el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/)[0] : '')) + (el.textContent ? ' "' + el.textContent.trim().slice(0, 24) + '"' : '');
-  const shown = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && r.bottom > 0 && r.top < innerHeight; };
-  const scroller = el => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll') return true; } return false; };
+  /* The part of an element not clipped by a scrolling or hidden-overflow parent, or by the screen. */
+  const visRect = el => {
+    const r = el.getBoundingClientRect(); let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(W, r.right), y1 = Math.min(H, r.bottom);
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const q = p.getBoundingClientRect(); x0 = Math.max(x0, q.left); y0 = Math.max(y0, q.top); x1 = Math.min(x1, q.right); y1 = Math.min(y1, q.bottom);
+    }
+    return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 } : null;
+  };
+  const shown = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !!visRect(el); };
+  /* Inside a real sideways scroller (the ticker row, a wide stats table): content may run past the screen. */
+  const sideways = el => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if ((o === 'auto' || o === 'scroll') && p.scrollWidth > p.clientWidth + 1) return true; } return false; };
   const add = (k, el) => { const s = k + ': ' + name(el); if (!seen.has(s)) { seen.add(s); out.push(s); } };
   for (const el of document.querySelectorAll('body *')) {
-    if (!shown(el) || scroller(el)) continue;
+    if (!shown(el) || sideways(el)) continue;
     const r = el.getBoundingClientRect();
     if (r.right > W + 1 || r.left < -1) add('wider than the screen', el);
   }
   for (const el of document.querySelectorAll('button,a[href],select,input,summary,[role=switch]')) {
-    if (!shown(el) || scroller(el) || el.closest('[aria-hidden=true]')) continue;
-    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    const top = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
-    if (top && top !== el && !el.contains(top) && !top.contains(el)) continue; /* under a sheet or overlay */
+    if (!shown(el) || el.closest('[aria-hidden=true]')) continue;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el), c = visRect(el);
+    const top = document.elementFromPoint(c.x, c.y);
+    if (top && top !== el && !el.contains(top) && !top.contains(el) && !(el.closest('label') && el.closest('label').contains(top))) continue; /* under a sheet or overlay */
     const lab = el.closest('label'), h = Math.max(r.height, lab ? lab.getBoundingClientRect().height : 0);
     if (h < 43.5) add('tap target ' + Math.round(h) + ' px tall', el);
-    if (r.left < 8 || W - r.right < 8) { if (!el.closest('.chart,.dock,.dongview')) add('control ' + Math.round(Math.min(r.left, W - r.right)) + ' px from the edge', el); }
-    if (/^(select|input)$/i.test(el.tagName) && cs.appearance !== 'none' && cs.webkitAppearance !== 'none') add('native look', el);
+    if ((r.left < 8 || W - r.right < 8) && !sideways(el) && !el.closest('.chart,.dock,.dongview')) add('control ' + Math.round(Math.min(r.left, W - r.right)) + ' px from the edge', el);
+    if (/^(select|input)$/i.test(el.tagName) && !/^(hidden|range)$/i.test(el.type || '') && cs.appearance !== 'none' && cs.webkitAppearance !== 'none') add('native look', el);
   }
   for (const el of document.querySelectorAll('body *')) {
     if (!shown(el) || !el.childNodes.length || [...el.childNodes].every(n => n.nodeType !== 3 || !n.textContent.trim())) continue;
@@ -66,23 +79,46 @@ const FLAGS = () => {
   }
   return out;
 };
+/* Runs FLAGS at every scroll position: the page, then each scrolling sheet, list or row (down, and sideways
+   for rows), and puts every scroll position back afterwards. */
+const SCAN = async () => {
+  const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const root = document.scrollingElement, all = new Set(), run = () => window.__FLAGS().forEach(f => all.add(f));
+  const scrolls = el => { const cs = getComputedStyle(el), r = el.getBoundingClientRect(); if (!r.width || !r.height || cs.visibility === 'hidden') return false;
+    return (/auto|scroll/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1); };
+  const boxes = [root, ...[...document.querySelectorAll('body *')].filter(scrolls)];
+  const saved = boxes.map(b => [b.scrollTop, b.scrollLeft]);
+  run();
+  for (const b of boxes) {
+    const isRoot = b === root, vh = isRoot ? innerHeight : b.clientHeight, vw = isRoot ? innerWidth : b.clientWidth;
+    if (!isRoot) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    for (let y = 0; ; y = Math.min(y + vh * 0.8, b.scrollHeight - vh)) {
+      for (let x = 0; ; x = Math.min(x + vw * 0.8, b.scrollWidth - vw)) {
+        b.scrollTo({ top: y, left: x, behavior: 'instant' }); await frame(); run();
+        if (x >= b.scrollWidth - vw - 1) break;
+      }
+      if (y >= b.scrollHeight - vh - 1) break;
+    }
+  }
+  boxes.forEach((b, i) => b.scrollTo({ top: saved[i][0], left: saved[i][1], behavior: 'instant' })); await frame();
+  return [...all];
+};
 
 (async () => {
-  const M = mock(), sbTxt = JSON.stringify(M.sb), b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const shots = [], flags = {};
+  const M = mock(), sbTxt = JSON.stringify(M.sb), b = await B.launch({ gl: true });
+  const shots = [], flags = {}, errors = [];
   for (const scheme of ['light', 'dark']) {
-    const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true });
-    pg.on('pageerror', e => console.log('PAGE ERROR', e.message));
-    await pg.addInitScript(fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); }, M.sb.events[0].competitions[0].competitors[0].team.abbreviation);
-    if (fs.existsSync(THREE)) await pg.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(THREE, 'utf8') }));
-    await pg.route('https://site.api.espn.com/**', r => { const u = r.request().url(), m = u.match(/event=(\d+)/); r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: m ? JSON.stringify(M.sums[m[1]] || {}) : sbTxt }); });
-    await pg.route(/espncdn|fonts\.(googleapis|gstatic)/, r => r.request().url().includes('fonts') ? r.continue().catch(() => r.abort()) : r.abort());
+    const pg = await B.open(b, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true, three: 'real', fonts: 'allow', errors,
+      espn: u => { const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
+      init: fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); },
+      initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
+    await pg.addInitScript('window.__FLAGS = ' + FLAGS.toString());
     const snap = async (label, prep) => {
       if (prep) await prep(); await pg.waitForTimeout(500);
       const f = path.join(OUT, 'ui-' + scheme + '-' + label + '.png'); await pg.screenshot({ path: f });
-      shots.push({ f, label: scheme + ' · ' + label }); flags[scheme + ' · ' + label] = await pg.evaluate(FLAGS);
+      shots.push({ f, label: scheme + ' · ' + label }); flags[scheme + ' · ' + label] = await pg.evaluate(SCAN);
     };
-    await pg.goto(BASE); await pg.waitForTimeout(2500);
+    await pg.goto(B.pageUrl(SUB)); await pg.waitForSelector('#games .game', { timeout: 30000 });
     await snap('game list');
     await snap('week picker', () => pg.click('#wkSel'));
     await pg.keyboard.press('Escape');
@@ -92,7 +128,8 @@ const FLAGS = () => {
     await pg.click('#favDone');
     await snap('teams', () => pg.click('#openTeams'));
     await pg.keyboard.press('Escape'); await pg.keyboard.press('Escape');
-    await pg.goto(BASE + '#g-' + M.main); await pg.waitForTimeout(5000);
+    await pg.goto(B.pageUrl(SUB, '#g-' + M.main));
+    await pg.waitForFunction(() => S.sum && document.querySelector('#drives details.drive') && document.querySelector('#drives .dcard'), null, { timeout: 30000 }); await pg.waitForTimeout(1000);
     await snap('game view');
     await snap('drive list', () => pg.evaluate(() => { const d = document.querySelector('details.drive'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }));
     await snap('stepping', () => pg.evaluate(() => { scrollTo(0, 0); const n = document.querySelector('#drives .dc-prev'); if (n) n.click(); }));
@@ -103,6 +140,9 @@ const FLAGS = () => {
       const a = k(document.querySelector('#drives .dcard')), b = k(document.querySelector('#dvChart .dcard')); return a === b ? null : 'drive card differs: game [' + a + '] vs ticker [' + b + ']'; });
     if (cardDiff) flags[scheme + ' · ticker card'].push(cardDiff);
     await pg.evaluate(() => dongClose());
+    await snap('scoring list', () => pg.evaluate(gs => { const items = gs.map((g, i) => ({ j: g, p: allPlays(g).filter(p => p.scoringPlay).pop(), gid: 'ui' + i }));
+      DG.game = { title: 'Scores', sub: 'Q3 8:42', items: items }; dongGame(); }, M.scoring));
+    await pg.evaluate(() => dongClose());
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
     await pg.close();
   }
@@ -112,6 +152,7 @@ const FLAGS = () => {
   await pg.waitForTimeout(300); await pg.screenshot({ path: path.join(OUT, 'ui.png'), fullPage: true });
   await b.close();
   let total = 0; for (const k in flags) { if (!flags[k].length) continue; console.log('\n' + k); flags[k].forEach(f => console.log('  - ' + f)); total += flags[k].length; }
-  console.log('\n' + shots.length + ' screens · ' + total + ' flags · sheet: tests/out/ui.png');
-  process.exitCode = total ? 1 : 0;
+  const errs = [...new Set(errors)]; errs.forEach(e => console.log('  - PAGE ERROR ' + e));
+  console.log('\n' + shots.length + ' screens · ' + total + ' flags · ' + errs.length + ' page errors · sheet: tests/out/ui.png' + (SUB ? ' · ' + SUB : ''));
+  process.exitCode = total || errs.length ? 1 : 0;
 })();

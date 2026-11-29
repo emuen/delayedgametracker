@@ -6,6 +6,14 @@ Running note for the next go-live: one line per beta change. Finished into a pro
 
 ## What Changes
 
+- Beta (29 Nov), spoiler fixes from the full code review: a play without an ESPN timestamp now waits for the delay; raising the delay re-times a lined-up live animation; the game list and game view only say "Final" (or show a final score or win-loss record) once the game ended at least one delay ago; ESPN's later edits to a shown play's text (review rulings, try results) wait a full delay; switching games ends the old game's animation.
+- Beta (29 Nov): raising the delay freezes the ticker until the stream catches up; scores never go backwards (owner's choice).
+- Beta (29 Nov): scoring chips and drive stories for other games read full names; story photos fill in when the roster arrives late; the roster download is retried after a failure (photos and number plates).
+- Beta (29 Nov): charts use the page's own fonts and follow the phone's light/dark switch; a lost 3D picture falls back to the flat chart (also in the ticker); long notes stay inside the info box; a finished replay can't stop the next one.
+- Beta (29 Nov): sacks and lost yards get a neutral chip; a safety is shown in the defending team's colour (it's a defensive score); red stays for changes of possession and missed/blocked kicks (owner's choice, option 2).
+- Beta (29 Nov): page fixes: every tap target 44 px (Done buttons, Sounds and Keep screen on rows, etc.), dark week picker shows the chosen week, cancelled games no longer say Final, correct error when changing weeks, current dark colours, fresher list after leaving a game.
+- Owner decided (29 Nov) to keep the "player down" injury scene, its shout and the ice cream sound: add them to the specs.
+- Checks: the delay check now tests what the user sees (31 checks), the UI check looks inside sheets and scrolled areas, page errors fail every check, the roster update refuses an incomplete roster, the checks run after bot commits too, rules check covers other-game scoring chips.
 - Process (29 Nov): the code review also judges how code is built ("craft": readable, simple, well structured, fast on a phone, testable). Craft findings never block a go-live; they go to a maintenance backlog (`openspec/maintenance/backlog.md`) that is worked through as beta changes with no change in behaviour. A one-off full review of the existing code seeds the backlog. The owner wants the code maintainable, old and new, without slowing releases.
 
 ## Capabilities
@@ -14,7 +22,8 @@ Running note for the next go-live: one line per beta change. Finished into a pro
 
 ### Modified Capabilities
 - `environments-and-release`: craft review, maintenance backlog, craft findings don't block
+- `delay-and-spoilers`, `other-games`, `drive-chart`, `info-box`, `visual-style`, `scoreboard-and-game-list`, `player-photos`: fixes and decisions above
 
 ## Impact
 
-Release process only.
+Page fixes from the full review, colour decision, checks and release process.

@@ -61,12 +61,13 @@ Craft findings from reviews (code that works but is hard to maintain) live in `o
 If production breaks during a game: fix the root files, run the play, delay, rules and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
 
 ## Checks
-All need the repo served: `python3 -m http.server 8765` (from the repo).
-- **Play check** `node tests/run.js` (5 s): 3 real examples of each of ~118 play types; diffs info box, chips, banners, labels, caption and hold against `tests/golden.json` ("known good" = what's live). `--strict` fails on any difference. `--shots [typeRegex] [--3d]` writes a picture sheet to `tests/out/` (about 3 min for all in 3D).
-- **Delay check** `node tests/delay.js [beta|lab]` (5 s): nothing shows ahead of the delay (plays, catching up on opening, stats, other games, final).
+All need the repo served: `python3 -m http.server 8765` (from the repo). They share their browser setup in `tests/browser.js`. **A page error fails every check.**
+- **Play check** `node tests/run.js [beta|lab]` (5 s): 3 real examples of each of ~118 play types; diffs info box, chips, banners, labels, caption and hold against `tests/golden.json` ("known good" = what's live). `--strict` fails on any difference, and when golden.json is missing. Golden entries of removed examples show as differences. `--accept` saves the run as known good (root files only, no errors); with a type filter (`node tests/run.js fg_ --accept`) only those entries change. Each example's key (`type#i`) must be unique. `--shots [typeRegex] [--3d]` writes a picture sheet to `tests/out/` (about 3 min for all in 3D).
+- **Delay check** `node tests/delay.js [beta|lab]` (5 s): nothing shows ahead of the delay, checked on what the user sees (page text, score header, ticker, alerts, game list, stats) with the page's clock moved forward: plays held back, opening mid-game (feed lag, plays without an ESPN time), raising the delay during a live animation, the ticker freezing after a longer delay, Final and live scores in the game list, the right stats snapshot.
 - **Rules check** `node tests/rules.js [beta|lab]` (5 s): exact checks of label and name rules (full names, fourth-down penalties, yards from text, Unknown). Add a check here for each new rule that can be tested this way.
-- **UI check** `node tests/ui.js [beta|lab]` (25 s): key screens at phone size, light and dark; writes `tests/out/ui.png` and prints flags. Fix every flag, then look at the sheet once against the visual-style spec.
-- **GitHub** runs all of them after every push (`.github/workflows/checks.yml`).
+- **UI check** `node tests/ui.js [beta|lab]` (30 s): key screens at phone size, light and dark, every sheet opened and every screen, sheet and scrolling row scrolled through; writes `tests/out/ui.png` and prints flags (tap targets under 44 px, native-looking controls, controls near the edge, too wide, cut-off text). Fix every flag, then look at the sheet once against the visual-style spec.
+- **GitHub** runs all of them after every push (`.github/workflows/checks.yml`): production and beta, plus the delay and rules checks on the lab if there is one. The roster and crew bots start the checks after their commits, so the latest commit always has a result.
+- `scripts/players.py` (daily roster) keeps the old `players.json` and fails if the new roster looks incomplete.
 - `tests/fixtures.json` is built by `tests/build_fixtures.py` from a season dump (outside the repo). Add synthetic cases there for new edge cases.
 
 ## Rules for agents
@@ -75,7 +76,7 @@ All need the repo served: `python3 -m http.server 8765` (from the repo).
 - Keep reports to a few lines: what changed, beta link, anything to decide. No recaps. Don't mention the 2D fallback; it is maintained silently.
 - A new rule from the owner goes in the running note now and into a spec at go-live, never only into this guide.
 - ESPN can't be reached from the sandbox. To fetch live data, push a temporary workflow to the `scrape-debug` branch (see git history), read the result, then reset: `git push -f origin main:scrape-debug`.
-- Bump the `?v=` number in index.html for every JS file you change.
+- Bump the `?v=` number in index.html for every JS file you change (chart3d.js's lives in main.js, where it is loaded; bump main.js's too then).
 
 ## Visual style values ("Ballpark × Station")
 The rules are in the visual-style spec; the values:

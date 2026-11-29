@@ -1,9 +1,9 @@
 /* Rules check: small, exact checks of label and name rules from the specs (play-labels, player-photos, info-box).
    node tests/rules.js            checks the root files
    node tests/rules.js beta|lab   checks the beta/ or lab/ folder instead
-   Needs the repo served on :8765 (python3 -m http.server 8765). No network. Exits with code 1 if any check fails. */
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/npm-tools/node_modules/playwright'); }
-const SUB = /^(beta|lab)$/.test(process.argv[2] || '') ? process.argv[2] + '/' : '';
+   Needs the repo served on :8765 (python3 -m http.server 8765). No network. Exits with code 1 if any check fails or the page throws an error. */
+const B = require('./browser');
+const SUB = B.folder();
 
 function checks() {
   const out = [], ok = (name, pass, detail) => out.push([name, !!pass, detail || '']);
@@ -45,24 +45,24 @@ function checks() {
   const run = { id: 'r1', type: { text: 'Rush' }, text: 'C.Williams up the middle for 4 yards', start: { down: 1, distance: 10 } };
   ok('ESPN says Unknown but the drive ended in a punt: Punt', driveState(drive, [run, punt], [run, punt], null).label === 'Punt', driveState(drive, [run, punt], [run, punt], null).label);
   ok('ESPN says Unknown and nothing decides it: Unknown', driveState(drive, [run], [run], null).label === 'Unknown', driveState(drive, [run], [run], null).label);
+
+  /* Scoring chips for other games: full names are read like short ones (spec other-games, player-photos). */
+  const box = { boxscore: { players: [{ statistics: [{ athletes: [{ athlete: { shortName: 'C.Williams' } }, { athlete: { shortName: 'R.Odunze' } }, { athlete: { shortName: 'K.Walker III' } }] }] }] } };
+  const sd = t => scoreDetail({ text: t }, box);
+  ok('Scoring chip, full names: "C.Williams to R.Odunze, 12 yds"', sd('Caleb Williams pass short right to Rome Odunze for 12 yards, TOUCHDOWN.') === 'C.Williams to R.Odunze, 12 yds', sd('Caleb Williams pass short right to Rome Odunze for 12 yards, TOUCHDOWN.'));
+  ok('Scoring chip, short names still work', sd('C.Williams pass short right to R.Odunze for 12 yards, TOUCHDOWN.') === 'C.Williams to R.Odunze, 12 yds', sd('C.Williams pass short right to R.Odunze for 12 yards, TOUCHDOWN.'));
+  ok('Scoring chip, a suffix: "K.Walker III, 5 yds"', sd('Kenneth Walker III up the middle for 5 yards, TOUCHDOWN.') === 'K.Walker III, 5 yds', sd('Kenneth Walker III up the middle for 5 yards, TOUCHDOWN.'));
   return out;
 }
 
 (async () => {
-  const b = await pw.chromium.launch();
-  const pg = await b.newPage({ viewport: { width: 390, height: 800 } });
-  const errors = []; pg.on('pageerror', e => errors.push(e.message));
-  await pg.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: 'window.THREE=undefined;' }));
-  await pg.route('https://site.api.espn.com/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"events":[],"leagues":[{"calendar":[]}]}' }));
-  await pg.route(/fonts\.(googleapis|gstatic)|static\.www\.nfl\.com/, r => r.abort());
-  await pg.goto('http://localhost:8765/' + SUB + 'index.html');
-  await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function', null, { timeout: 30000 });
+  const b = await B.launch(), pg = await B.open(b);
+  await pg.goto(B.pageUrl(SUB));
   let res;
-  try { res = await pg.evaluate(checks); } catch (e) { res = [['Rules check ran', false, String(e.message).slice(0, 200)]]; }
+  try {
+    await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function', null, { timeout: 30000 });
+    res = await pg.evaluate(checks);
+  } catch (e) { res = [['Rules check ran', false, String(e.message).slice(0, 200)]]; }
   await b.close();
-  let fail = 0;
-  res.forEach(([name, pass, detail]) => { if (!pass) fail++; console.log((pass ? '  ok    ' : '  FAIL  ') + name + (pass || !detail ? '' : '  (got: ' + detail + ')')); });
-  errors.forEach(e => console.log('  PAGE ERROR ' + e));
-  console.log('\n' + res.length + ' rules checks · ' + fail + ' failed' + (SUB ? ' · ' + SUB : ''));
-  process.exitCode = fail ? 1 : 0;
+  process.exitCode = B.report('rules', res, pg.errors, SUB) ? 1 : 0;
 })();

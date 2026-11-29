@@ -7,8 +7,9 @@ mkdir -p tests/out
 ./scripts/from-beta.sh
 
 started=""
-if ! curl -s -o /dev/null http://localhost:8765/index.html; then
-  python3 -m http.server 8765 >/dev/null 2>&1 &
+CHECK_PORT=${CHECK_PORT:-8765}; export CHECK_PORT   # the checks' port (another one for a copy of the repo)
+if ! curl -s -o /dev/null http://localhost:$CHECK_PORT/index.html; then
+  python3 -m http.server "$CHECK_PORT" >/dev/null 2>&1 &
   started=$!
   sleep 1
 fi
@@ -21,18 +22,20 @@ node tests/ui.js > tests/out/golive-ui.txt 2>&1; ui=$?
 
 res() { [ "$1" -eq 0 ] && echo "pass" || echo "FAIL"; }
 echo
-echo "Play check:  $(res $play)   $(tail -n 1 tests/out/golive-play.txt | grep -o '[0-9]* errors · [0-9]* changed vs golden')"
-echo "Delay check: $(res $delay)   $(grep -o '[0-9]* delay checks · [0-9]* failed' tests/out/golive-delay.txt)"
-echo "Rules check: $(res $rules)   $(grep -o '[0-9]* rules checks · [0-9]* failed' tests/out/golive-rules.txt)"
-echo "UI check:    $(res $ui)   $(grep -o '[0-9]* screens · [0-9]* flags' tests/out/golive-ui.txt)"
+echo "Play check:  $(res $play)   $(grep -o '[0-9]* errors · [0-9]* changed vs golden\|[0-9]* errors · no golden yet' tests/out/golive-play.txt | tail -n 1)"
+echo "Delay check: $(res $delay)   $(grep -o '[0-9]* delay checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-delay.txt)"
+echo "Rules check: $(res $rules)   $(grep -o '[0-9]* rules checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-rules.txt)"
+echo "UI check:    $(res $ui)   $(grep -o '[0-9]* screens · [0-9]* flags · [0-9]* page errors' tests/out/golive-ui.txt)"
 echo
+# Errors (including page errors) on any check must be fixed on beta first.
+grep -h 'ERROR' tests/out/golive-play.txt tests/out/golive-delay.txt tests/out/golive-rules.txt tests/out/golive-ui.txt
 if grep -q '^~ ' tests/out/golive-play.txt; then
   echo "Differences from known good (explain each one to the owner in plain words):"
   grep -A2 '^~ ' tests/out/golive-play.txt
 fi
-[ "$delay" -ne 0 ] && grep 'FAIL' tests/out/golive-delay.txt
-[ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt
-[ "$ui" -ne 0 ] && sed -n '/^$/,$p' tests/out/golive-ui.txt | head -40
+[ "$delay" -ne 0 ] && grep 'FAIL' tests/out/golive-delay.txt | grep -v 'PAGE ERROR'
+[ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt | grep -v 'PAGE ERROR'
+[ "$ui" -ne 0 ] && sed -n '/^$/,$p' tests/out/golive-ui.txt | grep -v 'PAGE ERROR' | head -40
 # A "FAIL" on the play check is expected when there are differences: they are what the owner confirms.
-# Errors, delay and rules failures and UI flags must be fixed on beta first.
+# Errors, page errors, delay and rules failures and UI flags must be fixed on beta first.
 exit 0

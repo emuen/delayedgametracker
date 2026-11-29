@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Work+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: landing page lists the week's games (live, by day, finished last) with a week picker; tapping a game opens the tracker: compact score bar (score, down & distance, status + settings chip), game info, then Drives (field chart + drive log, newest first) and Stats. Delay, keep-screen-on and game choice live in a bottom settings sheet. Phone-first, one column. */
+/* Layout: landing page lists the week's games (your games, live, by day, finished last) with a week picker; tapping a game opens the tracker: compact score bar (score and clock, settings chip), then Drives (field chart + drive log, newest first) and Stats (game info at the bottom). Delay, keep-screen-on and game choice live in a bottom settings sheet. Phone-first, one column. */
 :root{
   --bg:#f3f2ee; --surface:#ffffff; --line:#d9d7d1; --fg:#161616; --muted:#615f59;
   --accent:#f2c230; --accent-ink:#161616; --score:#1d6b3f; --warn:#a4421d;
@@ -50,10 +50,8 @@ img,svg,canvas{max-width:100%}
 .mid{text-align:center;min-width:0;padding-top:26px}
 #mid{font:800 24px/1.1 var(--display);letter-spacing:.03em}
 #mid small{display:block;font:500 12px var(--body);color:var(--muted);letter-spacing:0;margin-top:2px}
-.sit{margin-top:8px;text-align:center;font:800 19px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+/* Down and distance under the clock: no longer shown (the info box covers it). render.js still fills it. */
 .sit{display:none}
-.sit small{display:block;font:700 14px/1.2 var(--display);letter-spacing:.05em;color:var(--muted);margin-top:2px}
-.sit:empty{display:none}
 .dial{display:grid;gap:6px}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;touch-action:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;max-height:88vh;overflow-y:auto;
@@ -61,18 +59,16 @@ img,svg,canvas{max-width:100%}
 .sheet .in{max-width:640px;margin:0 auto;display:grid;gap:14px}
 .sheethead{display:flex;justify-content:space-between;align-items:center}
 .sheethead h2{margin:0;font:700 20px var(--display);letter-spacing:.04em}
-.sheethead button{min-height:40px;padding:0 18px;border-radius:10px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer}
+.sheethead button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer}
 .sect{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .sect h3{margin:0;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:12px}
+label.opt{cursor:pointer;min-height:44px}
 .opt small{display:block;color:var(--muted);font-size:12px}
 .switch{flex:none;width:52px;height:32px;border-radius:999px;border:1px solid var(--line);background:var(--bg);position:relative;cursor:pointer}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:left .15s}
 .switch[aria-checked="true"]{background:var(--fg);border-color:var(--fg)}
-.switch[aria-checked="true"]::after{left:23px;background:#fff}
-.field{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
-.field select,.field input{min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;max-width:100%}
-.field input{width:5.5em;text-transform:uppercase}
+.switch[aria-checked="true"]::after{left:23px;background:var(--surface)}
 .help{font-size:13px;color:var(--muted);margin:0}
 .opt select{min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:12em}
 /* Dropdowns: our own chevron with room to the right edge (the phone's arrow sat flush against it). */
@@ -94,7 +90,6 @@ select{-webkit-appearance:none;appearance:none;padding-right:36px!important;
 .status{font-size:12px;color:var(--muted);text-align:center}
 .status.err{color:var(--warn);font-weight:600}
 .chip{min-height:44px;border:1px solid var(--line);background:var(--surface);border-radius:var(--rs);padding:4px 12px;font-size:12px;cursor:pointer;color:var(--muted)}
-.chip.on{border-color:var(--fg);color:var(--fg)}
 .chip.warn{border-color:var(--warn);color:var(--warn);font-weight:600}
 .tabs{display:flex;gap:4px;margin:6px 0 10px;border-bottom:1px solid var(--line)}
 .tabs button{flex:1;min-height:44px;border:none;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;font:800 17px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer}
@@ -155,7 +150,7 @@ ol.plays li:last-child{border-bottom:0}
 li.spt .tx{font-weight:700}
 li.np .tx{color:var(--muted);font-style:italic}
 .tx{min-width:0;overflow-wrap:anywhere}
-.tvsync{grid-column:2/3;justify-self:start;margin-top:2px;min-height:36px;border:1px dashed var(--accent);background:none;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:var(--accent);cursor:pointer}
+.tvsync{grid-column:2/3;justify-self:start;margin-top:2px;min-height:44px;border:1px dashed var(--accent);background:none;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:var(--accent);cursor:pointer}
 .empty{padding:28px 12px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin-bottom:10px}
@@ -181,7 +176,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .cbar{display:flex;gap:2px;height:6px;margin-top:5px;border-radius:3px;overflow:hidden;background:var(--line)}
 .cbar em{display:block;height:100%}
 .more{margin-top:4px}
-.more>summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--muted);border-top:1px solid var(--line)}
+.more>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--muted);border-top:1px solid var(--line)}
 .more>summary::-webkit-details-marker{display:none}
 .more>summary::after{content:"Show all team stats ▾"}
 .more[open]>summary::after{content:"Show fewer ▴"}
@@ -224,6 +219,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .wtile.now{border:2px solid var(--fg)}
 .wtile.now small{color:var(--fg);font-weight:700}
 .wtile.on{background:var(--plate);border-color:var(--plate);color:var(--plate-ink)}
+/* Dark: plates are outlined only, so the chosen week gets a slate fill plus the plate outline
+   (this week's outline width stays when it is also the chosen week). */
+@media (prefers-color-scheme:dark){.wtile.on{background:var(--line);border:var(--plate-border)}}
 .wtile.on small{color:var(--plate-ink);opacity:.75}
 .lopts{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:6px;gap:8px}
 .lhead .chip{white-space:nowrap;color:var(--fg)}
@@ -234,8 +232,6 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .day{margin:18px 2px 8px;font:700 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:10px}
 .day::after{content:"";flex:1;height:1px;background:var(--line)}
 .day.live{color:var(--fg)}
-.day .dd{color:var(--muted);margin-left:-2px}
-.day .dd::before{content:"· "}
 .game{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:7px 12px;margin-bottom:8px;color:inherit;text-decoration:none;min-height:64px}
 .game:active{background:var(--bg)}
 .game.fav{border:2px solid var(--fg);padding:9px 11px;opacity:1}
@@ -261,7 +257,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .nav .chip{color:var(--fg)}
 .simbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;color:var(--muted);background:var(--surface);border:1px dashed var(--accent);border-radius:10px;padding:6px 10px;margin-bottom:8px}
 .simbar b{color:var(--fg)}
-.simbar a{color:var(--fg);text-decoration:none;padding:2px 6px;border-radius:6px;border:1px solid var(--line)}
+.simbar a{color:var(--fg);text-decoration:none;padding:2px 6px;border-radius:6px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
 .simbar a.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 /* Other games: the dock (ticker) at the bottom, and score alerts that grow up out of it */
 body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
@@ -457,28 +453,28 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
     <button class="opt optbtn" id="openTeams"><div><b>Teams</b><small id="teamSum">All teams followed</small></div><span class="go">Edit ›</span></button>
   </div>
   <div class="sect">
-    <div class="opt"><div><b>Sounds</b><small>The doink on the posts and the sack shout.</small></div><button class="switch" id="sounds" role="switch" aria-checked="true" aria-label="Sounds"></button></div>
+    <label class="opt"><div><b>Sounds</b><small>The doink on the posts and the sack shout.</small></div><button class="switch" id="sounds" role="switch" aria-checked="true" aria-label="Sounds"></button></label>
   </div>
   <div class="sect">
     <div class="opt"><div><b>Next play heads-up</b><small>During a live game, how long before the next snap the info box switches to the next down and distance.</small></div><select id="lead" aria-label="Next play heads-up"><option value="3">3 s</option><option value="5">5 s</option><option value="8">8 s</option><option value="10">10 s</option></select></div>
   </div>
   <div class="sect">
-    <div class="opt"><div><b>Keep screen on</b><small id="wakeNote">Stops your phone from locking while this page is open.</small></div><button class="switch" id="wake" role="switch" aria-checked="false" aria-label="Keep screen on"></button></div>
+    <label class="opt"><div><b>Keep screen on</b><small id="wakeNote">Stops your phone from locking while this page is open.</small></div><button class="switch" id="wake" role="switch" aria-checked="false" aria-label="Keep screen on"></button></label>
   </div>
 </div></div>
 
-<script src="drivecore.js?v=18po"></script>
-<script src="chart2d.js?v=18g"></script>
-<script src="core.js?v=5"></script>
-<script src="feed.js?v=13"></script>
-<script src="render.js?v=7pg"></script>
-<script src="chartspec.js?v=9pg"></script>
-<script src="drivecard.js?v=3"></script>
-<script src="stats.js?v=2"></script>
-<script src="games.js?v=20"></script>
-<script src="live.js?v=3"></script>
-<script src="players.js?v=1sg"></script>
-<script src="alerts.js?v=19p"></script>
-<script src="main.js?v=9g"></script>
+<script src="drivecore.js?v=18por"></script>
+<script src="chart2d.js?v=18gr"></script>
+<script src="core.js?v=5r"></script>
+<script src="feed.js?v=13r"></script>
+<script src="render.js?v=7pgr"></script>
+<script src="chartspec.js?v=9pgr"></script>
+<script src="drivecard.js?v=3r"></script>
+<script src="stats.js?v=2r"></script>
+<script src="games.js?v=20r"></script>
+<script src="live.js?v=3r"></script>
+<script src="players.js?v=1sgr"></script>
+<script src="alerts.js?v=19pr"></script>
+<script src="main.js?v=9gr"></script>
 </body>
 </html>

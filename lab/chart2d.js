@@ -6,12 +6,11 @@
 (function () {
   "use strict";
   var K = window.DriveCore, EASE = K.EASE, backOut = K.backOut, clamp = K.clamp, ramp = K.ramp, DISPLAY = K.DISPLAY;
-  var cache = {}, fontsReady = false, CONE = 2.6, GREY = [141, 150, 143];
-  if (document.fonts && document.fonts.load) {
-    Promise.all([document.fonts.load('italic 800 40px "Barlow Condensed"'), document.fonts.load('700 40px "Barlow Condensed"'), document.fonts.load('600 20px "Inter"')])
-      .then(function () { fontsReady = true; cache = {}; if (window.Chart2D.onReady) window.Chart2D.onReady(); })
-      .catch(function () { fontsReady = true; });
-  } else fontsReady = true;
+  var cache = {}, CONE = 2.6, GREY = [141, 150, 143];
+  /* Redraw the page's pictures once the fonts are in, and when the phone switches light / dark
+     (onReady is set by main.js; the mode is part of each picture's cache key). */
+  function redraw() { cache = {}; if (window.Chart2D && window.Chart2D.onReady) window.Chart2D.onReady(); }
+  K.onFonts(redraw); K.onScheme(redraw);
 
   function cvs(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
   function rgb(hex) {
@@ -34,7 +33,7 @@
     function Ph(f, v, h) { var g = P2(f, v); return { x: g.x, y: g.y - h * 0.95 * s * sc(v), gx: g.x, gy: g.y }; }
     /* Lanes at a fixed step (drivecore LANES): depth 0, the newest play, just inside the near sideline;
        the LANES-th lane at the far side. A play's drawing is rebuilt for the lane it's on. */
-    var n = spec.rows.length, rows = [], vNear = 0.8, vStep = 0.74 / (K.LANES - 1);   /* nearest lane clear of the yard numbers */
+    var rows = [], vNear = 0.8, vStep = 0.74 / (K.LANES - 1);   /* nearest lane clear of the yard numbers */
     function vOf(depth) { return vNear - depth * vStep; }
     var laneGapPx = (yB - yT) * vStep;
     function makeRow(row, i, v) {
@@ -60,7 +59,7 @@
       function cone(tip, dx, c) { parts.push({ kind: "end", tip: [tip.x, tip.y], dir: [dx, 0], len: headL * 0.6, col: c || col, size: headL, w: w, from: [tip.x - dx * headL, tip.y], to: [tip.x, tip.y] }); }
       function cross(p, c) { parts.push({ kind: "end", cross: true, tip: [p.x, p.y], len: 1, col: c || col, size: w * 1.25, w: w, from: [p.x, p.y], to: [p.x, p.y] }); }
       function dotsAlong(pt, c) { measure(pt); var gap = Math.max(w * 1.35, 3 * u), k = Math.max(4, Math.round(pt.len / gap)); parts.push({ kind: "dots", pts: pt.pts, cum: pt.cum, len: pt.len, count: k, col: c || col, w: w }); return pt; }
-      function stub(at, d) { var a = P(row.fs, v); a = { x: at.x - d * 3.4 * yd, y: at.y }; tube(line(a, { x: at.x - d * CONE * 0.9 * yd, y: at.y })); cone(at, d); }
+      function stub(at, d) { var a = { x: at.x - d * 3.4 * yd, y: at.y }; tube(line(a, { x: at.x - d * CONE * 0.9 * yd, y: at.y })); cone(at, d); }
       /* Along the turf from p to q; at each lateral a short dotted hop back, then the next carrier's leg. */
       function groundTo(p, q, qf, lats) {
         var cur = p, bd = -(row.dir || 1);
@@ -173,11 +172,11 @@
     }
     /* Built on the near lane first: that's where each play is animated (the plan reads split etc. from it). */
     spec.rows.forEach(function (row, i) { rows.push(makeRow(row, i, vOf(0))); });
-    /* Put play k on its lane (depth 0 = nearest); returns how visible it is (fades past the far lane). */
+    /* Put play k on its lane (depth 0 = nearest) with its visibility (from K.laneState). */
     function place(k, depth, alpha) {
-      var a = alpha != null ? alpha : K.laneAlpha(depth), v = vOf(depth);
+      var v = vOf(depth);
       if (Math.abs(rows[k].v - v) > 1e-6) rows[k] = makeRow(spec.rows[k], k, v);
-      rows[k].alpha = a; rows[k].depth = depth; return a;
+      rows[k].alpha = alpha; rows[k].depth = depth; return alpha;
     }
     var startAt = null, tb = spec.start && spec.start.tb && spec.start.tb.row != null && rows[spec.start.tb.row] ? spec.start.tb : null;
     if (spec.start && spec.start.f != null) startAt = P(spec.start.f, 0.99);
@@ -210,9 +209,8 @@
       }
       return { x: r.A.x, y: r.A.y, gx: r.A.x, gy: r.A.y, tx: 1, ty: 0 };
     }
-    /* Long-drive modes: "off" lanes may go above the far edge until just under the info box. */
-    var yCap = 78 * u, cap = spec.laneMode === "off" ? (vNear - (yCap - yT) / (yB - yT)) / vStep : 0;
-    function summaryDraw() { return null; }
+    /* Long drives: lanes may go above the far edge until just under the info box (cap = last usable depth). */
+    var yCap = 78 * u, cap = (vNear - (yCap - yT) / (yB - yT)) / vStep;
 
     /* Goal posts at one end (es = 1: right end line, -1: left), drawn flat; hit = {zs, amt, k} makes
        one upright flash white and sway (a doink). */
@@ -241,7 +239,7 @@
       x.restore();
     }
     return {
-      cap: cap, yCap: yCap, summaryDraw: summaryDraw, goal: goal,
+      cap: cap, yCap: yCap, goal: goal,
       W: W, H: H, u: u, k: k, s: s, P: P, bannerY: (boxB + yT) / 2 / H, bannerScale: 0.9, sc: sc, yT: yT, yB: yB, rows: rows, reveal: reveal, tipAt: tipAt, along: along,
       startAt: startAt, startLabel: spec.start && spec.start.label, tbLine: tbLine, place: place, tbRow: tb ? tb.row : -1,
       labelOf: function (k) { var r = rows[k], l = r.label; if (!l || !(r.alpha > 0)) return null; return { p: l.p, z: l.z, dir: l.dir, text: l.text, a: r.alpha }; },
@@ -253,17 +251,16 @@
   /* ---------- Drawing ---------- */
   function background(spec, B) {
     var W = B.W, H = B.H, c = cvs(W, H), x = c.getContext("2d"), P = B.P, u = B.u;
-    var g = x.createLinearGradient(0, 0, 0, B.yT); var dk = (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches); g.addColorStop(0, dk ? "#1e232a" : "#d9d7d1"); g.addColorStop(0.75, dk ? "#232930" : "#e9e7e2"); g.addColorStop(1, dk ? "#262c34" : "#f3f2ee");
+    var g = x.createLinearGradient(0, 0, 0, B.yT), dk = K.dark(); g.addColorStop(0, dk ? "#1e232a" : "#d9d7d1"); g.addColorStop(0.75, dk ? "#232930" : "#e9e7e2"); g.addColorStop(1, dk ? "#262c34" : "#f3f2ee");
     x.fillStyle = g; x.fillRect(0, 0, W, B.yT + 1);
     x.fillStyle = "rgba(255,255,255,0.35)";
     [[0.18, 0.34, 0.11, 0.012], [0.72, 0.3, 0.14, 0.01], [0.55, 0.37, 0.08, 0.009]].forEach(function (e) { x.beginPath(); x.ellipse(e[0] * W, e[1] * H, e[2] * W, e[3] * W, 0, 0, Math.PI * 2); x.fill(); });
-    x.fillStyle = (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches) ? "#2c4627" : "#557f47"; x.fillRect(0, B.yT, W, H - B.yT);   /* turf around the field */
-    if (spec.laneMode === "off") {   /* a hint of ground behind the far sideline for plays slid past it */
-      var gg = x.createLinearGradient(0, B.yCap, 0, B.yT); gg.addColorStop(0, "rgba(43,93,41,0)"); gg.addColorStop(1, "rgba(43,93,41,0.55)");
-      x.fillStyle = gg; x.fillRect(0, B.yCap, W, B.yT - B.yCap);
-    }
+    x.fillStyle = dk ? "#2c4627" : "#557f47"; x.fillRect(0, B.yT, W, H - B.yT);   /* turf around the field */
+    /* A hint of ground behind the far sideline for plays slid past it. */
+    var gg = x.createLinearGradient(0, B.yCap, 0, B.yT); gg.addColorStop(0, "rgba(43,93,41,0)"); gg.addColorStop(1, "rgba(43,93,41,0.55)");
+    x.fillStyle = gg; x.fillRect(0, B.yCap, W, B.yT - B.yCap);
     function quad(f1, f2, fill) { var a = P(f1, 0), b = P(f2, 0), cc = P(f2, 1), d = P(f1, 1); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.lineTo(cc.x, cc.y); x.lineTo(d.x, d.y); x.closePath(); x.fillStyle = fill; x.fill(); }
-    for (var f = 0; f < 100; f += 10) quad(f, f + 10, (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches) ? ((f / 10) % 2 ? "#3f6338" : "#3a5c33") : ((f / 10) % 2 ? "#7daa66" : "#76a260"));
+    for (var f = 0; f < 100; f += 10) quad(f, f + 10, dk ? ((f / 10) % 2 ? "#3f6338" : "#3a5c33") : ((f / 10) % 2 ? "#7daa66" : "#76a260"));
     function ez(t, f1, f2, flip) {
       quad(f1, f2, t.bg);
       var fc = (f1 + f2) / 2, a = P(fc, 0.96), b = P(fc, 0.06), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -310,7 +307,7 @@
       var c = mix(p.col, 0.25 * dim);
       if (p.kind === "tube") {
         ribbonPath(x, p, f);
-        x.save(); x.translate(0, r.w * 0.3); x.strokeStyle = "rgba(0,0,0,0.28)"; x.lineWidth = r.w + 0.9 * B0(r); x.stroke(); x.restore();
+        x.save(); x.translate(0, r.w * 0.3); x.strokeStyle = "rgba(0,0,0,0.28)"; x.lineWidth = r.w + 0.9 * 0.12 * r.w; x.stroke(); x.restore();
         x.strokeStyle = c; x.lineWidth = r.w; x.stroke();
         x.save(); x.translate(0, -r.w * 0.22); x.strokeStyle = "rgba(255,255,255,0.33)"; x.lineWidth = r.w * 0.32; x.stroke(); x.restore();
       } else if (p.kind === "dots") {
@@ -339,7 +336,6 @@
     });
     x.restore();
   }
-  function B0(r) { return r.w * 0.12; }
   function alongPts(p, f) {
     var L = f * p.len, k = 1; while (k < p.cum.length - 1 && p.cum[k] < L) k++;
     var a = p.pts[k - 1], b = p.pts[k], t = clamp((L - p.cum[k - 1]) / ((p.cum[k] - p.cum[k - 1]) || 1), 0, 1);
@@ -371,15 +367,13 @@
   }
 
   function render(spec) {
-    var key = JSON.stringify(spec) + (window.Players ? "|pf" + window.Players.ver() : "");   /* a photo that arrives later makes a new picture */
+    /* A photo that arrives later, or a switch between light and dark, makes a new picture. */
+    var key = JSON.stringify(spec) + (window.Players ? "|pf" + window.Players.ver() : "") + (K.dark() ? "|dk" : "|lt");
     if (cache[key]) return cache[key];
     var W = Math.round(spec.width), H = Math.round(spec.height), B = build(spec, W, H), out = cvs(W, H), x = out.getContext("2d");
     /* Newest play nearest; each earlier play one lane further. */
     var nR = B.rows.length;
-    for (var k = 0; k < nR; k++) {
-      if (spec.laneMode) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); }
-      else B.place(k, nR - 1 - k);
-    }
+    for (var k = 0; k < nR; k++) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); }
     x.drawImage(background(spec, B), 0, 0);
     drawStart(x, spec, B);
     if (spec.ltg != null) fieldLine(x, B, spec.ltg, "#ffd23f", 0.45);
@@ -392,9 +386,9 @@
       B.reveal(r, 1); drawParts(x, r, r.parts, foc ? 1 : dim, foc ? r.alpha * 0.55 : r.alpha);
       if (r.missX) drawX(x, r, dim, 1, r.alpha);
     });
-    var sumLabel = B.summaryDraw(x, K.summaryState(spec, nR - 1, 1));
-    K.drawOverlay(x, W, H, B, B.rows.map(function (r, k) { return B.labelOf(k); }).filter(Boolean).concat(sumLabel ? [sumLabel] : []), spec.callout, null);
+    K.drawOverlay(x, W, H, B, B.rows.map(function (r, k) { return B.labelOf(k); }).filter(Boolean), spec.callout, null);
     var url = out.toDataURL("image/jpeg", 0.9);
+    if (!K.fontsReady()) return url;   /* drawn in a fallback font: not kept, redrawn when the fonts arrive */
     var keys = Object.keys(cache); if (keys.length > 20) delete cache[keys[0]];
     cache[key] = url;
     return url;
@@ -409,10 +403,7 @@
   /* Where each play sits on screen in the still image, so a tap can be matched to a lane. */
   function hits(spec) {
     var W = Math.round(spec.width), H = Math.round(spec.height), B = build(spec, W, H), nR = B.rows.length;
-    for (var k = 0; k < nR; k++) {
-      if (spec.laneMode) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); }
-      else B.place(k, nR - 1 - k);
-    }
+    for (var k = 0; k < nR; k++) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); }
     return B.rows.map(function (r, k) { var te = r.tapEnd || r.end; return r.alpha > 0 ? { k: k, a: [r.A.x, r.A.y], b: [te.x, te.y] } : null; });
   }
   function replay(holder, spec, opts) {
@@ -432,10 +423,7 @@
       var undim = outro ? EASE.out(ramp(t, P.outro, 400)) : 0;
       doink(t);
       /* Earlier plays slide one lane back as each new play is spotted. */
-      for (var q = 0; q <= cur && q < B.rows.length; q++) {
-        if (spec.laneMode) { var ls = K.laneState(spec, q, cur, K.slideE(segs, cur, t), B.cap); B.place(q, ls.depth, ls.alpha); }
-        else B.place(q, K.laneDepth(segs, q, cur, t));
-      }
+      for (var q = 0; q <= cur && q < B.rows.length; q++) { var ls = K.laneState(spec, q, cur, K.slideE(segs, cur, t), B.cap); B.place(q, ls.depth, ls.alpha); }
       x.drawImage(bg, 0, 0);
       /* End-zone tint on a touchdown / good field goal: ~25 %, ~300 ms. */
       if (g && !outro && (g.kind === "td" || (g.kind === "fg" && !g.miss)) && t >= g.end) {
@@ -479,7 +467,6 @@
         });
         if (row.missX && (k < cur || t >= sg.end)) drawX(x, row, dim, k === cur ? backOut(ramp(t, sg.end, 240)) : 1, la);
       });
-      var sumLabel = B.summaryDraw(x, K.summaryState(spec, cur, K.slideE(segs, cur, t)));
       /* Doink: the upright that was hit flashes and sways (~0.6 s). */
       if (g && g.contact != null && t >= g.contact && !outro && t < g.contact + 650)
         B.goal(x, (s.dir || 1) > 0 ? 1 : -1, { zs: (s.dir || 1) * K.fgSide(s) >= 0 ? 1 : -1, amt: 1 - ramp(t, g.contact, 650), k: t - g.contact });
@@ -523,7 +510,7 @@
           return { x: p.x + nudge, y: p.y - 1.4 * e.yd * 0.62 };
         });
       if (g && g.contact != null && B.rows[cur].contact && !outro) K.drawBurst(x, clamp(B.rows[cur].contact.x, 24 * u, W - 24 * u), B.rows[cur].contact.y, u, ramp(t, g.contact, 360));
-      K.drawOverlay(x, W, H, B, sumLabel ? st.labels.concat([sumLabel]) : st.labels, st.co, null, st.fx);
+      K.drawOverlay(x, W, H, B, st.labels, st.co, null, st.fx);
     }
 
     var raf = 0, stopped = false, done = false, start = null, now = 0;
@@ -552,5 +539,5 @@
     };
   }
 
-  window.Chart2D = { render: render, replay: replay, hits: hits, ready: function () { return fontsReady; }, onReady: null };
+  window.Chart2D = { render: render, replay: replay, hits: hits, onReady: null };
 })();

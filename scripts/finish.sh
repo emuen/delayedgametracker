@@ -9,23 +9,24 @@ review="$dir/review.md"
 [ -n "$name" ] && [ -d "$dir" ] || { echo "No change called '$name' in openspec/changes/"; exit 1; }
 [ -f "$review" ] || { echo "Stopped: no review record ($review). Run the golive-reviewer agent first."; exit 1; }
 grep -q '^Reviewed: ' "$review" || { echo "Stopped: $review has no 'Reviewed:' line."; exit 1; }
-python3 scripts/backlog.py "$review" "go-live $name"   # craft findings never block: they go to the backlog
+python3 scripts/backlog.py "$review" "go-live $name" || exit 1   # craft findings never block: they go to the backlog
 findings=$(grep -c '^### ' "$review")
 outcomes=$(grep -c '^- Outcome: ' "$review")
 open=$(grep -c '^- Outcome: open' "$review")
 if [ "$findings" -ne "$outcomes" ]; then echo "Stopped: $findings findings but $outcomes outcomes in $review."; exit 1; fi
-if [ "$open" -ne 0 ]; then echo "Stopped: $open finding(s) still open in $review."; grep -B4 '^- Outcome: open' "$review" | grep '^### '; exit 1; fi
+if [ "$open" -ne 0 ]; then echo "Stopped: $open finding(s) still open in $review."; awk '/^### /{t=$0} /^- Outcome: open/{print t}' "$review"; exit 1; fi
 OPENSPEC_TELEMETRY=0 openspec validate "$name" --strict || exit 1
 
 started=""
-if ! curl -s -o /dev/null http://localhost:8765/index.html; then
-  python3 -m http.server 8765 >/dev/null 2>&1 &
+CHECK_PORT=${CHECK_PORT:-8765}; export CHECK_PORT   # the checks' port (another one for a copy of the repo)
+if ! curl -s -o /dev/null http://localhost:$CHECK_PORT/index.html; then
+  python3 -m http.server "$CHECK_PORT" >/dev/null 2>&1 &
   started=$!
   sleep 1
 fi
 mkdir -p tests/out
 node tests/run.js --accept > tests/out/finish-play.txt 2>&1; ok=$?
-tail -n 2 tests/out/finish-play.txt
+grep -E 'examples in|ERROR|golden' tests/out/finish-play.txt
 [ -n "$started" ] && kill "$started"
 [ "$ok" -eq 0 ] || exit 1
 OPENSPEC_TELEMETRY=0 openspec archive "$name" -y | tail -n 3

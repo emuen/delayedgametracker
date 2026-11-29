@@ -2905,17 +2905,17 @@
  },
  "fg_blocked_ret#0": {
   "box": [
-   "4th & 12 · CHI 15  (Q4 14:13)",
-   "Field goal BLOCKED · J.Myers from 44 yds",
-   "CHI recovers · 38 yd return"
+   "3rd & 5 · DEN 36  (Q2 0:04)",
+   "Field goal BLOCKED · E.Pineiro from 54 yds",
+   "DEN recovers · 5 yd return"
   ],
   "chips": [
-   "38 yd return"
+   "9 yd return"
   ],
   "banner": "BLOCKED FG",
   "labels": [],
-  "caption": "Drive · SEA · Missed FG",
-  "hold": 2510,
+  "caption": "Drive · SF · Blocked FG",
+  "hold": 2480,
   "noRow": false
  },
  "fg_blocked_off#0": {
@@ -4696,6 +4696,21 @@
   ],
   "caption": "Drive · WSH · Field goal",
   "hold": 3680,
+  "noRow": false
+ },
+ "fg_blocked_ret#1": {
+  "box": [
+   "4th & 12 · CHI 15  (Q4 14:13)",
+   "Field goal BLOCKED · J.Myers from 44 yds",
+   "CHI recovers · 38 yd return"
+  ],
+  "chips": [
+   "38 yd return"
+  ],
+  "banner": "BLOCKED FG",
+  "labels": [],
+  "caption": "Drive · SEA · Missed FG",
+  "hold": 2510,
   "noRow": false
  },
  "downs_live#0": {
