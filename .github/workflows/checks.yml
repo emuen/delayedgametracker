@@ -40,6 +40,12 @@ jobs:
       - name: Delay check (beta)
         if: always()
         run: node tests/delay.js beta
+      - name: Rules check (production)
+        if: always()
+        run: node tests/rules.js
+      - name: Rules check (beta)
+        if: always()
+        run: node tests/rules.js beta
       - name: UI check (production)
         if: always()
         run: node tests/ui.js

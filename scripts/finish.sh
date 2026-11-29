@@ -28,4 +28,4 @@ tail -n 2 tests/out/finish-play.txt
 [ -n "$started" ] && kill "$started"
 [ "$ok" -eq 0 ] || exit 1
 OPENSPEC_TELEMETRY=0 openspec archive "$name" -y | tail -n 3
-echo "Review: $findings finding(s), all closed. Now commit the root files, tests/golden.json and openspec/, and push."
+echo "Review: $findings finding(s), all closed. Now commit everything changed for the go-live (root files, tests/golden.json, openspec/, new tests and scripts), and push."

@@ -44,20 +44,21 @@ Lab changes get no note; if an experiment becomes beta, add one line for it.
 
 ### Going live (the gate) — only when the owner says so
 1. **Write the spec change.** Turn the running note into the OpenSpec change: rename `next-release` to a short name for the batch, finish `proposal.md`, add spec deltas for every rule that is new or changed (`## ADDED` / `## MODIFIED` with the full requirement, each with a scenario and a "Checked by:" line), a short `tasks.md`. `openspec validate <name> --strict` must pass. Show the owner the rules in plain words; he approves.
-2. **Run `./scripts/golive.sh`.** It brings beta into the root files and runs the play, delay and UI checks. Errors, delay failures and UI flags are fixed on beta first.
+2. **Run `./scripts/golive.sh`.** It brings beta into the root files and runs the play, delay, rules and UI checks. Errors, failures and UI flags are fixed on beta first.
 3. **Explain every difference from "known good"** that golive.sh lists, in plain words ("punt returns now say −5 yd return"). The owner confirms each is intended. Anything he didn't ask for is fixed on beta, and the gate runs again.
 4. **Independent code review.** Start the `golive-reviewer` agent (`.claude/agents/golive-reviewer.md`) with only the change name; its instructions are fixed in that file, don't rewrite them. (If that agent type isn't offered in the session, start a general-purpose agent and pass the file's body word for word, plus the change name.) It writes `openspec/changes/<name>/review.md`. For each finding, fix it on beta (and rerun golive.sh) or ask the owner in plain words if it needs his decision, then replace `Outcome: open` with what was done.
-5. **New rules get a test where possible** (play check fixtures, `tests/delay.js`, `tests/ui.js`); otherwise "Checked by: by eye".
+5. **New rules get a test where possible** (play check fixtures, `tests/rules.js`, `tests/delay.js`, `tests/ui.js`); otherwise "Checked by: by eye".
 6. **The automatic GitHub checks must be green** on the latest commit.
-7. Then: `./scripts/finish.sh <name>`. It refuses to finish without a review record with every finding closed; then saves the new "known good" and archives the change. Commit the root files, `tests/golden.json` and `openspec/`, push.
+7. Then: `./scripts/finish.sh <name>`. It refuses to finish without a review record with every finding closed; then saves the new "known good" and archives the change. Commit everything changed for the go-live (root files, `tests/golden.json`, `openspec/`, and any new or changed tests and scripts), push.
 
 ### Game-day hotfix
-If production breaks during a game: fix the root files, run the play, delay and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
+If production breaks during a game: fix the root files, run the play, delay, rules and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
 
 ## Checks
 All need the repo served: `python3 -m http.server 8765` (from the repo).
 - **Play check** `node tests/run.js` (5 s): 3 real examples of each of ~118 play types; diffs info box, chips, banners, labels, caption and hold against `tests/golden.json` ("known good" = what's live). `--strict` fails on any difference. `--shots [typeRegex] [--3d]` writes a picture sheet to `tests/out/` (about 3 min for all in 3D).
 - **Delay check** `node tests/delay.js [beta|lab]` (5 s): nothing shows ahead of the delay (plays, catching up on opening, stats, other games, final).
+- **Rules check** `node tests/rules.js [beta|lab]` (5 s): exact checks of label and name rules (full names, fourth-down penalties, yards from text, Unknown). Add a check here for each new rule that can be tested this way.
 - **UI check** `node tests/ui.js [beta|lab]` (25 s): key screens at phone size, light and dark; writes `tests/out/ui.png` and prints flags. Fix every flag, then look at the sheet once against the visual-style spec.
 - **GitHub** runs all of them after every push (`.github/workflows/checks.yml`).
 - `tests/fixtures.json` is built by `tests/build_fixtures.py` from a season dump (outside the repo). Add synthetic cases there for new edge cases.
