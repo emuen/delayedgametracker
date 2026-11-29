@@ -49,7 +49,7 @@ function evDetail(e){return (((evComp(e).status||{}).type)||{}).shortDetail||""}
 function evTbd(e){var c=evComp(e);return c.timeValid===false||/tbd/i.test((((c.status||{}).type)||{}).detail||"")}
 /* ESPN marks cancelled games as finished: the list treats them (and postponed or suspended ones that
    ESPN has closed) as not played, so no "Final", no score and no change to the records. */
-function evOff(e){return evState(e)==="post"&&/postponed|canceled|cancelled|suspended/i.test(evDetail(e))}
+function evOff(e){return evState(e)==="post"&&calledOff(evDetail(e))}
 function teamStyle(t,avoid){
   if(!t||!t.team)return {css:"",rgb:null};
   var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches, surf=dark?[42,48,57]:[255,255,255];

@@ -49,6 +49,7 @@ function sbGame(e){
   function tm(x){var t=(x&&x.team)||{}, sc=x&&x.score!=null&&x.score!==""?(typeof x.score==="object"?x.score.value:x.score):null;
     return {id:String(t.id||(x&&x.id)||""),ab:ab2(t.abbreviation||"?"),nm:t.shortDisplayName||t.name||t.abbreviation||"",score:sc==null?null:(+sc||0),team:t}}
   var G={id:String(e.id),date:e.date||c.date,state:ty.state||"pre",period:+st.period||0,clock:st.displayClock||"",detail:ty.shortDetail||ty.detail||"",name:ty.name||"",a:tm(a),h:tm(h)};
+  if(G.state==="post"&&calledOff(G.detail)){G.state="pre";G.a.score=G.h.score=null;G.off=true}   /* never "Final", as in the game list */
   var sit=c.situation;
   if(sit&&G.state==="in"){
     var lp=sit.lastPlay||{}, lty=((lp.type||{}).text||"");
@@ -541,8 +542,6 @@ function storyHTML(it){
     var pl=Players.find(x.n,abs), tc=pl?TC[idOf[pl.team]]||{}:{};
     return '<li>'+Players.face(pl,{size:44,bg:tc.bg,ink:tc.ink})+'<span><b>'+esc(x.n)+'</b>'+(pl&&pl.pos?' <i>'+esc(pl.pos)+'</i>':'')+'<br>'+esc(x.s)+'</span></li>'}).join("")+'</ul>';
 }
-/* The strip with your own game is no longer shown: render() still calls this, and it keeps it hidden. */
-function bugUpdate(){$("dvBug").hidden=true}
 function dongMsg(title,msg,gid,sub){
   $("dvStory").hidden=true;
   if(DG.view){try{DG.view.stop()}catch(e){}DG.view=null}

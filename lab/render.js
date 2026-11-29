@@ -35,7 +35,7 @@ function render(){
   var tol=timeoutsLeft(j,T,V), showTol=!!tol&&!over;
   ["away","home"].forEach(function(k){var el=$(k+"Tol");if(!el)return;el.classList.toggle("on",showTol);if(!tol)return;
     var h="";for(var i=0;i<tol.max;i++)h+='<i'+(i>=tol[k]?' class="used"':'')+'></i>';el.innerHTML=h;el.setAttribute("aria-label",tol[k]+" timeouts left")});
-  var mid=$("mid"), sit="", posId=null;
+  var mid=$("mid"), posId=null;
   if(S.state==="pre"&&!V.plays.length){
     var d=new Date(hdrComp(j).date||now);
     mid.innerHTML="Kickoff<small>"+esc(d.toLocaleString(undefined,{weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}))+"</small>";
@@ -46,15 +46,10 @@ function render(){
     mid.innerHTML=esc(c.q+" "+c.clk);
     var rp=null; for(var k=V.last;k>=0;k--){if(!isNonPlay(V.plays[k])){rp=V.plays[k];break}}
     var e=rp&&rp.end;
-    if(e&&e.down>0&&e.downDistanceText&&!rp.scoringPlay){sit=e.downDistanceText;posId=teamIdOf(e)||teamIdOf(rp.start)}
+    if(e&&e.down>0&&e.downDistanceText&&!rp.scoringPlay){posId=teamIdOf(e)||teamIdOf(rp.start)}
   }else{
     mid.innerHTML="Waiting<small>for the first play</small>";
   }
-  var sp=aliasCodes(sit).split(/\s+at\s+/i); $("sit").innerHTML=sit?esc(sp[0])+(sp[1]?"<small>at "+esc(sp[1])+"</small>":""):"";
-  S.bug={a:T.away?T.away.ab:"",h:T.home?T.home.ab:"",ap:$("awayPts").textContent,hp:$("homePts").textContent,
-    clk:over?"Final":lastP?(clockText(lastP).q+" "+clockText(lastP).clk).trim():"",sit:sit,
-    pos:posId&&T.away&&T.away.id===posId?"a":posId&&T.home&&T.home.id===posId?"h":null};
-  bugUpdate();
   $("scoreRow").classList.toggle("known",!!posId);
   $("awayBox").classList.toggle("pos",!!(posId&&T.away&&T.away.id===posId));
   $("homeBox").classList.toggle("pos",!!(posId&&T.home&&T.home.id===posId));

@@ -51,7 +51,6 @@ img,svg,canvas{max-width:100%}
 #mid{font:800 24px/1.1 var(--display);letter-spacing:.03em}
 #mid small{display:block;font:500 12px var(--body);color:var(--muted);letter-spacing:0;margin-top:2px}
 /* Down and distance under the clock: no longer shown (the info box covers it). render.js still fills it. */
-.sit{display:none}
 .dial{display:grid;gap:6px}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;touch-action:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;max-height:88vh;overflow-y:auto;
@@ -323,11 +322,6 @@ body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .optbtn .go{font-size:13px;font-weight:600;color:var(--fg);white-space:nowrap}
 .linkbtn{min-height:44px;border:0;background:none;padding:0;color:var(--fg);font-weight:600;font-size:13px;cursor:pointer;justify-self:start}
 /* The game you're watching stays pinned at the top of any replay over it */
-.dvbug{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:0 max(14px,env(safe-area-inset-left,0px)) 8px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
-.dvbug b{font:700 18px var(--display);letter-spacing:.03em;color:var(--fg);font-variant-numeric:tabular-nums}
-.dvbug b em{font-style:normal;color:var(--muted)}
-.dvbug b em.up{color:var(--fg)}
-.dvbug .po::after{content:" \25CF";color:var(--accent);font-size:10px;vertical-align:2px}
 .dlist .msg{color:var(--muted);text-align:center;padding:18px 8px}
 .dlist{list-style:none;margin:0;padding:0 max(10px,env(safe-area-inset-left,0px));max-height:70vh;overflow:auto}
 .dlist li{margin:0 0 8px}
@@ -368,7 +362,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   <div class="simbar" id="simbar" hidden></div>
   <div class="score" id="scoreRow">
     <div class="tm" id="awayBox"><span class="ab" id="awayAb">AWAY</span><span class="tol" id="awayTol" aria-label="Timeouts left"></span><span class="pts" id="awayPts">–</span></div>
-    <div class="mid"><div id="mid">Loading<small>&nbsp;</small></div><div class="sit" id="sit"></div></div>
+    <div class="mid"><div id="mid">Loading<small>&nbsp;</small></div></div>
     <div class="tm" id="homeBox"><span class="ab" id="homeAb">HOME</span><span class="tol" id="homeTol" aria-label="Timeouts left"></span><span class="pts" id="homePts">–</span></div>
   </div>
   <div class="statusrow" id="statusrow">
@@ -403,7 +397,6 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   <div class="tkrow" id="tkrow" aria-label="Other games, at your delay"></div>
 </div>
 <div class="dongview" id="dongView" hidden role="dialog" aria-modal="true" aria-labelledby="dvTitle"><div class="dvin">
-  <div class="dvbug" id="dvBug" hidden></div>
   <div class="dvh"><div><b id="dvTitle">Scoring drive</b><small id="dvSub"></small></div><button id="dvClose">Close</button></div>
   <ul class="dlist" id="dvList" hidden></ul>
   <div id="dvChart"></div>
@@ -466,15 +459,15 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="drivecore.js?v=18por"></script>
 <script src="chart2d.js?v=18gr"></script>
 <script src="core.js?v=5r"></script>
-<script src="feed.js?v=13r"></script>
-<script src="render.js?v=7pgr"></script>
+<script src="feed.js?v=13rs"></script>
+<script src="render.js?v=7pgrs"></script>
 <script src="chartspec.js?v=9pgr"></script>
 <script src="drivecard.js?v=3r"></script>
 <script src="stats.js?v=2r"></script>
-<script src="games.js?v=20r"></script>
+<script src="games.js?v=20rs"></script>
 <script src="live.js?v=3r"></script>
 <script src="players.js?v=1sgr"></script>
-<script src="alerts.js?v=19pr"></script>
+<script src="alerts.js?v=19prs"></script>
 <script src="main.js?v=9gr"></script>
 </body>
 </html>

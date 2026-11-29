@@ -99,6 +99,8 @@ function checkFinal(id,done,j){
   }
 }
 function teamIdOf(s){if(!s||s.team==null)return null;return String(typeof s.team==="object"?s.team.id:s.team)}
+/* A game ESPN marks finished that never really finished (postponed, cancelled, suspended): never "Final". */
+function calledOff(detail){return /postponed|canceled|cancelled|suspended/i.test(detail||"")}
 function playTime(p){
   var seen=S.seen[p.id]||Date.now();
   if(S.estimated[p.id]){var w=Date.parse(p.wallclock);return isNaN(w)?seen:Math.min(seen,w+lagEst()*1000)}   /* no ESPN time: when the page got it */

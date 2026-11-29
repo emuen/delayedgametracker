@@ -76,6 +76,17 @@ function unitChecks(fixtures) {
   delete last.wallclock; v = visibleIds(j);
   ok('On opening, a play with no ESPN time received 5 s ago is hidden (and so are none before it)', !v.ids[last.id] && v.last === n - 2, 'shown up to index ' + v.last + ' of ' + (n - 1));
 
+  /* ESPN edits a play that is already shown (a review ruling, the extra point): the new wording waits a full delay. */
+  reset(); S.texts = {};
+  plays.forEach(p => { S.seen[p.id] = now - 120 * sec; delete p.espnText; });
+  const t1 = last.text; visibleIds(j);
+  delete last.espnText; last.text = t1 + ' The ruling on the field was upheld.';
+  const editEarly = (visibleIds(j), last.text);
+  const tEdit = Date.now(); window.__at(tEdit + 46 * sec);
+  const editLater = (delete last.espnText, last.text = t1 + ' The ruling on the field was upheld.', visibleIds(j), last.text);
+  window.__at(tEdit);
+  ok('An edit to a shown play is hidden for a full delay, then shown', editEarly === t1 && /upheld/.test(editLater), 'early: ' + editEarly.slice(-40) + ' · later: ' + editLater.slice(-40));
+
   /* Final, from the game list's saved scoreboards. */
   reset();
   const id = 'delay-check-' + now; delete FINALOK[id]; delete FINALTRY[id];

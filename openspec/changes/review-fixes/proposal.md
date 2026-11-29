@@ -2,7 +2,7 @@
 
 ## Why
 
-Running note for the next go-live: one line per beta change. Finished into a proper proposal at go-live.
+A full code review of the existing page (29 Nov 2026) found four spoilers on production, several smaller bugs and blind spots in the checks. This release fixes them, applies the owner's decisions (ticker freezes after a longer delay; sacks neutral and safeties in the defence's colour; keep the injury scene and sounds) and adds craft review with a maintenance backlog.
 
 ## What Changes
 
@@ -22,7 +22,12 @@ Running note for the next go-live: one line per beta change. Finished into a pro
 
 ### Modified Capabilities
 - `environments-and-release`: craft review, maintenance backlog, craft findings don't block
-- `delay-and-spoilers`, `other-games`, `drive-chart`, `info-box`, `visual-style`, `scoreboard-and-game-list`, `player-photos`: fixes and decisions above
+- `delay-and-spoilers`: no-time plays, raised delay, later edits, Final, ticker freeze
+- `other-games`: full names in scoring chips; injury scene
+- `drive-chart`: safety colour; 3D fallback
+- `info-box`: notes inside the box
+- `visual-style`: red and neutral chips; light/dark redraw; fonts
+- `player-photos`: roster retry
 
 ## Impact
 
