@@ -420,32 +420,56 @@
     /* The players in the play: up to 3 cards to the right of the box, in the order they're named.
        With cards the box has room for 3 text lines and long lines wrap instead of being squeezed. */
     var seenId = {}, PL = window.Players ? (c.badges || []).filter(function (b) { if (!b.id || seenId[b.id] || ((c.l1 || "") + " " + (c.l2 || "")).indexOf(b.t) < 0) return false;   /* only names on screen now: no spoilers */ seenId[b.id] = 1; return true; }).slice(0, 3) : [];
-    var bw = W - 12 * u, bh = pad * 2 + lh * 3 - 4 * u, bx = 6 * u, by = 6 * u, cs = 0, cg = 5 * u;
-    /* The box keeps one size on every play: room for 2 cards on the right is always reserved; a 3rd player shares that room. */
-    var CARDS = !!window.Players, area = 2 * 52 * u + cg;
-    if (CARDS) { bh = pad * 2 + lh * 4 - 4 * u; cs = PL.length <= 2 ? 52 * u : 46 * u;   /* 3 players: smaller cards that overlap */ bw -= area + 6 * u; }
+    var bw = W - 12 * u, bh = pad * 2 + lh * 3 - 4 * u, bx = 6 * u, by = 6 * u, cs = 0, cg = 5 * u, CW = 52 * u;
+    var CARDS = !!window.Players, rows = [], slots = 0;
+    /* The play text wrapped by words to a width; a player's name ("A.St. Brown") never splits from his number.
+       Any note ("challenge by LAC: reversed") gets a line of its own, in grey. */
+    function wrap(avail) {
+      var out = [];
+      [c.l1, c.l2].forEach(function (l) {
+        if (!l) return; var prot = l, cur = "";
+        (c.badges || []).forEach(function (b) { prot = prot.split(b.t).join(b.t.replace(/ /g, "\u0001")); });
+        prot.split(" ").forEach(function (wd) { wd = wd.replace(/\u0001/g, " "); var t = cur ? cur + " " + wd : wd; if (cur && widthOf(t) > avail) { out.push({ t: cur }); cur = wd; } else cur = t; });
+        if (cur) out.push({ t: cur });
+      });
+      if (c.note) out.push({ t: c.note, note: true });
+      return out;
+    }
+    if (CARDS) {
+      /* Reading the whole play comes first, then a steady box, then the photos. The box normally keeps room
+         for 2 cards and 3 lines. A play that wouldn't fit gives up card room (1 card, then none) and only
+         then grows taller. Nothing is ever cut. */
+      for (slots = 2; slots >= 0; slots--) {
+        rows = wrap(W - 12 * u - (slots ? slots * CW + (slots - 1) * cg + 6 * u : 0) - pad * 2);
+        if (rows.length <= 3) break;
+      }
+      if (slots < 0) slots = 0;
+      var area = slots ? slots * CW + (slots - 1) * cg : 0;
+      if (area) bw -= area + 6 * u;
+      PL = PL.slice(0, slots === 2 ? 3 : slots);
+      cs = PL.length <= 2 ? CW : 46 * u;   /* 3 players: smaller cards that overlap */
+      bh = pad * 2 + lh * (1 + Math.max(3, rows.length)) - 4 * u;
+    }
     o.save(); o.shadowColor = "rgba(0,0,0,0.25)"; o.shadowBlur = 8 * u; o.shadowOffsetY = 2 * u;
     o.fillStyle = DKM ? "#2a3039" : "#fff"; o.beginPath();
     if (o.roundRect) o.roundRect(bx, by, bw, bh, 5 * u); else o.rect(bx, by, bw, bh);
     o.fill(); o.restore();
-    /* Head line: the situation, then any note ("challenge by LAC: reversed") in grey. It stays inside the
-       box, clear of the photo cards: squeezed a little if needed, then the note shortened with an ellipsis. */
+    /* Head line: the situation (with cards, the note has its own line below). */
     var FHD = "700 " + Math.round(11.5 * u) + "px " + BODY, FNT = "600 " + Math.round(10.5 * u) + "px " + BODY;
-    var hx = bx + pad, hy = by + pad + lh / 2 - 2 * u, hAvail = bw - pad * 2, SQ = 0.8;
-    o.font = FHD; var hw = o.measureText(c.head).width, note = c.note ? "  ·  " + c.note : "", nw = 0;
-    if (note) {
-      o.font = FNT; nw = o.measureText(note).width;
-      for (var cut = c.note.length; cut > 4 && hw + nw > hAvail / SQ; cut--) { note = "  ·  " + c.note.slice(0, cut - 1).replace(/[\s·:,]+$/, "") + "…"; nw = o.measureText(note).width; }
-      if (hw + nw > hAvail / SQ) { note = ""; nw = 0; }
-    }
+    var hx = bx + pad, hy = by + pad + lh / 2 - 2 * u, hAvail = bw - pad * 2;
+    o.font = FHD; var hw = o.measureText(c.head).width, note = !CARDS && c.note ? "  ·  " + c.note : "", nw = 0;
+    if (note) { o.font = FNT; nw = o.measureText(note).width; }
     o.save(); o.textAlign = "left";
     if (hw + nw > hAvail) { o.translate(hx, hy); o.scale(hAvail / (hw + nw), 1); o.translate(-hx, -hy); }
     o.font = FHD; o.fillStyle = DKM ? "#eef1f4" : "#17201b"; o.fillText(c.head, hx, hy);
     if (note) { o.font = FNT; o.fillStyle = DKM ? "#a4acb6" : "#8b958e"; o.fillText(note, hx + hw, hy); }
     o.restore(); o.textAlign = "left";
-    function drawLine(line, y) {
-      var x = bx + pad, avail = bw - pad * 2, w = widthOf(line);
-      /* A line that would overflow the box is squeezed to fit (no-op when it fits). */
+    function drawLine(line, y, isNote) {
+      var x = bx + pad, avail = bw - pad * 2;
+      if (isNote) { o.save(); o.font = FNT; var nw0 = o.measureText(line).width; if (nw0 > avail) { o.translate(x, y); o.scale(avail / nw0, 1); o.translate(-x, -y); }
+        o.fillStyle = DKM ? "#a4acb6" : "#8b958e"; o.fillText(line, x, y); o.restore(); return; }
+      var w = widthOf(line);
+      /* Only a single word wider than the whole box is squeezed (no-op when it fits). */
       o.save(); if (w > avail) { o.translate(x, y); o.scale(avail / w, 1); o.translate(-x, -y); }
       pieces(line).forEach(function (p) {
         if (p[1] === "badge") {
@@ -461,17 +485,7 @@
       drawLine(c.l1, by + pad + lh * 1.5 - 2 * u);
       if (c.l2) drawLine(c.l2, by + pad + lh * 2.5 - 2 * u);
     } else {
-      /* Wrap by words onto 3 lines; a player's name ("A.St. Brown") never splits from his number. */
-      var avail = bw - pad * 2, rows = [];
-      [c.l1, c.l2].forEach(function (l) {
-        if (!l) return; var prot = l;
-        (c.badges || []).forEach(function (b) { prot = prot.split(b.t).join(b.t.replace(/ /g, "\u0001")); });
-        var cur = "";
-        prot.split(" ").forEach(function (wd) { wd = wd.replace(/\u0001/g, " "); var t = cur ? cur + " " + wd : wd; if (cur && widthOf(t) > avail) { rows.push(cur); cur = wd; } else cur = t; });
-        if (cur) rows.push(cur);
-      });
-      if (rows.length > 3) rows = rows.slice(0, 2).concat([rows.slice(2).join(" ")]);
-      rows.forEach(function (l, i) { drawLine(l, by + pad + lh * (1.5 + i) - 2 * u); });
+      rows.forEach(function (r, i) { drawLine(r.t, by + pad + lh * (1.5 + i) - 2 * u, r.note); });
       var cx = bx + bw + 6 * u;
       var step = PL.length <= 2 ? cs + cg : (area - cs) / (PL.length - 1);
       /* Drawn last to first, so the first player named sits on top when they overlap. */

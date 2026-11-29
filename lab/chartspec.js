@@ -164,8 +164,10 @@ function fieldChart3D(L,specOnly){
   }
   /* One line of the box: drop trailing " · " parts (if enough is left), then cut at a sentence end, then at a word with "…". Never mid-word. */
   var LINE=52;
+  /* Lines are never shortened any more: the info box wraps them and grows if needed (owner's call, 29 Nov 2026:
+     reading the whole play matters more than the photos). Kept as a function for callers that pass max. */
   function fitLine(x,max){
-    max=max||LINE; x=x.trim(); if(x.length<=max)return x;
+    x=x.trim(); if(!max)return x; if(x.length<=max)return x;
     var parts=x.split(" · "); while(parts.length>1&&parts.join(" · ").length>max&&parts.slice(0,-1).join(" · ").length>=max*0.6)parts.pop();
     x=parts.join(" · "); if(x.length<=max)return x;
     var se=x.slice(0,max).lastIndexOf(". "); if(se>=max*0.5)return x.slice(0,se+1);
@@ -201,16 +203,17 @@ function fieldChart3D(L,specOnly){
   function compact(b){return b.replace(new RegExp("\\s(?:to|ran ob at|pushed ob at|out of bounds at) "+SP+"(?= for)","g"),"").replace(/[\s.]+$/,"")}
   /* Box yardage in the page's one format; team codes as the page writes them. */
   function yardsOut(x){return x.replace(/\bfor (-?\d+) yards?\b/g,function(_,n){return "for "+ydStr(+n)}).replace(/(-?\d+)-yd return/g,function(_,n){return ydStr(+n,"return")}).replace(/\b(\d+) yards?\b/g,function(_,n){return ydStr(+n)})}
-  function condense(raw,cp){return aliasCodes(yardsOut(condense0(raw,cp)))}
+  function condense(raw,cp){return aliasCodes(yardsOut(condense0(raw,cp))).replace(/\.,\s/g,", ")}
   /* Result text, outcome first. A "\n" splits it into the box's two lines. */
   function condense0(raw,cp){
     var t=tidy(raw), m, pen=penOf(t,cp), nul=isNullified(t);
     if(!nul&&(m=new RegExp("^(.*?)\\s+(?:intended for (\\S+)\\s+)?INTERCEPTED by (\\S+) at ("+SP+")\\.?\\s*(.*)$").exec(t))){
       var r=new RegExp("^\\S+ (?:(?:to|pushed ob at|ran ob at) "+SP+" )?for (-?\\d+) yards?(, TOUCHDOWN)?|^\\S+ (?:to "+SP+" )?for no gain").exec(m[5]), ret="";
-      if(r)ret=r[1]==null||+r[1]===0?" · no return":" · "+parseInt(r[1],10)+"-yd return";
+      var ikf=r?keptFumble(raw,L.defAb):null, iy=r&&r[1]!=null?parseInt(r[1],10)+(ikf?ikf.extra:0):0;
+      if(r)ret=(iy===0&&!ikf?" · no return":" · "+iy+"-yd return")+(ikf?", fumbled and kept":"");
       else if(/^Touchback/i.test(m[5]))ret=" · touchback";
       var ip=penOf(m[5],cp), l2=ip?"+ "+ip.text:m[1]+(m[2]?" to "+m[2]:"");
-      if(r&&r[2])return "INTERCEPTED by "+m[3]+" · TOUCHDOWN, "+parseInt(r[1],10)+"-yd return\n"+l2;
+      if(r&&r[2])return "INTERCEPTED by "+m[3]+" · TOUCHDOWN, "+iy+"-yd return"+(ikf?", fumbled and kept":"")+"\n"+l2;
       return "INTERCEPTED by "+m[3]+" at "+m[4]+ret+"\n"+l2;
     }
     /* Blocked punt: who blocked it, then who recovered and any return. */
@@ -237,14 +240,15 @@ function fieldChart3D(L,specOnly){
     if((m=/^(\S+) punts? is BLOCKED/i.exec(t)))return "Punt BLOCKED · "+m[1]+"\n"+blockLine(raw,t);
     if((m=new RegExp("^(\\S+) (kicks|punts)(?: onside)? (\\d+) yards? (?:from "+SP+" )?(?:to landing zone )?to ((?:the )?"+SP+"|(?:the )?[A-Z]{2,4} End Zone|end zone)([^.]*)\\.\\s*(.*)$").exec(t))){
       var l1=(m[2]==="punts"?"Punt ":/onside/.test(t)?"Onside kick ":"Kickoff ")+m[3]+" yds to "+m[4].replace(/^the /,"")+m[5].replace(/ by \S+/g,"").replace(/,?\s*Touchback.*$/i,", touchback").replace(/\bFair catch\b/i,"fair catch").replace(/\bOut of bounds\b/i,"out of bounds");
-      var rest=m[6], bits=[], r2;
+      var rest=m[6], bits=[], r2, kf=keptFumble(raw,m[2]==="punts"?L.defAb:L.offAb);   /* kickoffs open the receiving team's drive */
       /* The return: each carrier (laterals included) and the total. */
       if((r2=new RegExp("^(\\S+) (?:(?:to|pushed ob at|ran ob at) "+SP+" )?for (?:(-?\\d+) yards?|no gain)(, TOUCHDOWN)?\\.?\\s*(.*)$").exec(rest))){
         var who=[r2[1]], tot=r2[2]==null?0:+r2[2], tdk=!!r2[3]; rest=r2[4];
         var lr; while(!tdk&&(lr=new RegExp("^Lateral to (\\S+) (?:(?:to|pushed ob at|ran ob at) "+SP+" )?for (-?\\d+) yards?(, TOUCHDOWN)?\\.?\\s*(.*)$").exec(rest))){who.push(lr[1]);tot+=+lr[2];tdk=!!lr[3];rest=lr[4]}
-        bits.push(r2[2]==null&&who.length===1?r2[1]+", no return":who.join(", lateral to ")+" · "+ydStr(tot,"return")+(tdk?" · TOUCHDOWN":""));
+        if(kf)tot+=kf.extra;
+        bits.push(r2[2]==null&&who.length===1&&!kf?r2[1]+", no return":who.join(", lateral to ")+" · "+ydStr(tot,"return")+(kf?", fumbled and kept":"")+(tdk?" · TOUCHDOWN":""));
       }
-      if((r2=/^(FUMBLE|MUFFED), ([^.]*)\.\s*(.*)$/.exec(rest))){bits.push(r2[1]+", "+r2[2].replace(/ at .*$/,""));rest=r2[3]}
+      if((r2=/^(FUMBLE|MUFFED), ([^.]*)\.\s*(.*)$/.exec(rest))){if(!(kf&&r2[1]==="FUMBLE"))bits.push(r2[1]+", "+r2[2].replace(/ at .*$/,""));rest=r2[3]}
       if((r2=new RegExp("^RECOVERED by ([A-Z]{2,4})-[A-Za-z.'\\-]+?(?: at "+SP+")?\\.?(?:\\s+|$)(.*)$","i").exec(rest))){bits.push(r2[1]+" recovers");rest=r2[2]}
       var kp=penOf(rest,cp); if(kp){bits.push(kp.text);rest=""}
       if(/PAT|2-pt/.test(rest)){bits.push(rest.replace(/\.$/,""));rest=""}
@@ -256,6 +260,18 @@ function fieldChart3D(L,specOnly){
     if((m=/^(.{3,40}?)\s+Safety\.?$/i.exec(t)))return "SAFETY · "+m[1];
     return t.length>LINE*2?compact(t).replace(/\. Lateral/g,", lateral"):t;
   }
+  /* A return where the returning team fumbled and got the ball back itself: the info box says "fumbled and
+     kept", and the yards gained after the recovery count towards the return (the tidied text drops them).
+     retTeam: the returning team. Null when there was no such fumble (a lost fumble is a change of possession). */
+  function keptFumble(raw,retTeam){
+    var rt=cleanText(ftext(raw)).replace(/\s*\([^)]*\)/g,""), i=rt.search(/\bFUMBLES\b/), recs=[], m, re=/\bFUMBLES\b[^.]*?recovered by ([A-Z]{2,4})-/gi;
+    if(i<0||!retTeam)return null;
+    while((m=re.exec(rt)))recs.push(ab2(m[1]));
+    if(!recs.length||recs.some(function(x){return x!==ab2(retTeam)}))return null;
+    var extra=0, re2=new RegExp("\\.\\s+\\S+ (?:(?:to|pushed ob at|ran ob at) "+SP+" )?for (-?\\d+) yards?","g"), mm, after=rt.slice(i);
+    while((mm=re2.exec(after)))extra+=+mm[1];
+    return {extra:extra};
+  }
   /* After a block: who recovered and any return ("SEA recovers · 20-yd return"), else who blocked it. */
   function blockLine(raw,t){
     var m, rec=new RegExp("\\brecovered by ([A-Z]{2,4})(?:-\\S+?)?(?: at ("+SP+"))?(?=[,.\\s]|$)","i").exec(t);
@@ -263,9 +279,11 @@ function fieldChart3D(L,specOnly){
     var parts=[];
     if(rec)parts.push(rec[1]+" recovers"+(rec[2]&&!ret?" at "+rec[2]:""));
     var tot=0,re2=new RegExp("\\.\\s+\\S+ (?:(?:to|pushed ob at|ran ob at) "+SP+" )?for (-?\\d+) yards?","g"),mm2;while((mm2=re2.exec(t)))tot+=+mm2[1];
+    var kf=rec&&ret?keptFumble(raw,rec[1]):null; if(kf)tot+=kf.extra;
     if(ret&&ret[1]!=null)ret[1]=String(tot);
-    if(ret&&ret[2])parts.push("TOUCHDOWN, "+Math.abs(+ret[1])+"-yd return");
-    else if(ret)parts.push(ret[1]==null||+ret[1]===0?"no return":Math.abs(+ret[1])+"-yd return");
+    var kept=kf?", fumbled and kept":"";
+    if(ret&&ret[2])parts.push("TOUCHDOWN, "+Math.abs(+ret[1])+"-yd return"+kept);
+    else if(ret)parts.push(ret[1]==null||+ret[1]===0?"no return"+kept:Math.abs(+ret[1])+"-yd return"+kept);
     else if(/\bTOUCHDOWN\b/.test(t))parts.push("TOUCHDOWN");
     if(parts.length)return parts.join(" · ");
     m=/BLOCKED \(([^)]+)\)|BLOCKED by (\S+?)(?:,|\.\s|\.?$)/i.exec(cleanText(ftext(raw)));

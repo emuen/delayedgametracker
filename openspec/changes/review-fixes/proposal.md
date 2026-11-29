@@ -6,6 +6,8 @@ A full code review of the existing page (29 Nov 2026) found four spoilers on pro
 
 ## What Changes
 
+- Beta (29 Nov): the info box never cuts the play's text any more. Notes (review rulings, fake punts) get their own line; a play that wouldn't fit gives up photo room, then grows taller. Owner: reading the whole play matters more than the photos; the box should still keep one size from play to play.
+- Beta (29 Nov): a return the returning team fumbles and keeps shows the total yards and "fumbled and kept" (blocked field goal: "DEN recovers · 9 yd return, fumbled and kept" instead of 5). Owner: the fumble is how they got there, the yards before it don't matter.
 - Beta (29 Nov), spoiler fixes from the full code review: a play without an ESPN timestamp now waits for the delay; raising the delay re-times a lined-up live animation; the game list and game view only say "Final" (or show a final score or win-loss record) once the game ended at least one delay ago; ESPN's later edits to a shown play's text (review rulings, try results) wait a full delay; switching games ends the old game's animation.
 - Beta (29 Nov): raising the delay freezes the ticker until the stream catches up; scores never go backwards (owner's choice).
 - Beta (29 Nov): scoring chips and drive stories for other games read full names; story photos fill in when the roster arrives late; the roster download is retried after a failure (photos and number plates).
@@ -25,7 +27,8 @@ A full code review of the existing page (29 Nov 2026) found four spoilers on pro
 - `delay-and-spoilers`: no-time plays, raised delay, later edits, Final, ticker freeze
 - `other-games`: full names in scoring chips; injury scene
 - `drive-chart`: safety colour; 3D fallback
-- `info-box`: notes inside the box
+- `info-box`: text never cut; notes on their own line
+- `play-labels`: returns fumbled and kept
 - `visual-style`: red and neutral chips; light/dark redraw; fonts
 - `player-photos`: roster retry
 
