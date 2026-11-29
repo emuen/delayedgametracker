@@ -114,7 +114,7 @@ const SCAN = async () => {
       initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
     await pg.addInitScript('window.__FLAGS = ' + FLAGS.toString());
     const snap = async (label, prep) => {
-      if (prep) await prep(); await pg.waitForTimeout(500);
+      if (prep) await prep(); await B.settle(pg);
       const f = path.join(OUT, 'ui-' + scheme + '-' + label + '.png'); await pg.screenshot({ path: f });
       shots.push({ f, label: scheme + ' · ' + label }); flags[scheme + ' · ' + label] = await pg.evaluate(SCAN);
     };
@@ -129,7 +129,7 @@ const SCAN = async () => {
     await snap('teams', () => pg.click('#openTeams'));
     await pg.keyboard.press('Escape'); await pg.keyboard.press('Escape');
     await pg.goto(B.pageUrl(SUB, '#g-' + M.main));
-    await pg.waitForFunction(() => S.sum && document.querySelector('#drives details.drive') && document.querySelector('#drives .dcard'), null, { timeout: 30000 }); await pg.waitForTimeout(1000);
+    await pg.waitForFunction(() => S.sum && document.querySelector('#drives details.drive') && document.querySelector('#drives .dcard'), null, { timeout: 30000 }); await B.settle(pg);
     await snap('game view');
     await snap('drive list', () => pg.evaluate(() => { const d = document.querySelector('details.drive'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }));
     await snap('stepping', () => pg.evaluate(() => { scrollTo(0, 0); const n = document.querySelector('#drives .dc-prev'); if (n) n.click(); }));
@@ -149,7 +149,7 @@ const SCAN = async () => {
   /* One contact sheet: light row on top, dark below. */
   const n = shots.length / 2, pg = await b.newPage({ viewport: { width: n * 300, height: 1320 } });
   await pg.setContent('<body style="margin:0;background:#888;font:13px sans-serif;display:grid;grid-template-columns:repeat(' + n + ',300px)">' + shots.map(s => '<div style="padding:4px"><div style="color:#fff">' + s.label + '</div><img style="width:292px" src="data:image/png;base64,' + fs.readFileSync(s.f).toString('base64') + '"></div>').join('') + '</body>');
-  await pg.waitForTimeout(300); await pg.screenshot({ path: path.join(OUT, 'ui.png'), fullPage: true });
+  await B.settle(pg); await pg.screenshot({ path: path.join(OUT, 'ui.png'), fullPage: true });
   await b.close();
   let total = 0; for (const k in flags) { if (!flags[k].length) continue; console.log('\n' + k); flags[k].forEach(f => console.log('  - ' + f)); total += flags[k].length; }
   const errs = [...new Set(errors)]; errs.forEach(e => console.log('  - PAGE ERROR ' + e));

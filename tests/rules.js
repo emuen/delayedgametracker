@@ -52,6 +52,48 @@ function checks() {
   ok('Scoring chip, full names: "C.Williams to R.Odunze, 12 yds"', sd('Caleb Williams pass short right to Rome Odunze for 12 yards, TOUCHDOWN.') === 'C.Williams to R.Odunze, 12 yds', sd('Caleb Williams pass short right to Rome Odunze for 12 yards, TOUCHDOWN.'));
   ok('Scoring chip, short names still work', sd('C.Williams pass short right to R.Odunze for 12 yards, TOUCHDOWN.') === 'C.Williams to R.Odunze, 12 yds', sd('C.Williams pass short right to R.Odunze for 12 yards, TOUCHDOWN.'));
   ok('Scoring chip, a suffix: "K.Walker III, 5 yds"', sd('Kenneth Walker III up the middle for 5 yards, TOUCHDOWN.') === 'K.Walker III, 5 yds', sd('Kenneth Walker III up the middle for 5 yards, TOUCHDOWN.'));
+
+  /* Scoring lines for other games, one per kind of score (spec other-games). */
+  const box2 = { boxscore: { players: [{ statistics: [{ athletes: ['C.Williams', 'R.Odunze', 'D.Swift', 'C.Santos', 'A.St. Brown', 'J.Goff', 'Mi.Wilson'].map(n => ({ athlete: { shortName: n } })) }] }] } };
+  [['C.Santos 44 yard field goal is GOOD, Center-S.Daly, Holder-T.Taylor.', 'C.Santos, 44 yds'],
+    ['J.Goff pass short right intended for A.St. Brown INTERCEPTED by C.Williams at DET 40. C.Williams to DET 20 for 20 yards (J.Goff).', 'Intercepted by C.Williams, 20 yd return'],
+    ['J.Goff pass deep left INTERCEPTED by C.Williams at CHI 2. Touchback.', 'Intercepted by C.Williams'],
+    ['J.Goff pass short left to A.St. Brown to DET 30 for 5 yards (R.Odunze). FUMBLES (R.Odunze), RECOVERED by CHI-D.Swift at DET 30. D.Swift for 30 yards, TOUCHDOWN.', 'Fumble recovered by D.Swift'],
+    ['(Shotgun) C.Williams pass deep middle to Mi.Wilson for 33 yards, TOUCHDOWN.', 'C.Williams to Mi.Wilson, 33 yds'],
+    ['(No Huddle, Shotgun) D.Swift up the middle for 1 yard, TOUCHDOWN.', 'D.Swift, 1 yd'],
+    ['A.St. Brown 23 Yd pass from J.Goff (J.Bates Kick)', 'J.Goff to A.St. Brown, 23 yds'],
+    ['D.Swift 4 Yd Run (C.Santos Kick)', 'D.Swift, 4 yds'],
+    ['Josh Allen run for 1 yard, TOUCHDOWN.', 'Josh Allen run for 1 yd, TOUCHDOWN.'],
+  ].forEach(([t, want]) => { const got = scoreDetail({ text: t }, box2); ok('Scoring line: "' + want + '"', got === want, got); });
+
+  /* The scoring-drive story under a replay: outcome and top players with their drive numbers (spec other-games). */
+  const hdr = { competitions: [{ competitors: [{ homeAway: 'home', team: { id: '3', abbreviation: 'CHI', name: 'Bears' } }, { homeAway: 'away', team: { id: '8', abbreviation: 'DET', name: 'Lions' } }] }] };
+  let seq = 0;
+  const pl = (type, text, o) => Object.assign({ id: 'q' + (++seq), sequenceNumber: String(seq), type: { text: type }, text, start: { team: { id: '3' } }, period: { number: 2 }, clock: { displayValue: '3:40' } }, o || {});
+  const story = (plays, team) => { const j = Object.assign({ header: hdr, drives: { previous: [{ id: 'd' + seq, team: { id: team || '3' }, start: { text: 'CHI 25' }, timeElapsed: { displayValue: '4:12' }, plays }] } }, box2);
+    return JSON.stringify(scoreStory({ j, p: plays[plays.length - 1] })); };
+  const def = { start: { team: { id: '8' } }, scoringPlay: true, homeScore: 6, awayScore: 0 };
+  [['Touchdown drive', story([
+      pl('Rush', 'Caleb Williams up the middle to CHI 35 for 10 yards (A.Hutchinson).', { statYardage: 10, homeScore: 0, awayScore: 0 }),
+      pl('Pass Reception', '(Shotgun) C.Williams pass short right to R.Odunze to DET 45 for 20 yards (K.Joseph).', { statYardage: 20 }),
+      pl('Pass Incompletion', 'C.Williams pass incomplete deep left to R.Odunze.', { statYardage: 0 }),
+      pl('Sack', 'C.Williams sacked at DET 50 for -5 yards (A.Hutchinson).', { statYardage: -5 }),
+      pl('Rush', 'D.Swift left end for no gain (K.Joseph).', { statYardage: 0 }),
+      pl('Penalty', 'D.Swift left end for 8 yards. PENALTY on CHI-B.Jones, Offensive Holding, 10 yards, enforced at DET 50 - No Play.', { statYardage: -10 }),
+      pl('Pass Reception', 'C.Williams pass short middle to D.Swift for no gain.', { statYardage: 0 }),
+      pl('Rush', 'D.Swift right guard to DET 30 for 20 yards. PENALTY on DET-K.Joseph, Unnecessary Roughness, 15 yards, enforced at DET 30.', { statYardage: 35 }),
+      pl('Timeout', 'Timeout #1 by DET at 03:51.', {}),
+      pl('Passing Touchdown', 'Caleb Williams pass short left to Rome Odunze for 15 yards, TOUCHDOWN.', { statYardage: 15, scoringPlay: true, homeScore: 6, awayScore: 0 })]),
+    '{"kind":"TD","outcome":"Touchdown · 9 plays, 75 yds, 4:12 · from CHI 25","stars":[{"n":"R.Odunze","s":"2 catches, 35 yds, TD"},{"n":"C.Williams","s":"3/4, 35 yds, 1 carry, 10 yds"},{"n":"D.Swift","s":"2 carries, 20 yds, 1 catch, 0 yds"}]}'],
+    ['Field goal drive', story([pl('Rush', 'D.Swift up the middle for 4 yards.', { statYardage: 4, homeScore: 6, awayScore: 0 }), pl('Field Goal Good', 'C.Santos 44 yard field goal is GOOD, Center-S.Daly, Holder-T.Taylor.', { scoringPlay: true, homeScore: 9, awayScore: 0 })]),
+      '{"kind":"FG","outcome":"Field goal · 2 plays, 4 yds, 4:12 · from CHI 25","stars":[{"n":"C.Santos","s":"44 yd FG"},{"n":"D.Swift","s":"1 carry, 4 yds"}]}'],
+    ['Pick-six', story([pl('Pass Interception Return', 'J.Goff pass short right intended for A.St. Brown INTERCEPTED by C.Williams at DET 40. C.Williams for 40 yards, TOUCHDOWN.', def)], '8'),
+      '{"kind":"DEF TD","outcome":"Pick-six on the Lions drive","stars":[{"n":"C.Williams","s":"INT, 40 yd return, TD"}]}'],
+    ['Kickoff return touchdown', story([pl('Kickoff Return Touchdown', 'J.Bates kicks 65 yards from DET 35 to CHI 0. D.Swift for 100 yards, TOUCHDOWN.', def)], '8'),
+      '{"kind":"TD","outcome":"Kickoff return TD","stars":[{"n":"D.Swift","s":"100 yd return, TD"}]}'],
+    ['Fumble return touchdown', story([pl('Fumble Return Touchdown', 'J.Goff pass short left to A.St. Brown to DET 30 for 5 yards (R.Odunze). FUMBLES (R.Odunze), RECOVERED by CHI-D.Swift at DET 30. D.Swift for 30 yards, TOUCHDOWN.', def)], '8'),
+      '{"kind":"DEF TD","outcome":"Fumble return TD on the Lions drive","stars":[{"n":"D.Swift","s":"Fumble recovery, 30 yd return, TD"}]}'],
+  ].forEach(([name, got, want]) => ok('Scoring-drive story: ' + name, got === want, got));
   return out;
 }
 

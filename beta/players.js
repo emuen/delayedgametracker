@@ -77,7 +77,7 @@ var Players=(function(){
   function changed(){clearTimeout(tmr);tmr=setTimeout(function(){subs.forEach(function(f){try{f()}catch(e){console.log(e)}})},250)}
   function onChange(f){subs.push(f)}
   /* One Image per photo, fed from the phone's store when it has it (a local copy, so the chart can draw it),
-     else fetched once (CORS) and saved. */
+     else fetched once (CORS) and saved. When that is settled (_done), face() <img>s waiting for it get it too. */
   function imgFor(u,ping){
     var im=IMGS[u]; if(im){if(ping&&!im.naturalWidth)im._ping=1;return im}
     im=IMGS[u]=new Image(); im.decoding="async"; im._ping=ping;
@@ -87,18 +87,26 @@ var Players=(function(){
         if(hit)return hit.blob();
         return fetch(u,{mode:"cors"}).then(function(r){if(!r.ok)throw 0;if(c)c.put(u,r.clone());return r.blob()});
       });
-    }).then(function(b){im._local=URL.createObjectURL(b);im.src=im._local})
-      .catch(function(){im.crossOrigin="anonymous";im.src=u});   /* no store or fetch trouble: plain load (silhouette if it fails) */
+    }).then(function(b){im._local=URL.createObjectURL(b);im.src=im._local;settled(u,im)})
+      .catch(function(){im.crossOrigin="anonymous";im.src=u;settled(u,im)});   /* no store or fetch trouble: plain load (silhouette if it fails) */
     return im;
+  }
+  /* face() <img>s drawn before their photo was ready get it now, from the same download (not a second one). */
+  function settled(u,im){
+    im._done=true;
+    var els=document.querySelectorAll("img[data-pf]");
+    for(var i=0;i<els.length;i++){var el=els[i];if(el.getAttribute("data-pf")!==u)continue;
+      el.removeAttribute("data-pf"); if(!im._local)el.crossOrigin="anonymous"; el.src=im._local||u}
   }
   function imgOf(id){var u=url(byId(id));return u?imgFor(u,true):null
   }
   var SIL='<svg class="pf-sil" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="7.5"/><path d="M5 40c1.5-9 7.5-13.5 15-13.5S33.5 31 35 40z"/></svg>';
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function face(p,o){
-    o=o||{}; var px=o.size||44, num=o.num!=null?o.num:(p&&p.num)||"", u=url(p), im=u&&IMGS[u];
-    if(u&&!im)imgFor(u,false);   /* gets it into the store for next time */
-    var img=u?'<img src="'+esc(im&&im._local||u)+'" alt=""'+(im&&im._local?'':' crossorigin="anonymous"')+' decoding="async" onerror="this.closest(\'.pf\').classList.add(\'pf-none\');this.remove()">':"";
+    o=o||{}; var px=o.size||44, num=o.num!=null?o.num:(p&&p.num)||"", u=url(p), im=u&&(IMGS[u]||imgFor(u,false));   /* gets it into the store for next time */
+    /* A photo still on its way: the <img> waits for that download (settled) instead of starting its own. */
+    var src=im&&im._done?' src="'+esc(im._local||u)+'"'+(im._local?'':' crossorigin="anonymous"'):' data-pf="'+esc(u)+'"';
+    var img=u?'<img'+src+' alt="" decoding="async" onerror="this.closest(\'.pf\').classList.add(\'pf-none\');this.remove()">':"";
     var tc=(o.bg?"--tc:"+esc(o.bg)+";":"")+(o.ink?"--tci:"+esc(o.ink)+";":"");
     return '<span class="pf'+(u?"":" pf-none")+'" style="--pf:'+px+'px;'+tc+'" title="'+esc(p?p.name+(p.pos?" · "+p.pos:""):"")+'"><span class="pf-in">'+SIL+img+'</span>'+
       (num!==""?'<b class="pf-num">'+esc(num)+'</b>':"")+'</span>';

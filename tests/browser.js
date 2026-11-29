@@ -37,6 +37,14 @@ async function open(b, o) {
   return pg;
 }
 
+/* Waits until the page has settled instead of a fixed time: no finite CSS animation or transition still running
+   (sheets sliding in, fades), all images loaded, then two frames. Gives up quietly after `ms`. */
+async function settle(pg, ms) {
+  await pg.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity)
+    && [...document.images].every(i => i.complete), null, { timeout: ms || 5000, polling: 'raf' }).catch(() => {});
+  await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
 /* Prints [name, passed, detail] results and the page errors; returns the number of failures (page errors count). */
 function report(kind, res, errors, sub) {
   let fail = 0;
@@ -47,4 +55,4 @@ function report(kind, res, errors, sub) {
   return fail + errs.length;
 }
 
-module.exports = { pw, PORT, THREE, folder, pageUrl, launch, open, report, EMPTY_SB };
+module.exports = { pw, PORT, THREE, folder, pageUrl, launch, open, settle, report, EMPTY_SB };

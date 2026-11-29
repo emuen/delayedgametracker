@@ -12,16 +12,9 @@ var DriveCard = (function () {
     spec.rows.forEach(function (r, k) { if (k > 0 && r.cont && g.length) g[g.length - 1][1] = k; else g.push([k, k]); });
     return g;
   }
+  /* The chart the page uses now, for replays and lane taps. Still pictures come from DriveCore.still,
+     which also switches the page to the flat chart if 3D fails. */
   function engine() { return S.engine === "3d" && window.Chart3D && window.THREE ? window.Chart3D : window.Chart2D; }
-  /* A still picture. If 3D fails (e.g. the phone dropped its WebGL context), the flat chart draws it
-     and the page stays on the flat chart, as chartspec.js does for the drive list. */
-  function still(E, sp) {
-    try { return E.render(sp); } catch (e) {
-      if (E === window.Chart2D) throw e;
-      console.log("3D render failed, using the flat chart", e); S.no3d = true; S.engine = "2d";
-      return window.Chart2D.render(sp);
-    }
-  }
 
   /* The summary line: "Drive  [LAR] Touchdown · 9 plays · 75 yds · 4:12". */
   function capHTML(L) {
@@ -79,7 +72,7 @@ var DriveCard = (function () {
       i = Math.max(0, Math.min(P.length - 1, i));
       var g = P[i], r0 = spec.rows[g[0]], r1 = spec.rows[g[1]];
       var sp = Object.assign({}, spec, { focus: g[0], focusTo: g[1], dimFrom: 0, callout: r1.callout || spec.callout, ltg: r0.ltg != null ? r0.ltg : spec.ltg });
-      var url; try { url = still(E, sp); } catch (e) { console.log("Step render failed", e); return; }
+      var url; try { url = DriveCore.still(sp); } catch (e) { console.log("Step render failed", e); return; }
       if (!url) return;
       stopCtrl(); mode = "step"; idx = i; shown = sp; hitCache = null; img.src = url; ui(); setBusy(true);
       if (!load("db_stepped", false)) { save("db_stepped", true); var h = root.querySelector(".dc-hint"); if (h) h.remove(); }

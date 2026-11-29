@@ -96,6 +96,37 @@ function unitChecks(fixtures) {
   checkFinal(id);
   ok('checkFinal: a game that ended 20 s ago is not final yet; one that ended 60 s ago is', !early && finalSafe(id));
   delete FINALOK[id]; LS.hist = H; try { localStorage.setItem('db_finalok', JSON.stringify(FINALOK)); } catch (e) {}
+
+  /* The delay rule's building blocks (delay.js). 45 s delay, 20 s feed lag. */
+  reset();
+  ok('Delay.isDue: received 44 s ago is not due, 45 s ago is', !Delay.isDue(now - 44 * sec, now) && Delay.isDue(now - 45 * sec, now));
+  ok('Delay.happenedDue: happened 64 s ago (never seen arriving) is not due, 65 s ago is (delay + feed lag)',
+    !Delay.happenedDue(now - 64 * sec, now) && Delay.happenedDue(now - 65 * sec, now));
+  const snapList = [{ t: now - 90 * sec, n: 1 }, { t: now - 50 * sec, n: 2 }, { t: now - 10 * sec, n: 3 }];
+  ok('Delay.newestDue: the newest snapshot at least one delay old; none when all are newer',
+    (Delay.newestDue(snapList, now) || {}).n === 2 && Delay.newestDue(snapList.slice(2), now) === null);
+  ok('Delay.waitMs: received 10 s ago, due in 35 s', Delay.waitMs(now - 10 * sec, now) === 35 * sec);
+  S.seen[last.id] = now - 10 * sec;
+  ok('Delay.dueAt: a play received 10 s ago lands 35 s from now', Delay.dueAt(last) === now + 35 * sec);
+  S.estimated[last.id] = 1; last.wallclock = new Date(now - 300 * sec).toISOString();
+  ok('Delay.receivedAt: a play found on opening counts from when it happened plus the feed lag', Delay.receivedAt(last) === now - 280 * sec);
+  reset();
+  plays.forEach((p, i) => { S.seen[p.id] = now - (i < n - 1 ? 120 : 10) * sec; });
+  const shownBefore = JSON.stringify(S.shownAt), V = Delay.visible(plays, now);
+  ok('Delay.visible only reads: the newest play is held, and nothing is written', V.last === n - 2 && !V.ids[last.id] && JSON.stringify(S.shownAt) === shownBefore);
+  S.loaded = true; Delay.markShown(V, now);
+  ok('Delay.markShown notes when each shown play first showed, and not the held one', S.shownAt[plays[0].id] === now && !(last.id in S.shownAt));
+
+  /* Held text: a stale copy of the old wording (ESPN's caches) doesn't add a version or flip the shown text. */
+  reset(); S.texts = {};
+  const hp = { id: 'hold-check', text: 'Pass for 5 yards.' };
+  Delay.holdTexts([hp], now - 100 * sec);
+  const edit = (txt, t) => { delete hp.espnText; hp.text = txt; Delay.holdTexts([hp], t); return hp.text; };
+  edit('Pass for 5 yards. The ruling on the field was upheld.', now - 60 * sec);
+  edit('Pass for 5 yards.', now - 54 * sec);
+  const held = edit('Pass for 5 yards. The ruling on the field was upheld.', now);
+  ok('Held text: an edit flipping back and forth is stored once, and shows a delay after it first came', S.texts[hp.id].length === 2 && /upheld/.test(held), S.texts[hp.id].length + ' versions');
+  S.texts = {};
   S.seen = {}; S.estimated = {}; S.shownAt = {};
   return out;
 }

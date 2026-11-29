@@ -26,16 +26,19 @@ function renderInfo(j){
   $("infoBody").innerHTML=rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'}).join("");
 }
 
+/* The players tabs show one team each. S.statTab is "team", "away" or "home"; the older names
+   "mine" and "opp" (still used by main.js's buttons) mean away and home, whatever team you follow. */
+var STAT_SIDE={away:"away",home:"home",mine:"away",opp:"home"};
 function renderStats(j,T,over){   /* over: the game view shows Final (see render) */
-  $("segMine").textContent=(T.mine?T.mine.ab:"Your")+" players";
-  $("segOpp").textContent=(T.opp?T.opp.ab:"Opponent")+" players";
-  [["segMine","mine"],["segOpp","opp"],["segTeam","team"]].forEach(function(x){$(x[0]).setAttribute("aria-selected",S.statTab===x[1])});
-  var cut=Date.now()-S.delay*1000, snap=null;
-  if(over&&j.boxscore)snap={t:"final",box:j.boxscore};
-  else for(var i=S.snaps.length-1;i>=0;i--){if(S.snaps[i].t<=cut){snap=S.snaps[i];break}}
+  $("segMine").textContent=(T.away?T.away.ab:"Your")+" players";
+  $("segOpp").textContent=(T.home?T.home.ab:"Opponent")+" players";
+  var side=STAT_SIDE[S.statTab]||"team";
+  [["segMine","away"],["segOpp","home"],["segTeam","team"]].forEach(function(x){$(x[0]).setAttribute("aria-selected",side===x[1])});
+  /* The box score as it stood one delay ago (the final one once the game view shows Final). */
+  var now=Date.now(), snap=over&&j.boxscore?{t:"final",box:j.boxscore}:Delay.newestDue(S.snaps,now);
   var el=$("statsBody");
   if(!snap){
-    var first=S.snaps[0], wait=first?Math.max(0,Math.ceil((first.t+S.delay*1000-Date.now())/1000)):S.delay;
+    var first=S.snaps[0], wait=first?Math.max(0,Math.ceil(Delay.waitMs(first.t,now)/1000)):S.delay;
     S.keys.stats=null;
     el.innerHTML='<div class="empty">'+(S.state==="pre"?"Stats appear once the game starts.":"Stats catch up with your stream in about "+wait+"s.")+'</div>';return;
   }
@@ -43,7 +46,7 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
   if(S.keys.stats===key)return; S.keys.stats=key;
   var box=snap.box, out=[], TC=teamColors(j,T,true);
   function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
-  if(S.statTab==="team"){
+  if(side==="team"){
     var teams=box.teams||[], A=null, H=null;
     teams.forEach(function(t){var id=String((t.team||{}).id);if(T.away&&id===T.away.id)A=t;else if(T.home&&id===T.home.id)H=t});
     if(!A||!H){A=teams[0];H=teams[1]}
@@ -67,7 +70,7 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
         key.join("")+(rest.length?'<details class="more"><summary></summary>'+rest.join("")+'</details>':'')+'</div>');
     }
   }else{
-    var want=T[S.statTab], players=box.players||[], tp=null;
+    var want=T[side], players=box.players||[], tp=null;
     players.forEach(function(x){if(want&&String((x.team||{}).id)===want.id)tp=x});
     if(tp){
       (tp.statistics||[]).forEach(function(s){

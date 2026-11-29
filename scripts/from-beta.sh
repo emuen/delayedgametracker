@@ -3,8 +3,12 @@
 # Production stays as committed; nothing is committed here.
 set -e
 cd "$(dirname "$0")/.."
-for f in beta/*.js; do
-  sed -e 's#fetch("\.\./crews.json#fetch("crews.json#' -e 's#fetch("\.\./gdd.mp3")#fetch("gdd.mp3")#' -e 's#fetch("\.\./icecream.mp3")#fetch("icecream.mp3")#' "$f" > "$(basename "$f")"
-done
-sed -e 's#<title>BETA · \([^<]*\)</title>#<title>\1</title>#' beta/index.html > index.html
+. scripts/shared.sh
+check_sub beta
+for f in beta/*.js; do from_sub "$f" "$(basename "$f")"; done
+# A page file deleted on beta goes from the root files too.
+for f in *.js; do [ -e "beta/$f" ] || { rm "$f"; echo "removed $f (not in beta/)"; }; done
+retitle beta/index.html index.html 's#<title>BETA · \([^<]*\)</title>#<title>\1</title>#' ""
+grep -q "<title>BETA" index.html && die "index.html: the BETA title was not removed"
+check_root
 echo "root working files now match beta/ (uncommitted)"
