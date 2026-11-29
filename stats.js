@@ -26,12 +26,12 @@ function renderInfo(j){
   $("infoBody").innerHTML=rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'}).join("");
 }
 
-function renderStats(j,T,allShown){
+function renderStats(j,T,over){   /* over: the game view shows Final (see render) */
   $("segMine").textContent=(T.mine?T.mine.ab:"Your")+" players";
   $("segOpp").textContent=(T.opp?T.opp.ab:"Opponent")+" players";
   [["segMine","mine"],["segOpp","opp"],["segTeam","team"]].forEach(function(x){$(x[0]).setAttribute("aria-selected",S.statTab===x[1])});
   var cut=Date.now()-S.delay*1000, snap=null;
-  if(S.state==="post"&&allShown&&j.boxscore)snap={t:"final",box:j.boxscore};
+  if(over&&j.boxscore)snap={t:"final",box:j.boxscore};
   else for(var i=S.snaps.length-1;i>=0;i--){if(S.snaps[i].t<=cut){snap=S.snaps[i];break}}
   var el=$("statsBody");
   if(!snap){

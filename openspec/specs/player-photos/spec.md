@@ -59,3 +59,10 @@ The roster SHALL be kept on the phone and counted fresh for 4 hours, then re-che
 #### Scenario: Refreshing the page
 - **WHEN** the user refreshes the page within 4 hours
 - **THEN** no roster or photo is downloaded again
+
+### Requirement: Roster download is retried
+If the roster download fails, the page SHALL try again with growing pauses (at most every 5 minutes) instead of going without photos and number plates for the session. Checked by: by eye.
+
+#### Scenario: Patchy connection at kickoff
+- **WHEN** the first roster download fails
+- **THEN** photos appear once a later try succeeds

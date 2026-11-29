@@ -42,22 +42,20 @@ function simJump(q){
   if(!SIM.src){SIM.base=null;return}
   simStartAt(q);
   if(S.live)endLive(); if(S.replay&&typeof stopReplay==="function")stopReplay();
-  S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={};S.liveDone={};S.lastOk=0;
+  S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={};S.liveDone={};S.lastOk=0;
   if(typeof dongSimJump==="function")dongSimJump();
   poll();
 }
 /* The 3D drive chart is the default; ?chart=2d forces the flat chart. If 3D can't load, the
    flat chart is used automatically. (The name TEST3D is kept from the test-page days.) */
 var TEST3D=!/[?&]chart=2d\b/.test(location.search);
-/* Long drives: plays past the far lane slide off the field (the mode the owner chose). */
-var LANEMODE="off";
 function load(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var S={
   delay:load("db_delay",45), dongMode:load("db_dong","sound"), sounds:load("db_sounds",true), teams:load("db_teams",{}), linger:load("db_linger",1), lead:load("db_lead",5), liveDone:{}, live:null, view:"list", favs:(function(){var v=load("db_favs",null);if(Array.isArray(v))return v;var f=load("db_fav",load("db_team","LAR")||"");return f?[f]:[]})(),
   lagSamples:load("db_lag",[]), statTab:"team", wantWake:load("db_wake",false),
   pick:"", eventId:null, sum:null, sumVer:0, state:"pre",
-  seen:{}, estimated:{}, shownAt:{}, synced:{}, loaded:false, lastOk:0, nextPollAt:0, snaps:[], err:"", schedule:[],
+  seen:{}, estimated:{}, shownAt:{}, texts:{}, synced:{}, loaded:false, lastOk:0, nextPollAt:0, snaps:[], err:"", schedule:[],
   tab:"drives", openState:{}, keys:{}, crews:null
 };
 var $=function(id){return document.getElementById(id)};
@@ -73,7 +71,7 @@ function poll(){
   if(S.view!=="game"||!S.pick)return;
   var id=S.pick;
   Promise.resolve().then(function(){
-    if(id!==S.eventId){S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={}}
+    if(id!==S.eventId){S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={}}
     if(SIM&&SIM.src&&SIM.id===id){if(!DG.sim)dongSimSetup(SIM.src);return simView()}
     return getJSON(API+"/summary?event="+id).then(function(j){if(!SIM)return j;SIM.src=null;SIM.id=id;SIM.base=null;return simView(j)});
   }).then(function(j){

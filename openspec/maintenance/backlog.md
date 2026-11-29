@@ -223,4 +223,25 @@ Newest items are added at the end of "Open". When an item is done, move it to "D
 - Size: small
 - From: go-live review-fixes (round 1)
 
+### M-032 The info box is laid out again on every frame, up to three times
+- Where: drivecore.js `drawOverlay` (`wrap`, the `for (slots = 2; slots >= 0; slots--)` loop, `widthOf`/`pieces`)
+- What: `drawOverlay` runs on every frame of a replay and the live animation. It now wraps the whole play up to three times (2 cards, 1, none). Each wrap measures the growing line again for every word, and each measure re-scans names and highlights. For a long play (laterals, penalties) that is a few hundred text measurements per frame during the live animation, on a phone. The layout result only depends on the callout and the width. It is also layout logic buried in a drawing function, so the checks can't test it (same family as M-008 and M-013).
+- Suggestion: Move the layout into a small function, `boxLayout(c, W, u)`, that returns `{rows, slots, bh}`. Store its result on the callout keyed by width (e.g. `c._lay`) so each frame reuses it. The banner fix in finding 1 can then read `bh` from the same place.
+- Size: small
+- From: go-live review-fixes (review)
+
+### M-033 A second, now-broken box layout path that the page never uses
+- Where: drivecore.js `drawOverlay`: the `!CARDS` branch (two fixed lines, note squeezed onto the head line) and the `isNote`/squeeze handling in `drawLine`
+- What: `CARDS` is `!!window.Players`, and players.js is always loaded, so the no-cards branch never runs on the page or in the checks. Lines are no longer shortened (`fitLine` without `max` returns the full text), so if this branch ever ran, a long play would be squeezed sideways into one unreadable line. The next person has to keep two layouts in step, and one of them is untested and wrong.
+- Suggestion: Remove the `!CARDS` branch and always use the wrapped layout (with zero card slots when there are no photos).
+- Size: small
+- From: go-live review-fixes (review)
+
+### M-034 "Fumbled and kept" re-reads the play text with a copy of the return patterns
+- Where: chartspec.js `keptFumble`, `blockLine` (the identical `re2` "yards after a recovery" loop), the kick and interception branches of `condense0`
+- What: `keptFumble` cleans the raw text again and has its own recovery pattern. Its "yards after" pattern is a word-for-word copy of the loop in `blockLine`. The kick, interception and blocked-kick branches each add the extra yards and the ", fumbled and kept" suffix in their own way. Finding 2 shows how fragile the wording-based approach is. A change to how a return is read has to be made in four places.
+- Suggestion: One helper, `yardsAfter(text)`, used by `blockLine` and `keptFumble`. One `retSuffix(kf)` for the ", fumbled and kept" wording. Decide "kept" from the possession field if it holds (see finding 2).
+- Size: small
+- From: go-live review-fixes (review)
+
 ## Done

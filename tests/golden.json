@@ -399,7 +399,7 @@
   "box": [
    "3rd & 12 · SF 18  (Q1 8:26)",
    "TOUCHDOWN · B.Purdy pass short left to M.Evans to SF",
-   "20 for 2 yds. Lateral to D.Samuel for 80 yds."
+   "20 for 2 yds. Lateral to D.Samuel for 80 yds. PAT good."
   ],
   "chips": [
    "TD, 82 yds"
@@ -407,7 +407,7 @@
   "banner": "TOUCHDOWN",
   "labels": [],
   "caption": "Drive · SF · Touchdown",
-  "hold": 4540,
+  "hold": 4840,
   "noRow": false
  },
  "hail_mary#0": {
@@ -1245,7 +1245,7 @@
  "int_fumble#0": {
   "box": [
    "3rd & 6 · NO 31  (Q4 8:03)",
-   "INTERCEPTED by H.Masses at NO 43 · 35 yd return",
+   "INTERCEPTED by H.Masses at NO 43 · 35 yd return, fumbled and kept",
    "T.Shough pass short left to B.Lance"
   ],
   "chips": [
@@ -1254,7 +1254,7 @@
   "banner": "INTERCEPTED",
   "labels": [],
   "caption": "Drive · NO · Interception",
-  "hold": 4190,
+  "hold": 4730,
   "noRow": false
  },
  "int_fumble#1": {
@@ -1457,7 +1457,7 @@
   "box": [
    "2nd & 19 · BAL 25  (Q1 8:03)",
    "TOUCHDOWN · T.Huntley pass short middle to M.Andrews",
-   "to BAL 34 for 9 yds. FUMBLE, ATL recovers at BAL…"
+   "to BAL 34 for 9 yds. FUMBLE, ATL recovers at BAL 36. PAT good."
   ],
   "chips": [
    "TD, 36 yds"
@@ -1465,14 +1465,14 @@
   "banner": "FUMBLE RETURN TD",
   "labels": [],
   "caption": "Drive · BAL · Fumble return TD",
-  "hold": 4660,
+  "hold": 5050,
   "noRow": false
  },
  "fum_td#2": {
   "box": [
    "3rd & 15 · NO 19  (Q3 2:34)",
    "TOUCHDOWN · K.Murray pass short left to M.Price to",
-   "NO 12 for 7 yds. FUMBLE, NO recovers at NO 13."
+   "NO 12 for 7 yds. FUMBLE, NO recovers at NO 13. PAT missed."
   ],
   "chips": [
    "TD, 87 yds · PAT missed"
@@ -1480,7 +1480,7 @@
   "banner": "FUMBLE RETURN TD / PAT missed",
   "labels": [],
   "caption": "Drive · MIN · Fumble return TD",
-  "hold": 4510,
+  "hold": 4870,
   "noRow": false
  },
  "fum_oob#0": {
@@ -1547,7 +1547,7 @@
   "box": [
    "2nd & 7 · ATL 15  (Q1 6:42)",
    "B.Mayfield for −2 yds. FUMBLE, recovered at ATL 18.",
-   "B.Mayfield for 2 yds, lateral to B.Irving…"
+   "B.Mayfield for 2 yds, lateral to B.Irving for 15 yds. FUMBLE, out of the end zone, Touchback"
   ],
   "chips": [
    "−5 yds"
@@ -1555,14 +1555,14 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · TB · Fumble",
-  "hold": 2920,
+  "hold": 4420,
   "noRow": false
  },
  "fum_touchback#2": {
   "box": [
    "1st & 5 · CIN 12  (Q2 12:15)",
    "B.Mayfield scrambles up the middle to CIN 4",
-   "for 8 yds. FUMBLE, CIN recovers at CIN -3."
+   "for 8 yds. FUMBLE, CIN recovers at CIN -3. Touchback."
   ],
   "chips": [
    "8 yds"
@@ -1570,7 +1570,7 @@
   "banner": "FUMBLE",
   "labels": [],
   "caption": "Drive · TB · Fumble",
-  "hold": 3260,
+  "hold": 3590,
   "noRow": false
  },
  "fum_aborted_own#0": {
@@ -1989,7 +1989,7 @@
   "box": [
    "Kickoff  (Q1 6:47)",
    "Kickoff 59 yds to KC 6",
-   "C.Allen · 19 yd return · FUMBLE, KC recovers"
+   "C.Allen · 19 yd return, fumbled and kept"
   ],
   "chips": [
    "19 yd return"
@@ -1997,14 +1997,14 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · KC · Fumble",
-  "hold": 1750,
+  "hold": 1630,
   "noRow": false
  },
  "ko_fum_own#1": {
   "box": [
    "Kickoff  (Q4 3:07)",
    "Kickoff 55 yds to WSH 10",
-   "J.Lane · 33 yd return · FUMBLE, recovered"
+   "J.Lane · 33 yd return, fumbled and kept"
   ],
   "chips": [
    "33 yd return"
@@ -2012,14 +2012,14 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · WSH · End of game",
-  "hold": 1660,
+  "hold": 1600,
   "noRow": false
  },
  "ko_fum_own#2": {
   "box": [
    "Kickoff  (Q3 12:35)",
    "Kickoff 58 yds to JAX 7",
-   "J.Cameron · 25 yd return · FUMBLE, JAX recovers"
+   "J.Cameron · 25 yd return, fumbled and kept"
   ],
   "chips": [
    "25 yd return"
@@ -2027,7 +2027,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · JAX · Touchdown",
-  "hold": 1840,
+  "hold": 1690,
   "noRow": false
  },
  "onside_kept#0": {
@@ -2547,7 +2547,7 @@
   "box": [
    "4th & 5 · TB 45  (Q1 8:43)",
    "Punt 41 yds to MIN 14",
-   "M.Price · 86 yd return · TOUCHDOWN"
+   "M.Price · 86 yd return · TOUCHDOWN · Penalty MIN, Unsportsmanlike conduct, 15 yds on the kickoff"
   ],
   "chips": [
    "TD, 86 yds"
@@ -2555,7 +2555,7 @@
   "banner": "TOUCHDOWN",
   "labels": [],
   "caption": "Drive · TB · Punt",
-  "hold": 2650,
+  "hold": 4510,
   "noRow": false
  },
  "punt_blocked#0": {
@@ -2907,7 +2907,7 @@
   "box": [
    "3rd & 5 · DEN 36  (Q2 0:04)",
    "Field goal BLOCKED · E.Pineiro from 54 yds",
-   "DEN recovers · 5 yd return"
+   "DEN recovers · 9 yd return, fumbled and kept"
   ],
   "chips": [
    "9 yd return"
@@ -2915,7 +2915,7 @@
   "banner": "BLOCKED FG",
   "labels": [],
   "caption": "Drive · SF · Blocked FG",
-  "hold": 2480,
+  "hold": 3020,
   "noRow": false
  },
  "fg_blocked_off#0": {
@@ -3475,7 +3475,7 @@
  "pen_live_def#0": {
   "box": [
    "2nd & 10 · CAR 34  (Q4 0:28)",
-   "Penalty NO, Def. pass interference, 30 yds",
+   "Penalty NO, Def. pass interference, 30 yds · 1st down",
    "No play · incomplete pass"
   ],
   "chips": [
@@ -3484,7 +3484,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · CAR · Field goal",
-  "hold": 2440,
+  "hold": 2770,
   "noRow": false
  },
  "pen_live_def#1": {
@@ -3521,7 +3521,7 @@
   "box": [
    "3rd & 1 · WSH 28  (Q2 10:13)",
    "D.Prescott pass short right to G.Pickens for 9 yds",
-   "+ Penalty WSH, Unnecessary roughness, 9 yds"
+   "+ Penalty WSH, Unnecessary roughness, 9 yds · 1st down"
   ],
   "chips": [
    "FLAG WSH, 9 yds"
@@ -3529,7 +3529,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · DAL · Touchdown",
-  "hold": 2020,
+  "hold": 2350,
   "noRow": false
  },
  "pen_with_play#1": {
@@ -3551,7 +3551,7 @@
   "box": [
    "1st & 10 · MIA 28  (Q2 7:04)",
    "M.Willis left end for 3 yds",
-   "+ Penalty MIN, Unnecessary roughness, 15 yds"
+   "+ Penalty MIN, Unnecessary roughness, 15 yds · 1st down"
   ],
   "chips": [
    "FLAG MIN, 15 yds"
@@ -3559,7 +3559,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · MIA · Fumble",
-  "hold": 2050,
+  "hold": 2380,
   "noRow": false
  },
  "pen_declined#0": {
@@ -3655,7 +3655,7 @@
   "box": [
    "4th & 11 · CIN 27  (Q3 0:35)",
    "Field goal GOOD · K.Fairbairn from 45 yds",
-   "+ Penalty HOU, Unnecessary roughness, 15 yds on…"
+   "+ Penalty HOU, Unnecessary roughness, 15 yds on the kickoff"
   ],
   "chips": [],
   "banner": "FIELD GOAL",
@@ -3663,13 +3663,13 @@
    "FG"
   ],
   "caption": "Drive · HOU · Field goal",
-  "hold": 4100,
+  "hold": 4430,
   "noRow": false
  },
  "pen_between#1": {
   "box": [
    "1st & 10 · BAL 13  (Q3 4:29)",
-   "TOUCHDOWN · J.Burrow pass short middle to…",
+   "TOUCHDOWN · J.Burrow pass short middle to T.Higgins for 13 yds. PAT good",
    "+ Penalty BAL, Def. offside, 5 yds on the kickoff"
   ],
   "chips": [
@@ -3678,14 +3678,14 @@
   "banner": "TOUCHDOWN",
   "labels": [],
   "caption": "Drive · CIN · Touchdown",
-  "hold": 4360,
+  "hold": 5260,
   "noRow": false
  },
  "pen_between#2": {
   "box": [
    "3rd & 6 · PHI 10  (Q4 9:59)",
-   "TOUCHDOWN · J.Daniels pass short middle to S.Diggs…",
-   "+ Penalty WSH, Unsportsmanlike conduct, 15 yds on…"
+   "TOUCHDOWN · J.Daniels pass short middle to S.Diggs for 10 yds",
+   "+ Penalty WSH, Unsportsmanlike conduct, 15 yds on the kickoff"
   ],
   "chips": [
    "TD, 10 yds"
@@ -3693,14 +3693,14 @@
   "banner": "TOUCHDOWN",
   "labels": [],
   "caption": "Drive · WSH · Touchdown",
-  "hold": 4660,
+  "hold": 5290,
   "noRow": false
  },
  "pen_kick#0": {
   "box": [
    "4th & 26 · NYJ 4  (Q1 4:35)",
    "Punt 53 yds to NE 43",
-   "M.Jones · 10 yd return · Penalty NYJ, Player out…"
+   "M.Jones · 10 yd return · Penalty NYJ, Player out of bounds on kick, 5 yds"
   ],
   "chips": [
    "10 yd return"
@@ -3708,14 +3708,14 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · NYJ · Punt",
-  "hold": 1900,
+  "hold": 2620,
   "noRow": false
  },
  "pen_kick#1": {
   "box": [
    "Kickoff  (Q1 0:48)",
    "Kickoff 60 yds to NO 5",
-   "J.Price · 26 yd return · Penalty ATL, Unnecessary…"
+   "J.Price · 26 yd return · Penalty ATL, Unnecessary roughness, 15 yds · 1st down"
   ],
   "chips": [
    "26 yd return"
@@ -3723,14 +3723,14 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · NO · Touchdown",
-  "hold": 1930,
+  "hold": 2770,
   "noRow": false
  },
  "pen_kick#2": {
   "box": [
    "Kickoff  (Q1 4:09)",
    "Kickoff 62 yds to WSH 3",
-   "L.McCaffrey · 25 yd return · Penalty SF, Face…"
+   "L.McCaffrey · 25 yd return · Penalty SF, Face mask, 15 yds · 1st down"
   ],
   "chips": [
    "25 yd return"
@@ -3738,7 +3738,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · WSH · Punt",
-  "hold": 1810,
+  "hold": 2500,
   "noRow": false
  },
  "pen_td_null#0": {
@@ -3819,7 +3819,7 @@
  "pen_to_null#2": {
   "box": [
    "3rd & 5 · LAC 8  (Q3 3:28)",
-   "Penalty DEN, Def. pass interference, 5 yds",
+   "Penalty DEN, Def. pass interference, 5 yds · 1st down",
    "INT wiped out"
   ],
   "chips": [
@@ -3828,13 +3828,13 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · LAC · Punt",
-  "hold": 2080,
+  "hold": 2410,
   "noRow": false
  },
  "pen_multi#0": {
   "box": [
    "3rd & Goal · NE 16  (Q2 1:48)",
-   "Penalty NE, Def. holding + Unsportsmanlike…",
+   "Penalty NE, Def. holding + Unsportsmanlike conduct, 10 yds · 1st down",
    "No play · incomplete pass"
   ],
   "chips": [
@@ -3843,14 +3843,14 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · BUF · Touchdown",
-  "hold": 2470,
+  "hold": 3250,
   "noRow": false
  },
  "pen_multi#1": {
   "box": [
    "Kickoff  (Q1 8:02)",
    "Kickoff 43 yds to CIN 22, short of landing zone",
-   "Penalty MIA, Short kickoff · ball at CIN 40"
+   "Penalty MIA, Short kickoff · ball at CIN 40 · CIN, Unnecessary roughness, 15 yds · 1st down"
   ],
   "chips": [
    "FLAG MIA, ball at the 40"
@@ -3864,7 +3864,7 @@
  "pen_multi#2": {
   "box": [
    "3rd & 3 · BUF 33  (Q2 0:19)",
-   "Penalty BUF, Def. holding + Disqualification, 19 yds",
+   "Penalty BUF, Def. holding + Disqualification, 19 yds · 1st down",
    "No play · incomplete pass"
   ],
   "chips": [
@@ -3873,7 +3873,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · LV · Field goal",
-  "hold": 2740,
+  "hold": 3070,
   "noRow": false
  },
  "pen_placed#0": {
@@ -3924,7 +3924,7 @@
  "pen_on_turnover#0": {
   "box": [
    "3rd & 10 · GB 27  (Q4 4:50)",
-   "J.Williams for −5 yds. FUMBLE, GB recovers at GB…",
+   "J.Williams for −5 yds. FUMBLE, GB recovers at GB 21. J.Love pass incomplete short right",
    "+ Penalty GB, Intentional grounding, 15 yds"
   ],
   "chips": [
@@ -3933,7 +3933,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · GB · Punt",
-  "hold": 2890,
+  "hold": 4030,
   "noRow": false
  },
  "pen_on_turnover#1": {
@@ -3954,7 +3954,7 @@
  "pen_on_turnover#2": {
   "box": [
    "1st & 10 · LAC 29  (Q4 1:03)",
-   "J.Herbert sacked at LAC 20 for −9 yds.",
+   "J.Herbert sacked at LAC 20 for −9 yds. FUMBLE, SEA recovers at LAC 20",
    "+ Penalty LAC, Unnecessary roughness, 10 yds"
   ],
   "chips": [
@@ -3963,7 +3963,7 @@
   "banner": "FUMBLE",
   "labels": [],
   "caption": "Drive · LAC · Fumble",
-  "hold": 3920,
+  "hold": 4850,
   "noRow": false
  },
  "adm_timeout#0": {
@@ -4585,7 +4585,7 @@
   "box": [
    "2nd & 10 · DAL 9  (Q4 0:02)",
    "D.Prescott pass short middle to R.Flournoy",
-   "for 12 yds, lateral to C.Beebe for −6 yds, lateral…"
+   "for 12 yds, lateral to C.Beebe for −6 yds, lateral to T.Bass for 5 yds. FUMBLE, DAL recovers at DAL 16. FUMBLE, DAL recovers at DAL 12, lateral to D.Prescott for −4 yds, lateral to C.Brown for −5 yds, lateral to T.Steele for 21 yds. FUMBLE, SF recovers at DAL 23"
   ],
   "chips": [
    "14 yds"
@@ -4593,7 +4593,7 @@
   "banner": null,
   "labels": [],
   "caption": "Drive · DAL · Fumble",
-  "hold": 1960,
+  "hold": 8290,
   "noRow": false
  },
  "stub_text#0": {

@@ -1,4 +1,4 @@
-/* Delay Booth 3D drive chart (test).
+/* Delay Booth 3D drive chart.
    build() turns a drive into a three.js scene. render() draws it once and returns a
    JPEG data URL (a plain image, so re-renders never pile up WebGL contexts).
    replay() plays the drive back on a live canvas, one play at a time.
@@ -6,17 +6,13 @@
    100..110. World: x = f - 50, z = depth (far sideline negative), y = up. */
 (function () {
   "use strict";
-  var R = null, cache = {}, fontsReady = false;
+  var R = null, lost = false, cache = {};
   var FIELD_W = 53.3, K = window.DriveCore, DISPLAY = K.DISPLAY;
   var EASE = K.EASE, backOut = K.backOut, clamp = K.clamp, ramp = K.ramp, plan = K.plan, drawOverlay = K.drawOverlay;
-  if (document.fonts && document.fonts.load) {
-    Promise.all([
-      document.fonts.load('italic 800 40px "Barlow Condensed"'),
-      document.fonts.load('700 40px "Barlow Condensed"'),
-      document.fonts.load('600 20px "Inter"')
-    ]).then(function () { fontsReady = true; cache = {}; if (window.Chart3D.onReady) window.Chart3D.onReady(); })
-      .catch(function () { fontsReady = true; });
-  } else fontsReady = true;
+  /* Redraw the page's pictures once the fonts are in, and when the phone switches light / dark
+     (onReady is set by main.js; the mode is part of each picture's cache key). */
+  function redraw() { cache = {}; if (window.Chart3D && window.Chart3D.onReady) window.Chart3D.onReady(); }
+  K.onFonts(redraw); K.onScheme(redraw);
 
   function setupRenderer(r) {
     r.outputEncoding = THREE.sRGBEncoding;
@@ -24,15 +20,21 @@
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     return r;
   }
+  /* One shared renderer for all still pictures. The phone may drop its WebGL context (memory
+     pressure, long in the background); from then on render() throws, so the page uses the flat chart. */
   function renderer() {
-    if (!R) R = setupRenderer(new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }));
+    if (!R) {
+      R = setupRenderer(new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }));
+      R.domElement.addEventListener("webglcontextlost", function () { lost = true; });
+    }
     return R;
   }
+  function isLost(r) { return lost || (r.getContext().isContextLost && r.getContext().isContextLost()); }
   function cvs(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
 
   function fieldTexture(spec, aniso) {
-    var PX = 22, W = 120 * PX, H = Math.round(FIELD_W * PX), c = cvs(W, H), x = c.getContext("2d");
-    for (var i = 0; i < 10; i++) { x.fillStyle = (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches) ? (i % 2 ? "#3f6338" : "#3a5c33") : (i % 2 ? "#7daa66" : "#76a260"); x.fillRect((10 + i * 10) * PX, 0, 10 * PX, H); }
+    var PX = 22, W = 120 * PX, H = Math.round(FIELD_W * PX), c = cvs(W, H), x = c.getContext("2d"), dk = K.dark();
+    for (var i = 0; i < 10; i++) { x.fillStyle = dk ? (i % 2 ? "#3f6338" : "#3a5c33") : (i % 2 ? "#7daa66" : "#76a260"); x.fillRect((10 + i * 10) * PX, 0, 10 * PX, H); }
     function ez(t, x0, flip) {
       x.fillStyle = t.bg; x.fillRect(x0 * PX, 0, 10 * PX, H);
       x.save(); x.translate((x0 + 5) * PX, H / 2); x.rotate(flip ? Math.PI / 2 : -Math.PI / 2);
@@ -66,7 +68,7 @@
   }
   function skyTexture() {
     var c = cvs(512, 512), x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 512);
-    var dk = (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches); g.addColorStop(0, dk ? "#1e232a" : "#d9d7d1"); g.addColorStop(0.55, dk ? "#232930" : "#e9e7e2"); g.addColorStop(1, dk ? "#262c34" : "#f3f2ee");
+    var dk = K.dark(); g.addColorStop(0, dk ? "#1e232a" : "#d9d7d1"); g.addColorStop(0.55, dk ? "#232930" : "#e9e7e2"); g.addColorStop(1, dk ? "#262c34" : "#f3f2ee");
     x.fillStyle = g; x.fillRect(0, 0, 512, 512);
     x.fillStyle = "rgba(255,255,255,0.45)";
     [[90, 120, 70, 14], [330, 80, 95, 12], [250, 190, 60, 10], [440, 210, 50, 9]].forEach(function (e) {
@@ -80,10 +82,10 @@
     return new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.05, emissive: c.clone().multiplyScalar(0.12) });
   }
 
-  /* spec: { away:{name,bg,ink}, home, rows:[{fs,fe,fc,type,dir,color,label,los,ltg,callout}],
-             los, ltg, callout:{head,l1,l2,hls,row}, width, height, cam }
-     type: "air" | "ground" | "inc" | "kick" | "dot". Each row keeps its pieces in drawing
-     order so a replay can reveal them along the path. */
+  /* spec (built by chartspec.js): { away:{name,bg,ink}, home, rows:[{fs,fe,fc,type,dir,color,label,ltg,callout,...}],
+             ltg, callout:{head,l1,l2,hls,badges,note,row}, start, width, height, cam, focus, dimFrom }
+     type: "air" | "ground" | "inc" | "kick" | "dot" | "fg" | "none". Each row keeps its pieces in
+     drawing order so a replay can reveal them along the path. */
   var SEG = 48, RADS = 10;
   function build(spec, W, H, aniso) {
     var scene = new THREE.Scene();
@@ -97,7 +99,7 @@
     sun.position.set(-25, 60, 35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     var sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 40; sc.bottom = -40; sc.near = 1; sc.far = 200;
     scene.add(sun);
-    var ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), new THREE.MeshLambertMaterial({ color: lin((window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches) ? 0x2c4627 : 0x557f47) }));
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), new THREE.MeshLambertMaterial({ color: lin(K.dark() ? 0x2c4627 : 0x557f47) }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -FIELD_W / 2 + 100); scene.add(ground);
     var field = new THREE.Mesh(new THREE.PlaneGeometry(120, FIELD_W), new THREE.MeshLambertMaterial({ map: fieldTexture(spec, aniso) }));
     field.rotation.x = -Math.PI / 2; field.receiveShadow = true; scene.add(field);
@@ -145,7 +147,7 @@
       var m = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, FIELD_W), new THREE.MeshBasicMaterial({ color: lin(color) }));
       m.position.y = 0.04; m.visible = false; scene.add(m); return m;
     }
-    var ltgM = lineMesh(0xffd23f), losM = lineMesh(0x2f7cff);
+    var ltgM = lineMesh(0xffd23f);
     /* Ball: the outer group holds a fixed tilt (top turned toward the camera, nose slightly up) so
        the white laces read as a football, not a bean; the inner group spins in flight. */
     var ball = new THREE.Group(), spin = new THREE.Group(); ball.add(spin); ball.userData.spin = spin;
@@ -222,14 +224,14 @@
       H2.root.visible = out < 1;
     }
     /* Only the line to gain is drawn: the line of scrimmage is where the previous arrow ended. */
-    function setLines(los, ltg) {
-      losM.visible = false; ball.visible = false; ltgM.visible = ltg != null;
+    function setLines(ltg) {
+      ball.visible = false; ltgM.visible = ltg != null;
       if (ltg != null) ltgM.position.x = wx(ltg);
     }
 
     /* Lanes at a fixed step (drivecore LANES): the newest play just inside the near sideline. Each
        play is built at z = 0 inside its own group, which is moved to its lane. */
-    var n = spec.rows.length, zNear = 13, STEP = 3.3,   /* nearest lane clear of the yard numbers */ Y = 0.72, RAD = 0.62, CONE = 2.6;
+    var zNear = 13, STEP = 3.3,   /* nearest lane clear of the yard numbers */ Y = 0.72, RAD = 0.62, CONE = 2.6;
     var V3 = THREE.Vector3, up = new V3(0, 1, 0), rows = [];
     spec.rows.forEach(function (row, i) {
       var z = 0, grp = new THREE.Group(); scene.add(grp);
@@ -291,7 +293,7 @@
         /* Field goal (or blocked kick): the flight from the spot of the kick toward the posts in
            the far end zone, leaving the play's lane for the posts' centre (local z = -zNear at
            depth 0); a miss ends in a red X, a doink adds the carom off the upright. */
-        var fp = K.fgPath(row), mainF = m;
+        var fp = K.fgPath(row);
         function fv(q) { return new V3(q.f - 50, Y + q.h, -zNear * q.b + q.zo); }
         var tipV = null, cPt = null;
         fp.pieces.forEach(function (pts, pi) {
@@ -358,6 +360,7 @@
           var g = E.x >= C.x ? 1 : -1;
           tube(new THREE.LineCurve3(C, new V3(E.x - g * CONE * 0.9, Y, z)));
           cone(E, new V3(g, 0, 0)); end = E;
+          split = parts[0].len / parts.reduce(function (s2, p2) { return s2 + p2.len; }, 0);   /* the catch: where the run starts */
         } else {
           var tip = row.fc != null ? E : C, d2 = tip.x >= A.x ? 1 : -1, span = Math.abs(tip.x - A.x);
           if (span < 1) { stub(tip, row.dir || 1); end = tip; }
@@ -371,9 +374,6 @@
         if (Math.abs(E.x - A.x) > CONE * 1.1) tube(new THREE.LineCurve3(A, new V3(E.x - d * CONE * 0.9, Y, z)));
         cone(E, new V3(d, 0, 0));
       }
-      /* split: the share of the path before a catch / interception (replay only). */
-      var tot = parts.reduce(function (s2, p2) { return s2 + p2.len; }, 0) || 1;
-      if (split == null && row.type === "air" && parts.length === 3 && parts[0].curve && parts[0].curve.type === "QuadraticBezierCurve3") split = parts[0].len / tot;
       if (row.ring) ring(end.clone().setY(Y));
       /* Replay-only pieces, built hidden so the still image never shows them. */
       function hide(ps) { ps.forEach(function (p) { if (p.mesh) p.mesh.visible = false; if (p.list) p.list.forEach(function (b) { b.visible = false; }); }); }
@@ -440,11 +440,11 @@
       startAt = new V3(sx, 0.2, FIELD_W / 2 - 0.5);
       var tb = spec.start.tb;
       if (tb && tb.row != null && rows[tb.row]) {
-        var tz = 0, tbg = rows[tb.row].grp, fx = wx(tb.from), dir = sx >= fx ? 1 : -1, len = Math.abs(sx - fx), dash = 1.4, gap = 1;
+        var tbg = rows[tb.row].grp, fx = wx(tb.from), dir = sx >= fx ? 1 : -1, len = Math.abs(sx - fx), dash = 1.4, gap = 1;
         var dm = new THREE.MeshBasicMaterial({ color: lin(0xffffff), transparent: true, opacity: 0.9 });
         for (var dd = 0; dd + dash <= len; dd += dash + gap) {
           var piece = new THREE.Mesh(new THREE.BoxGeometry(dash, 0.06, 0.35), dm);
-          piece.position.set(fx + dir * (dd + dash / 2), 0.06, tz); tbg.add(piece);
+          piece.position.set(fx + dir * (dd + dash / 2), 0.06, 0); tbg.add(piece);
         }
       }
     }
@@ -478,31 +478,26 @@
     }
     /* Long drives: a hint of ground behind the far sideline so plays slid past it still read, and the
        last usable depth before the info box. */
-    var cap = 0, mode = spec.laneMode;
-    if (mode === "off") {
-      var u0 = W / 360, yMin = 78 * u0, pv = new V3();
-      for (var dd2 = K.LANES; dd2 < 80; dd2 += 0.25) {
-        pv.set(0, Y, zNear - dd2 * STEP).project(cam);
-        if ((1 - pv.y) / 2 * H < yMin) break; cap = dd2;
-      }
-      /* Ground only as far back as plays can go, fading out toward the far end. */
-      var depthBack = Math.max(4, (-FIELD_W / 2) - (zNear - (cap + 1) * STEP)), gc = cvs(4, 64), gx = gc.getContext("2d"), gr = gx.createLinearGradient(0, 0, 0, 64);
-      gr.addColorStop(0, "rgba(43,93,41,0)"); gr.addColorStop(1, "rgba(43,93,41,0.55)"); gx.fillStyle = gr; gx.fillRect(0, 0, 4, 64);
-      var gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding;
-      var back = new THREE.Mesh(new THREE.PlaneGeometry(400, depthBack), new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false }));
-      back.rotation.x = -Math.PI / 2; back.position.set(0, -0.03, -FIELD_W / 2 - depthBack / 2); scene.add(back);
+    var cap = 0, u0 = W / 360, yMin = 78 * u0, pv = new V3();
+    for (var dd2 = K.LANES; dd2 < 80; dd2 += 0.25) {
+      pv.set(0, Y, zNear - dd2 * STEP).project(cam);
+      if ((1 - pv.y) / 2 * H < yMin) break; cap = dd2;
     }
-    function setSummary() { return null; }
-
+    /* Ground only as far back as plays can go, fading out toward the far end. */
+    var depthBack = Math.max(4, (-FIELD_W / 2) - (zNear - (cap + 1) * STEP)), gc = cvs(4, 64), gx = gc.getContext("2d"), gr = gx.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, "rgba(43,93,41,0)"); gr.addColorStop(1, "rgba(43,93,41,0.55)"); gx.fillStyle = gr; gx.fillRect(0, 0, 4, 64);
+    var gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding;
+    var back = new THREE.Mesh(new THREE.PlaneGeometry(400, depthBack), new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false }));
+    back.rotation.x = -Math.PI / 2; back.position.set(0, -0.03, -FIELD_W / 2 - depthBack / 2); scene.add(back);
     return {
-      cap: cap, setSummary: setSummary, shake: shake,
+      cap: cap, shake: shake,
       hurtFrame: hurtFrame,
       scene: scene, cam: cam, rows: rows, reveal: reveal, tipAt: tipAt, ball: ball, ltgM: ltgM, wx: wx, setLines: setLines, startAt: startAt, startLabel: spec.start && spec.start.label,
       laneGap: STEP,
-      /* Put play k on its lane (depth 0 = nearest); returns how visible it is (fades past the far lane). */
+      /* Put play k on its lane (depth 0 = nearest) with its visibility (from K.laneState). */
       place: function (k, depth, alpha) {
-        var r = rows[k], a = alpha != null ? alpha : K.laneAlpha(depth); r.z = zNear - depth * STEP; r.alpha = a;
-        r.grp.position.z = r.z; r.grp.visible = a > 0; return a;
+        var r = rows[k]; r.z = zNear - depth * STEP; r.alpha = alpha;
+        r.grp.position.z = r.z; r.grp.visible = alpha > 0; return alpha;
       },
       /* A play's local point (built at z = 0) where it is now. */
       world: function (k, v) { return v.clone().setZ(v.z + rows[k].z); },
@@ -524,46 +519,49 @@
   }
 
   function render(spec) {
-    var key = JSON.stringify(spec) + (window.Players ? "|pf" + window.Players.ver() : "");   /* a photo that arrives later makes a new picture */
+    /* A photo that arrives later, or a switch between light and dark, makes a new picture. */
+    var key = JSON.stringify(spec) + (window.Players ? "|pf" + window.Players.ver() : "") + (K.dark() ? "|dk" : "|lt");
     if (cache[key]) return cache[key];
     var W = Math.round(spec.width), H = Math.round(spec.height), r = renderer();
+    if (isLost(r)) throw new Error("3D context lost");
     r.setPixelRatio(1); r.setSize(W, H, false);
     var B = build(spec, W, H, r.capabilities.getMaxAnisotropy());
     var nR = B.rows.length;
     B.rows.forEach(function (row, k) {
-      if (spec.laneMode) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); }
-      else B.place(k, nR - 1 - k);
+      var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha);
       B.reveal(row, 1);
       if (row.alpha > 0 && row.alpha < 1) row.mats.forEach(function (m) { m.transparent = true; m.opacity = row.alpha; m.needsUpdate = true; });
     });
-    var sumLabel = B.setSummary(K.summaryState(spec, nR - 1, 1));
-    /* Drive in progress: earlier plays stay dimmed exactly as the animation leaves them. */
-    /* spec.focus: one play picked by tapping its lane; every other play is dimmed. */
     /* Offsetting fouls: only the ghost of the snap is drawn (faint). */
     B.rows.forEach(function (row, k) {
       if (!row.ghost || !spec.rows[k].ghostOnly || !(row.alpha > 0)) return;
       B.reveal(row.ghost, 1); if (row.ghost.solid) row.ghost.solid.mesh.visible = false;
       row.ghost.mats.forEach(function (m) { m.transparent = true; m.opacity = 0.4 * row.alpha; m.needsUpdate = true; });
     });
+    /* Drive in progress: earlier plays stay dimmed exactly as the animation leaves them.
+       spec.focus: one play picked by tapping its lane; every other play is dimmed.
+       Either way a lane keeps its fade (row.alpha), like the replay and the flat chart. */
     var hasFocus = spec.focus != null && spec.focus >= 0;
     if (spec.dimFrom > 0 || hasFocus) {
       var grey = new THREE.Color(0x8d968f).convertSRGBToLinear(), dim = 0.85;
       B.rows.forEach(function (row, k) {
         if (hasFocus ? K.inFocus(spec, k) : k >= spec.dimFrom) return;
         row.mats.concat(row.ghost ? row.ghost.mats : []).forEach(function (m) {
-          m.transparent = true; m.opacity = (hasFocus ? 0.3 : 1 - 0.5 * dim) * (row.ghost && row.ghost.mats.indexOf(m) >= 0 ? 0.4 : 1);
+          m.transparent = true; m.opacity = (hasFocus ? 0.3 : 1 - 0.5 * dim) * (row.ghost && row.ghost.mats.indexOf(m) >= 0 ? 0.4 : 1) * row.alpha;
           m.color.lerp(grey, (hasFocus ? 0.6 : 0.35) * dim); m.emissive.multiplyScalar(1 - 0.6 * dim); m.needsUpdate = true;
         });
       });
     }
-    B.setLines(spec.los, spec.ltg);
+    B.setLines(spec.ltg);
     r.render(B.scene, B.cam);
+    /* A context lost during the draw leaves a black picture: never keep or show it. */
+    if (isLost(r)) { B.dispose(); throw new Error("3D context lost"); }
     var out = cvs(W, H), o = out.getContext("2d");
     o.drawImage(r.domElement, 0, 0);
-    var ci = spec.callout ? spec.callout.row : -1;
-    drawOverlay(o, W, H, B, B.rows.map(function (x, k) { return B.labelOf(k); }).filter(Boolean).concat(sumLabel ? [sumLabel] : []), spec.callout, null);
+    drawOverlay(o, W, H, B, B.rows.map(function (x, k) { return B.labelOf(k); }).filter(Boolean), spec.callout, null);
     B.dispose();
     var url = out.toDataURL("image/jpeg", 0.9);
+    if (!K.fontsReady()) return url;   /* drawn in a fallback font: not kept, redrawn when the fonts arrive */
     var keys = Object.keys(cache); if (keys.length > 20) delete cache[keys[0]];
     cache[key] = url;
     return url;
@@ -573,10 +571,7 @@
      so a tap can be matched to a lane. */
   function hits(spec) {
     var W = Math.round(spec.width), H = Math.round(spec.height), B = build(spec, W, H, 1), nR = B.rows.length, out = [];
-    B.rows.forEach(function (row, k) {
-      if (spec.laneMode) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); }
-      else B.place(k, nR - 1 - k);
-    });
+    B.rows.forEach(function (row, k) { var ls = K.laneState(spec, k, nR - 1, 1, B.cap); B.place(k, ls.depth, ls.alpha); });
     B.cam.updateMatrixWorld(); B.cam.updateProjectionMatrix && B.cam.updateProjectionMatrix();
     B.rows.forEach(function (row, k) {
       if (!(row.alpha > 0)) { out.push(null); return; }
@@ -640,9 +635,7 @@
       segs.forEach(function (sg, k) {
         var row = B.rows[k], f = k < cur ? 1 : k === cur ? fracOf(sg, t) : 0;
         /* Earlier plays slide one lane back as each new play is spotted. */
-        var la;
-        if (spec.laneMode) { var ls = K.laneState(spec, k, cur, K.slideE(segs, cur, t), B.cap); la = B.place(k, ls.depth, ls.alpha); }
-        else la = B.place(k, K.laneDepth(segs, k, cur, t));
+        var ls = K.laneState(spec, k, cur, K.slideE(segs, cur, t), B.cap), la = B.place(k, ls.depth, ls.alpha);
         if (k > cur) row.grp.visible = false;   /* not played yet */
         B.reveal(row, f);
         var dim = K.dimOf(segs, k, cur, t, undim);
@@ -691,7 +684,7 @@
       });
       /* Line to gain glides to the new spot during the pre-snap beat. */
       var L = B.ltgM;
-      if (outro) { B.setLines(spec.los, spec.ltg); }
+      if (outro) { B.setLines(spec.ltg); }
       else if (g) {
         var to = ltgAt(cur), from = g.cont ? to : ltgAt(cur - 1);
         if (to == null) L.visible = false;
@@ -747,19 +740,18 @@
         var side = s.fe >= 50 ? 1 : 0, env = ramp(t, g.end, 80) * (1 - ramp(t, g.end + 300, 160));
         if (env > 0) { var pl = tints[side]; pl.visible = true; pl.material.color.set(s.scoreColor || s.color).convertSRGBToLinear(); pl.material.opacity = 0.25 * env; }
       }
-      var sumLabel = B.setSummary(K.summaryState(spec, cur, K.slideE(segs, cur, t)));
       r.render(B.scene, B.cam);
-      drawState(t, cur, g, s, outro, sumLabel);
+      drawState(t, cur, g, s, outro);
     }
 
-    function drawState(t, cur, g, s, outro, sumLabel) {
+    function drawState(t, cur, g, s, outro) {
       o.clearRect(0, 0, W, H);
       var st = K.overlayState(t, cur, g, s, outro, segs, spec,
         function (k) { return B.labelOf(k); },
         function (k, sg) { var e = B.rows[k]; return B.world(k, e.chipPt ? e.chipPt : (sg.type === "dot" ? e.A : e.end).clone().setY(1.4)); });
       /* Doink: a starburst where the ball hit the upright. */
       if (g && g.contact != null && B.rows[cur].contact && !outro) { var cp = B.scr(B.world(cur, B.rows[cur].contact), W, H), bm = 24 * u; K.drawBurst(o, clamp(cp[0], bm, W - bm), cp[1], u, ramp(t, g.contact, 360)); }
-      drawOverlay(o, W, H, B, sumLabel ? st.labels.concat([sumLabel]) : st.labels, st.co, null, st.fx);
+      drawOverlay(o, W, H, B, st.labels, st.co, null, st.fx);
     }
 
     var raf = 0, stopped = false, done = false, start = null, now = 0;
@@ -793,5 +785,5 @@
     };
   }
 
-  window.Chart3D = { render: render, replay: replay, hits: hits, ready: function () { return fontsReady; }, onReady: null };
+  window.Chart3D = { render: render, replay: replay, hits: hits, onReady: null };
 })();
