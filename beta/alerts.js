@@ -13,7 +13,7 @@
    had the ball, which is where ESPN files that play). */
 var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:false,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null};
 /* Timings, in ms. The hold window and the live-animation margins run at game speed in a simulation. */
-var POLL_MS=15000;              /* the scoreboard is read every 15 s */
+var DOCK_POLL_MS=15000;         /* the scoreboard is read every 15 s (own name: all page scripts share one global scope) */
 var TICK_MS=1000;               /* the dock and the alert queue are checked every second */
 var HOLD_BEFORE_MS=8000;        /* an alert is held from this long before a play shows (its snap is coming) ... */
 var HOLD_AFTER_MS=2800;         /* ... until this long after (its result has settled) */
@@ -508,5 +508,5 @@ $("dongView").addEventListener("click",function(e){if(e.target===this)dongClose(
 (function(){var mo=new MutationObserver(function(){document.documentElement.classList.toggle("lock",!$("dongView").hidden||!$("scrim").hidden)});
   ["dongView","scrim"].forEach(function(id){mo.observe($(id),{attributes:true,attributeFilter:["hidden"]})})})();
 setInterval(dongTick,TICK_MS);
-setInterval(dongPollLive,POLL_MS);
+setInterval(dongPollLive,DOCK_POLL_MS);
 

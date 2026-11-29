@@ -22,6 +22,13 @@ function checks() {
   ok('A suffix is read whole: Kenneth Walker III', badgesFor(['Kenneth Walker III up the middle'], P, TC).map(b => b.t).join() === 'Kenneth Walker III', badgesFor(['Kenneth Walker III up the middle'], P, TC).map(b => b.t).join());
   ok('A name right after a capitalised word: TOUCHDOWN Caleb Williams', ids('12 yards TOUCHDOWN Caleb Williams kneels') === '1', ids('12 yards TOUCHDOWN Caleb Williams kneels'));
   ok('The same player named twice gets one plate', ids('C.Williams scrambles. Caleb Williams slides') === '1', ids('C.Williams scrambles. Caleb Williams slides'));
+  /* Two-initial first names and suffixes: a roster name is found by every form ESPN writes (spec player-photos). */
+  const keysOk = (n, want) => want.every(k => PlayText.nameKeys(n).includes(k));
+  ok('Roster "J.J. McCarthy" is found as J.J. McCarthy and J.McCarthy', keysOk('J.J. McCarthy', ['jjmccarthy', 'jmccarthy']), PlayText.nameKeys('J.J. McCarthy').join(','));
+  ok('Roster "K.Walker III" is found with and without the suffix', keysOk('K.Walker III', ['kwalkeriii', 'kwalker']), PlayText.nameKeys('K.Walker III').join(','));
+  PlayText.nameKeys('J.J. McCarthy').forEach(k => add(k, 'min', '9', '10'));
+  ok('Play text "J.McCarthy pass" gets J.J. McCarthy\'s plate', ids('J.McCarthy pass short right to J.Jefferson for 8 yards') === '10', ids('J.McCarthy pass short right to J.Jefferson for 8 yards'));
+  ok('Play text "J.J. McCarthy pass" gets his plate too', ids('J.J. McCarthy pass short right for 8 yards') === '10', ids('J.J. McCarthy pass short right for 8 yards'));
   ok('An ambiguous name gets no plate', ids('J.Smith right end for 3 yards') === '', ids('J.Smith right end for 3 yards'));
 
   /* Fourth downs. */

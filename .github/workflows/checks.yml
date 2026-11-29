@@ -62,6 +62,12 @@ jobs:
       - name: Rules check (lab, if there is one)
         if: always()
         run: if [ -d lab ]; then node tests/rules.js lab; else echo "No lab"; fi
+      - name: Load check (production)
+        if: always()
+        run: node tests/load.js
+      - name: Load check (beta)
+        if: always()
+        run: node tests/load.js beta
       - name: UI check (production)
         if: always()
         run: node tests/ui.js

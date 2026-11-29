@@ -1,0 +1,53 @@
+/* Load check: the page doesn't hammer ESPN, and no two page scripts declare the same global name
+   (all page scripts share one global scope, so a second `var X` silently overwrites the first).
+   node tests/load.js            checks the root files
+   node tests/load.js beta|lab   checks the beta/ or lab/ folder instead
+   Needs the repo served on :8765 (python3 -m http.server 8765). Exits with code 1 if any check fails. */
+const fs = require('fs'), path = require('path');
+const B = require('./browser.js');
+const SUB = B.folder(), DIR = path.join(__dirname, '..', SUB);
+const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures.json'), 'utf8'));
+
+/* Top-level names per page script: lines that start at column 0 with var/let/const/function. The page keeps
+   its top-level declarations unindented, so this is enough without a JavaScript parser. */
+function globalsOf(src) {
+  const out = [];
+  src.split('\n').forEach(l => {
+    let m = /^function\s+([A-Za-z_$][\w$]*)/.exec(l); if (m) { out.push(m[1]); return; }
+    m = /^(?:var|let|const)\s+(.*)$/.exec(l); if (!m) return;
+    /* "var a=1, b={x:1,y:2}, c": take the names before "=" at bracket depth 0 */
+    let depth = 0, cur = '', parts = [];
+    for (const ch of m[1]) { if ('([{'.includes(ch)) depth++; else if (')]}'.includes(ch)) depth--; if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; } else if (ch === ';' && depth === 0) break; else cur += ch; }
+    parts.push(cur);
+    parts.forEach(p => { const n = /^\s*([A-Za-z_$][\w$]*)/.exec(p); if (n) out.push(n[1]); });
+  });
+  return out;
+}
+
+(async () => {
+  const res = [];
+  const html = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
+  const files = [...html.matchAll(/<script src="([\w.-]+\.js)\?/g)].map(m => m[1]);
+  if (fs.existsSync(path.join(DIR, 'chart3d.js'))) files.push('chart3d.js');   /* loaded later by main.js */
+  const seen = {};
+  files.forEach(f => globalsOf(fs.readFileSync(path.join(DIR, f), 'utf8')).forEach(n => (seen[n] = seen[n] || []).push(f)));
+  const dup = Object.keys(seen).filter(n => seen[n].length > 1);
+  res.push(['No two page scripts declare the same global name', !dup.length, dup.map(n => n + ' (' + seen[n].join(', ') + ')').join('; ')]);
+
+  /* A live game open for 4 s: the game summary is read once on opening and then every few seconds, never in a loop. */
+  const fx = FX.find(f => f.type === 'pass_td'), id = fx.game.header.id, sum = JSON.parse(JSON.stringify(fx.game));
+  sum.header.competitions[0].status = { period: 3, displayClock: '8:42', type: { state: 'in', name: 'STATUS_IN_PROGRESS', shortDetail: '8:42 - 3rd' } };
+  let summaries = 0, boards = 0;
+  const b = await B.launch(), pg = await B.open(b, { espn: u => { if (/summary/.test(u)) { summaries++; return sum; } boards++; return B.EMPTY_SB; } });
+  await pg.goto(B.pageUrl(SUB, '#g-' + id));
+  await pg.waitForTimeout(4000);
+  res.push(['A live game open for 4 s reads its summary at most 3 times', summaries <= 3, summaries + ' summary requests']);
+  res.push(['…and the scoreboard at most 4 times', boards <= 4, boards + ' scoreboard requests']);
+  /* Offline: errors are retried calmly, not in a loop. */
+  summaries = 0;
+  await pg.route('https://site.api.espn.com/**', r => { summaries++; r.abort(); });
+  await pg.waitForTimeout(4000);
+  res.push(['Offline, a failing feed is retried at most twice in 4 s', summaries <= 2, summaries + ' tries']);
+  await b.close();
+  process.exitCode = B.report('load', res, pg.errors, SUB) ? 1 : 0;
+})();

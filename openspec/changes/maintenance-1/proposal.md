@@ -2,7 +2,7 @@
 
 ## Why
 
-Running note for the next go-live: one line per beta change. Finished into a proper proposal at go-live.
+Work through the whole maintenance backlog from the 29 Nov full code review, so the code is easier and safer to change. The owner wants maintainable code, old and new.
 
 ## What Changes
 
@@ -14,7 +14,7 @@ Running note for the next go-live: one line per beta change. Finished into a pro
   - M-004, M-018, M-019, M-025: no heavy work every second when nothing changed; no repeated summary downloads after extra points; photos downloaded once; week picker loads at most 3 weeks at a time.
   - M-021, M-022, M-023, M-024, M-030: game-list spoiler decisions in small tested functions; shared team-colour picker; settings no longer reach into alerts.
   - M-026, M-027: shared files (crews, rosters, sounds) found one way (rootUrl) with guards in the scripts; checks share one browser setup; the UI check waits for animations instead of fixed pauses.
-  - Checks grew: delay 51, rules 48.
+  - Checks grew: delay 51, rules 52, and a new load check (no duplicate global names; ESPN not hammered with a game open or offline). It was added after the go-live review found a name clash that made beta ask ESPN hundreds of times a second (fixed).
 - Fix (29 Nov): players with a two-initial first name ("J.J. McCarthy", "C.J. Stroud", "A.J. Brown") and players with a suffix ("K.Walker III") now get their number plate and photo; the box score and roster write them differently from the play text ("J.McCarthy"). Owner reported J.McCarthy missing. Rules check test for it is ready but held back until go-live (it would fail on production until then).
 
 ## Capabilities

@@ -37,6 +37,7 @@ var PlayText=(function(){
   /* Names as ESPN writes them: short ("M.Stafford", "A.St. Brown") or, on some plays (often scores), full
      ("Caleb Williams", "Amon-Ra St. Brown", "DJ Moore", "Ja'Marr Chase"), looked up as first initial + last name. */
   var SHORT_NAME=/\b[A-Z][a-z]?\.(?:St\. )?[A-Z][A-Za-z'\-]+/g;
+  var TWO_INITIAL_NAME=/\b[A-Z]\.\s?[A-Z]\.\s?(?:St\. )?[A-Z][A-Za-z'\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?/g;   /* "J.J. McCarthy" as written in play text */
   var FULL_NAME=/\b([A-Z][A-Za-z'’]+(?:-[A-Z][A-Za-z]+)?)\s+((?:St\. )?[A-Z][A-Za-z'’\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?)/g;
   /* A name's suffix, left out when a full name is looked up. */
   var SUFFIX=/ (Jr\.|Sr\.|III|II|IV)$/;
@@ -60,6 +61,7 @@ var PlayText=(function(){
      that aren't players ("TOUCHDOWN Caleb") are found too: callers keep only keys they know. */
   function namesIn(l){
     var hits=[], m;
+    TWO_INITIAL_NAME.lastIndex=0; while((m=TWO_INITIAL_NAME.exec(l)))hits.push({i:m.index,t:m[0],k:nameKey(m[0].replace(SUFFIX,""))});
     SHORT_NAME.lastIndex=0; while((m=SHORT_NAME.exec(l)))hits.push({i:m.index,t:m[0],k:nameKey(m[0])});
     FULL_NAME.lastIndex=0;
     while((m=FULL_NAME.exec(l))){
