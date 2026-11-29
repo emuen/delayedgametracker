@@ -395,7 +395,7 @@ var ROSTER={};   /* team id -> {key: {j: jersey, id: player id}} from the team r
 function rosterLoad(id){
   if(!id||ROSTER[id])return; ROSTER[id]={};
   getJSON(API+"/teams/"+id+"/roster").then(function(x){
-    var m={}, add=function(a){if(a&&a.jersey&&(a.shortName||a.displayName)){var k=PlayText.nameKey(a.shortName||a.displayName);m[k]=m[k]&&m[k].id!==String(a.id)?"?":{j:a.jersey,id:String(a.id||"")}}};
+    var m={}, add=function(a){if(a&&a.jersey&&(a.shortName||a.displayName)){PlayText.nameKeys(a.shortName||a.displayName).forEach(function(k){m[k]=m[k]&&m[k].id!==String(a.id)?"?":{j:a.jersey,id:String(a.id||"")}})}};
     (x.athletes||[]).forEach(function(g){if(g&&g.items)g.items.forEach(add);else add(g)});
     ROSTER[id]=m; if(S.view==="game"){S.keys.drives=null;render()}
   }).catch(function(){var failed=ROSTER[id];setTimeout(function(){if(ROSTER[id]===failed)delete ROSTER[id]},30000)});   /* e.g. a weak signal: the next render after 30 s tries again */
@@ -406,7 +406,7 @@ function loadRosters(T){[T.away,T.home].forEach(function(t){if(t)rosterLoad(t.id
 function playersOf(j,T){
   var out={}, put=function(team,k,jersey,id){if(!k||!jersey)return;var l=out[k]=out[k]||[];if(!l.some(function(x){return x.team===team&&x.jersey===String(jersey)}))l.push({team:team,jersey:String(jersey),id:String(id||"")})};
   ((j&&j.boxscore||{}).players||[]).forEach(function(tb){var tid=String((tb.team||{}).id||"");
-    (tb.statistics||[]).forEach(function(st){(st.athletes||[]).forEach(function(a){var at=a.athlete||{};put(tid,PlayText.nameKey(at.shortName||at.displayName),at.jersey,at.id)})})});
+    (tb.statistics||[]).forEach(function(st){(st.athletes||[]).forEach(function(a){var at=a.athlete||{};PlayText.nameKeys(at.shortName||at.displayName).forEach(function(k){put(tid,k,at.jersey,at.id)})})})});
   [T.away,T.home].forEach(function(t){if(!t)return;var m=ROSTER[t.id]||{};Object.keys(m).forEach(function(k){if(m[k]!=="?"&&!out[k])put(t.id,k,m[k].j,m[k].id)})});
   return out;
 }

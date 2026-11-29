@@ -4,6 +4,7 @@
 
    PlayText.SPOT, .STOP           pattern pieces: a spot ("NE 30", the 50), where a carrier was stopped
    PlayText.nameKey(name)         "A.St. Brown" -> "astbrown", for looking names up
+   PlayText.nameKeys(name)        all keys a box-score/roster name is found by ("J.J. McCarthy" -> ["jjmccarthy","jmccarthy"])
    PlayText.namesIn(line)         every player name in a line, short or full, in reading order
    PlayText.tidy(raw)             the play without formations, tacklers, legalese; PAT / 2-pt / fumbles said briefly
    PlayText.intOf(text)           an interception: who, where, the play before it, the return
@@ -46,6 +47,15 @@ var PlayText=(function(){
   var NM="([A-Z][a-z]{0,2}\\.\\s?(?:St\\. )?[A-Z][A-Za-z'\\-]+(?: (?:Jr|Sr|II|III|IV)\\.?)?)";
 
   function nameKey(n){return String(n||"").toLowerCase().replace(/[^a-z]/g,"")}
+  /* A first name written as two initials ("J.J. McCarthy", "C.J. Stroud", "A.J. Brown"). */
+  var TWO_INITIALS=/^([A-Z])\.\s?[A-Z]\.\s*(\S.*)$/;
+  /* Every key a box-score or roster name can be named by in play text: as given, without a suffix, and with
+     a two-initial first name cut to one, since the play text writes "J.McCarthy" for "J.J. McCarthy". */
+  function nameKeys(n){
+    n=String(n||""); var out=[], add=function(x){var k=nameKey(x);if(k&&out.indexOf(k)<0)out.push(k)};
+    [n,n.replace(SUFFIX,"")].forEach(function(x){add(x);var m=TWO_INITIALS.exec(x);if(m)add(m[1]+m[2])});
+    return out;
+  }
   /* Every name in a line as {i: where, t: as written, k: lookup key}, in reading order. Capitalised words
      that aren't players ("TOUCHDOWN Caleb") are found too: callers keep only keys they know. */
   function namesIn(l){
@@ -63,7 +73,7 @@ var PlayText=(function(){
     var known={};
     ((j&&j.boxscore||{}).players||[]).forEach(function(tb){(tb.statistics||[]).forEach(function(st){(st.athletes||[]).forEach(function(a){
       var n=String((a.athlete||{}).shortName||(a.athlete||{}).displayName||"");
-      [n,n.replace(SUFFIX,"")].forEach(function(x){var k=nameKey(x);if(k)known[k]=true});
+      nameKeys(n).forEach(function(k){known[k]=true});
     })})});
     return known;
   }
@@ -262,7 +272,7 @@ var PlayText=(function(){
     if((mm=t.match(CARRY_BY))||(mm=t.match(CARRY_NO_GAIN))){var c=pl(mm[1]); c.car++; c.ry+=mm[2]==="no gain"?0:+mm[2]; if(td)c.td++}
   }
 
-  return {SPOT:SPOT, STOP:STOP, nameKey:nameKey, namesIn:namesIn, boxNames:boxNames, shortNames:shortNames, noParens:noParens,
+  return {SPOT:SPOT, STOP:STOP, nameKey:nameKey, nameKeys:nameKeys, namesIn:namesIn, boxNames:boxNames, shortNames:shortNames, noParens:noParens,
     tidy:tidy, intOf:intOf, keptFumble:keptFumble, retSuffix:retSuffix, yardsAfter:yardsAfter, firstCarry:firstCarry,
     scoreDetail:scoreDetail, driveStory:driveStory};
 })();

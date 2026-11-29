@@ -15,6 +15,7 @@ Running note for the next go-live: one line per beta change. Finished into a pro
   - M-021, M-022, M-023, M-024, M-030: game-list spoiler decisions in small tested functions; shared team-colour picker; settings no longer reach into alerts.
   - M-026, M-027: shared files (crews, rosters, sounds) found one way (rootUrl) with guards in the scripts; checks share one browser setup; the UI check waits for animations instead of fixed pauses.
   - Checks grew: delay 51, rules 48.
+- Fix (29 Nov): players with a two-initial first name ("J.J. McCarthy", "C.J. Stroud", "A.J. Brown") and players with a suffix ("K.Walker III") now get their number plate and photo; the box score and roster write them differently from the play text ("J.McCarthy"). Owner reported J.McCarthy missing. Rules check test for it is ready but held back until go-live (it would fail on production until then).
 
 ## Capabilities
 
