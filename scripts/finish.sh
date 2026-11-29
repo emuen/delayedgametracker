@@ -1,0 +1,31 @@
+#!/bin/sh
+# Last step of going live: refuses to finish unless the independent review is recorded and every
+# finding has an outcome. Then saves the new "known good" and archives the change.
+# Usage: ./scripts/finish.sh <change-name>     (commit and push afterwards; see CLAUDE.md)
+cd "$(dirname "$0")/.."
+name="$1"
+dir="openspec/changes/$name"
+review="$dir/review.md"
+[ -n "$name" ] && [ -d "$dir" ] || { echo "No change called '$name' in openspec/changes/"; exit 1; }
+[ -f "$review" ] || { echo "Stopped: no review record ($review). Run the golive-reviewer agent first."; exit 1; }
+grep -q '^Reviewed: ' "$review" || { echo "Stopped: $review has no 'Reviewed:' line."; exit 1; }
+findings=$(grep -c '^### ' "$review")
+outcomes=$(grep -c '^- Outcome: ' "$review")
+open=$(grep -c '^- Outcome: open' "$review")
+if [ "$findings" -ne "$outcomes" ]; then echo "Stopped: $findings findings but $outcomes outcomes in $review."; exit 1; fi
+if [ "$open" -ne 0 ]; then echo "Stopped: $open finding(s) still open in $review."; grep -B4 '^- Outcome: open' "$review" | grep '^### '; exit 1; fi
+OPENSPEC_TELEMETRY=0 openspec validate "$name" --strict || exit 1
+
+started=""
+if ! curl -s -o /dev/null http://localhost:8765/index.html; then
+  python3 -m http.server 8765 >/dev/null 2>&1 &
+  started=$!
+  sleep 1
+fi
+mkdir -p tests/out
+node tests/run.js --accept > tests/out/finish-play.txt 2>&1; ok=$?
+tail -n 2 tests/out/finish-play.txt
+[ -n "$started" ] && kill "$started"
+[ "$ok" -eq 0 ] || exit 1
+OPENSPEC_TELEMETRY=0 openspec archive "$name" -y | tail -n 3
+echo "Review: $findings finding(s), all closed. Now commit the root files, tests/golden.json and openspec/, and push."
