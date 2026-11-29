@@ -21,6 +21,7 @@ for i, p in enumerate(parts):
     parts[i] = re.sub(r'(?m)^- Outcome: open', '- Outcome: backlog ' + mid, p)
     moved += 1
 if moved:
+    if '\n## Done' not in back: sys.exit('backlog.md has no "## Done" heading; nothing moved')
     back = back.replace('\n## Done', '\n' + '\n'.join(items) + '\n## Done', 1)
     open(bl, 'w').write(back); open(rev, 'w').write(''.join(parts))
 print('%d craft finding(s) moved to the maintenance backlog' % moved)
