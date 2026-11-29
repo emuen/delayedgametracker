@@ -267,7 +267,9 @@ function fieldChart3D(L,specOnly){
     var rt=cleanText(ftext(raw)).replace(/\s*\([^)]*\)/g,""), i=rt.search(/\bFUMBLES\b/), recs=[], m, re=/\bFUMBLES\b[^.]*?recovered by ([A-Z]{2,4})-/gi;
     if(i<0||!retTeam)return null;
     while((m=re.exec(rt)))recs.push(ab2(m[1]));
-    if(!recs.length||recs.some(function(x){return x!==ab2(retTeam)}))return null;
+    /* The fumbler falling on it himself, or the ball going out of bounds, also leaves it with the returning team. */
+    var selfRec=/\bFUMBLES\b[^.]*?(?:and recovers|ball out of bounds)/i.test(rt);
+    if((!recs.length&&!selfRec)||recs.some(function(x){return x!==ab2(retTeam)}))return null;
     var extra=0, re2=new RegExp("\\.\\s+\\S+ (?:(?:to|pushed ob at|ran ob at) "+SP+" )?for (-?\\d+) yards?","g"), mm, after=rt.slice(i);
     while((mm=re2.exec(after)))extra+=+mm[1];
     return {extra:extra};

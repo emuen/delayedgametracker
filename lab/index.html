@@ -50,7 +50,6 @@ img,svg,canvas{max-width:100%}
 .mid{text-align:center;min-width:0;padding-top:26px}
 #mid{font:800 24px/1.1 var(--display);letter-spacing:.03em}
 #mid small{display:block;font:500 12px var(--body);color:var(--muted);letter-spacing:0;margin-top:2px}
-/* Down and distance under the clock: no longer shown (the info box covers it). render.js still fills it. */
 .dial{display:grid;gap:6px}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;touch-action:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;max-height:88vh;overflow-y:auto;
@@ -321,7 +320,6 @@ body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .optbtn{width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;min-height:44px}
 .optbtn .go{font-size:13px;font-weight:600;color:var(--fg);white-space:nowrap}
 .linkbtn{min-height:44px;border:0;background:none;padding:0;color:var(--fg);font-weight:600;font-size:13px;cursor:pointer;justify-self:start}
-/* The game you're watching stays pinned at the top of any replay over it */
 .dlist .msg{color:var(--muted);text-align:center;padding:18px 8px}
 .dlist{list-style:none;margin:0;padding:0 max(10px,env(safe-area-inset-left,0px));max-height:70vh;overflow:auto}
 .dlist li{margin:0 0 8px}
@@ -456,12 +454,12 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   </div>
 </div></div>
 
-<script src="drivecore.js?v=18port"></script>
+<script src="drivecore.js?v=18portu"></script>
 <script src="chart2d.js?v=18gr"></script>
 <script src="core.js?v=5r"></script>
 <script src="feed.js?v=13rs"></script>
 <script src="render.js?v=7pgrs"></script>
-<script src="chartspec.js?v=9pgrt"></script>
+<script src="chartspec.js?v=9pgrtu"></script>
 <script src="drivecard.js?v=3r"></script>
 <script src="stats.js?v=2r"></script>
 <script src="games.js?v=20rs"></script>

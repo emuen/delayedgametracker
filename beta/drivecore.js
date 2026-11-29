@@ -322,10 +322,14 @@
       o.fillText(c.text, fw / 2, cm);
       o.restore();
     });
-    var b = fx.banner;
+  }
+  /* The result banner (TD, turnover). Drawn after the info box, and pushed below it when the box has grown
+     taller than usual, so the box never hides it. */
+  function drawBanner(o, W, H, B, b, u, boxBottom) {
     if (b && b.a > 0 && b.s > 0) {
-      var bfs = (b.size || 34) * u;
-      o.save(); o.globalAlpha = b.a; o.translate(W / 2, H * (B.bannerY || 0.385)); o.scale(b.s * (B.bannerScale || 1), b.s * (B.bannerScale || 1)); o.rotate(-0.03);
+      var bfs = (b.size || 34) * u, sc0 = b.s * (B.bannerScale || 1), y0 = H * (B.bannerY || 0.385);
+      y0 = Math.max(y0, (boxBottom || 0) + bfs * 1.25 * sc0 / 2 + 6 * u);
+      o.save(); o.globalAlpha = b.a; o.translate(W / 2, y0); o.scale(b.s * (B.bannerScale || 1), b.s * (B.bannerScale || 1)); o.rotate(-0.03);
       o.font = "italic 800 " + Math.round(bfs) + "px " + DISPLAY;
       var bw = o.measureText(b.text).width + bfs * 1.2, bh = bfs * 1.25;
       o.shadowColor = "rgba(0,0,0,0.35)"; o.shadowBlur = 10 * u; o.shadowOffsetY = 3 * u;
@@ -394,7 +398,7 @@
       o.fill(); o.fillStyle = "#fff"; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(B.startLabel, sx0 + sw / 2, sp[1] - sh / 2 + capMid(o)); o.textBaseline = "middle";
     }
     if (fx) drawFx(o, W, H, B, fx, u, scr);
-    if (!callout) return;
+    if (!callout) { if (fx) drawBanner(o, W, H, B, fx.banner, u, 0); return; }
     /* The info box always sits in the same place, across the top. */
     var DKM = dark(), c = callout, pad = 8 * u, lh = 14 * u, TEXT = fx && c.muted ? (DKM ? "#8d96a1" : "#8b958e") : (DKM ? "#d7dce2" : "#3c463f");
     /* Highlighted words are bold in the normal text colour (same as the still picture). */
@@ -454,6 +458,7 @@
     o.fillStyle = DKM ? "#2a3039" : "#fff"; o.beginPath();
     if (o.roundRect) o.roundRect(bx, by, bw, bh, 5 * u); else o.rect(bx, by, bw, bh);
     o.fill(); o.restore();
+    if (fx) drawBanner(o, W, H, B, fx.banner, u, by + bh);
     /* Head line: the situation (with cards, the note has its own line below). */
     var FHD = "700 " + Math.round(11.5 * u) + "px " + BODY, FNT = "600 " + Math.round(10.5 * u) + "px " + BODY;
     var hx = bx + pad, hy = by + pad + lh / 2 - 2 * u, hAvail = bw - pad * 2;

@@ -9,7 +9,8 @@ review="$dir/review.md"
 [ -n "$name" ] && [ -d "$dir" ] || { echo "No change called '$name' in openspec/changes/"; exit 1; }
 [ -f "$review" ] || { echo "Stopped: no review record ($review). Run the golive-reviewer agent first."; exit 1; }
 grep -q '^Reviewed: ' "$review" || { echo "Stopped: $review has no 'Reviewed:' line."; exit 1; }
-python3 scripts/backlog.py "$review" "go-live $name" || exit 1   # craft findings never block: they go to the backlog
+# craft findings never block: they go to the backlog (from every review round)
+for r in "$dir"/review*.md; do python3 scripts/backlog.py "$r" "go-live $name ($(basename "$r" .md))" || exit 1; done
 findings=$(grep -c '^### ' "$review")
 outcomes=$(grep -c '^- Outcome: ' "$review")
 open=$(grep -c '^- Outcome: open' "$review")
