@@ -12,7 +12,7 @@
    Players.face(p, opts)        HTML for a framed headshot with the jersey number on a plate at the bottom.
                                 opts: {size: shown size in css px (default 44; the photo file is the same at any size), num: override, bg/ink: plate colours (team colours)} */
 var Players=(function(){
-  var SRC=/\/(beta|lab)\/[^\/]*$/.test(location.pathname)?"../players.json":"players.json";   /* one shared file in the site root */
+  var SRC=rootUrl("players.json");   /* one shared file in the site root (core.js) */
   var IMG="https://static.www.nfl.com/image/", D=null, byName={}, waiting=[], loading=false, fails=0, retryAt=0;
   function key(n){return String(n||"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,"").replace(/[^a-z]/g,"")}
   function shortOf(full){var w=String(full||"").replace(/\s+(Jr|Sr|II|III|IV)\.?$/,"").split(/\s+/);return w.length>1?w[0][0]+"."+w.slice(1).join(" "):full}

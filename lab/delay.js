@@ -11,7 +11,9 @@
      Delay.newestDue(list, now) the newest saved snapshot ({t, ...}, oldest first) that may show
      Delay.waitMs(t, now)       how long until something received at t may show
    Plays, their text, a game's early state, Final, and the feed lag are built on these below.
-   Loaded after core.js (it needs S, load, save, getJSON, API) and before every other page file. */
+   Loaded after core.js (it needs S, load, save, getJSON, API) and before every other page file.
+   Only Delay is global; everything else in this file is private to it. */
+var Delay=(function(){
 "use strict";
 
 var FEED_LAG_DEFAULT_S=20;      /* ESPN's usual feed lag, until the page has measured it */
@@ -84,32 +86,26 @@ function markShown(V,now){
    one that is due is shown (the first always, as the play itself is held by playTime). A text ESPN sends
    again (a stale copy from its caches) reuses its stored version instead of adding another.
    The held text is put back into p.text, so everything that reads the play sees it; ESPN's own text
-   stays in p.espnText. This changes the play objects: call it before reading their text. */
+   stays in p.espnText. This changes the play objects: call it before reading their text.
+   Returns a short key that changes whenever a shown text changes (usually ""), for caches. */
 function holdTexts(plays,now){
-  var store=S.texts||(S.texts={});
+  var store=S.texts||(S.texts={}), key="";
   plays.forEach(function(p){
     if(!("espnText" in p))p.espnText=p.text;
     var raw=p.espnText, v=store[p.id];
     if(!v)v=store[p.id]=[{t:0,text:raw}];
     else if(!v.some(function(x){return x.text===raw}))v.push({t:now,text:raw});
-    p.text=heldText(v,now);
+    var k=heldIndex(v,now); p.text=v[k].text;
+    if(k)key+=p.id+":"+k+";";
   });
+  return key;
 }
-function heldText(versions,now){
-  var show=versions[0].text;
-  for(var i=1;i<versions.length;i++){if(dueBy(versions[i].t,now))show=versions[i].text}
+/* Which stored version shows now: the newest one that is due (the first always). */
+function heldIndex(versions,now){
+  var show=0;
+  for(var i=1;i<versions.length;i++){if(dueBy(versions[i].t,now))show=i}
   return show;
 }
-/* The game view's one call: hold the text, cut at the delay, note what first shows now.
-   Kept as one call for render.js and alerts.js; new code can use the three steps above. */
-function visibleIds(j){
-  var now=Date.now(), plays=allPlays(j);
-  holdTexts(plays,now);
-  var V=visibleOf(plays,now);
-  markShown(V,now);
-  return V;
-}
-
 /* ---------- box scores (stats tabs) ---------- */
 /* Drop box scores older than needed: keep the newest one that is due, plus everything after it. */
 function pruneSnaps(){
@@ -169,10 +165,12 @@ function endedDue(j){
   return !!last&&happenedDue(last,Date.now());
 }
 
-/* The API for the rest of the page. The plain function names above stay global for older callers. */
-var Delay={
+/* The API for the rest of the page. known: what has been learnt per game (for the checks to reset). */
+return {
   ms:delayMs, lagMs:lagMs, isDue:dueBy, happenedDue:happenedDue, newestDue:newestDue, waitMs:waitMs,
   receivedAt:playTime, dueAt:playDueAt, visible:visibleOf, markShown:markShown, holdTexts:holdTexts,
-  visibleIds:visibleIds, noteFeedLag:noteFeedLag, lagEst:lagEst, pruneSnaps:pruneSnaps,
-  stateAt:delayedState, early:earlyOf, fetchEarly:fetchEarly, finalSafe:finalSafe, checkFinal:checkFinal
+  noteFeedLag:noteFeedLag, lagEst:lagEst, pruneSnaps:pruneSnaps,
+  stateAt:delayedState, early:earlyOf, fetchEarly:fetchEarly, finalSafe:finalSafe, checkFinal:checkFinal,
+  known:{finalOk:FINALOK, finalTry:FINALTRY, early:EARLY}
 };
+})();

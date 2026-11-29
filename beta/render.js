@@ -18,21 +18,39 @@ function render(){
     $("drives").innerHTML='<div class="empty">'+(S.err?"Waiting for the feed to come back.":"Loading the game…")+'</div>';
     return;
   }
-  var j=S.sum, T=teamsOf(j), V=visibleIds(j), lastP=V.plays[V.last]; S.V=V;
+  var j=S.sum, T=viewCache("teams",j,"",function(){return teamsOf(j)});
+  /* The delay (delay.js), step by step: */
+  var plays=viewCache("plays",j,"",function(){return allPlays(j)});
+  var texts=Delay.holdTexts(plays,now);   /* 1. each play's text as it stood one delay ago, put back into p.text (changes the play objects) */
+  var V=Delay.visible(plays,now);         /* 2. which plays may show now (reads only) */
+  Delay.markShown(V,now);                 /* 3. note when each play first showed (S.shownAt, for "Just happened on TV") */
+  var lastP=V.plays[V.last]; S.V=V;
+  /* What only changes with the plays shown, their texts, the game state, the tapped drive or light/dark. */
+  var shownKey=V.last+"|"+texts+"|"+S.state+"|"+S.chartDrive+"|"+isDark();
   if(window.Players){Players.warm([T.away&&T.away.ab,T.home&&T.home.ab]);
     if(!S.pfHook){S.pfHook=1;Players.onChange(function(){if(S.view==="game"){S.keys.drives=null;render()}})}}   /* redraw the still picture when photos arrive */   /* headshots of both teams, ready before they're needed */
   var allShown=V.plays.length>0&&V.last===V.plays.length-1;
   /* Game over on screen: ESPN says it's over, every play is shown, and the game ended at least your delay ago */
-  if(S.state==="post"&&allShown&&!finalSafe(S.pick))checkFinal(S.pick,null,j);
-  var over=S.state==="post"&&allShown&&finalSafe(S.pick);
-  var L=latestDrive(j,T,V);
+  if(S.state==="post"&&allShown&&!Delay.finalSafe(S.pick))Delay.checkFinal(S.pick,null,j);
+  var over=S.state==="post"&&allShown&&Delay.finalSafe(S.pick);
+  var L=viewCache("drive",j,shownKey,function(){return latestDrive(j,T,V)});
   $("awayAb").textContent=T.away?T.away.ab:"AWAY"; $("homeAb").textContent=T.home?T.home.ab:"HOME";
-  var TCh=teamColors(j,T,true); ["away","home"].forEach(function(k){var el=$(k+"Ab"),c=T[k]&&TCh[T[k].id],edge=!!(c&&c.edge);if(!c&&T[k]){var cc=(hdrComp(j).competitors||[]).filter(function(x){return x.homeAway===k})[0],col=cc&&cc.team&&cc.team.color;if(col){c={bg:"#"+String(col).replace("#",""),ink:"#fff"};edge=true}}el.style.boxShadow=edge?"inset 0 0 0 1px rgba(255,255,255,.4)":"";if(c){el.style.setProperty("--tc",c.bg);el.style.setProperty("--tci",c.ink)}else{el.style.removeProperty("--tc");el.style.removeProperty("--tci")}});
+  var TCh=badgeColors(j,T);
+  ["away","home"].forEach(function(k){
+    var el=$(k+"Ab"), c=T[k]&&TCh[T[k].id], edge=!!(c&&c.edge);
+    if(!c&&T[k]){   /* no readable colour: the team's own colour, with a light edge */
+      var cc=(hdrComp(j).competitors||[]).filter(function(x){return x.homeAway===k})[0], col=cc&&cc.team&&cc.team.color;
+      if(col){c={bg:"#"+String(col).replace("#",""),ink:"#fff"};edge=true}
+    }
+    el.style.boxShadow=edge?"inset 0 0 0 1px rgba(255,255,255,.4)":"";
+    if(c){el.style.setProperty("--tc",c.bg);el.style.setProperty("--tci",c.ink)}
+    else{el.style.removeProperty("--tc");el.style.removeProperty("--tci")}
+  });
   var started=V.plays.length||S.state!=="pre";
   $("awayPts").textContent=lastP?(lastP.awayScore||0):(started?0:"–");
   $("homePts").textContent=lastP?(lastP.homeScore||0):(started?0:"–");
 
-  var tol=timeoutsLeft(j,T,V), showTol=!!tol&&!over;
+  var tol=viewCache("timeouts",j,shownKey,function(){return timeoutsLeft(j,T,V)}), showTol=!!tol&&!over;
   ["away","home"].forEach(function(k){var el=$(k+"Tol");if(!el)return;el.classList.toggle("on",showTol);if(!tol)return;
     var h="";for(var i=0;i<tol.max;i++)h+='<i'+(i>=tol[k]?' class="used"':'')+'></i>';el.innerHTML=h;el.setAttribute("aria-label",tol[k]+" timeouts left")});
   var mid=$("mid"), posId=null;
@@ -67,8 +85,25 @@ function render(){
   renderStats(j,T,over);
 }
 
+/* The retry button under the score, shown while the feed is failing. */
+$("retry").onclick=function(){$("status").textContent="Retrying…";poll()};
+
+/* Work that only changes with new data (backlog M-004): render() runs every second, but the plays,
+   the current drive's rows, the team colours and the timeouts are only worked out again when the
+   summary (j), or what is shown of it (key), changes. The clock and countdowns still update every second. */
+var VIEW={};
+function viewCache(name,j,key,make){
+  var c=VIEW[name];
+  if(c&&c.j===j&&c.key===key)return c.v;
+  var v=make(); VIEW[name]={j:j,key:key,v:v};
+  return v;
+}
+function isDark(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)}
+/* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
+function badgeColors(j,T){return viewCache("badges",j,isDark(),function(){return teamColors(j,T,true)})}
+
 function renderDrives(j,T,V,L){
-  var drives=drivesOf(j), cur=(j.drives||{}).current, html=[], now=Date.now(), TC=teamColors(j,T,true);
+  var drives=drivesOf(j), cur=(j.drives||{}).current, html=[], now=Date.now(), TC=badgeColors(j,T);
   var newest=null, syncId=null;
   for(var k=V.last;k>=0;k--){if(!isNonPlay(V.plays[k])){newest=V.plays[k];break}}
   if(newest&&S.shownAt[newest.id]&&now-S.shownAt[newest.id]<120000&&!S.synced[newest.id]&&S.state!=="post")syncId=newest.id;

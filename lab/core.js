@@ -67,6 +67,9 @@ var S={
   tab:"drives", openState:{}, keys:{}, crews:null
 };
 var $=function(id){return document.getElementById(id)};
+/* A file kept only in the site root (crews.json, players.json, the sounds; list: scripts/shared.sh):
+   the beta/ and lab/ copies load it from "../". */
+function rootUrl(n){return (/\/(beta|lab)\/[^\/]*$/.test(location.pathname)?"../":"")+n}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function getJSON(url){return fetch(url,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 
@@ -93,12 +96,17 @@ function poll(){
       if(!p.id||S.seen[p.id])return;
       S.seen[p.id]=now;
       if(catchUp)S.estimated[p.id]=1;
-      else noteFeedLag(p,now);
+      else Delay.noteFeedLag(p,now);
     });
     S.loaded=true; S.sum=j; S.sumVer++; S.err=""; S.lastOk=now;
     S.state=(((hdrComp(j).status||{}).type||{}).state)||"pre";
-    if(j.boxscore)S.snaps.push({t:now,box:j.boxscore});
-    pruneSnaps();
+    /* Box scores for the stats tabs, kept with when they arrived; a box score that didn't change since
+       the last one isn't kept again (the stats tab shows the same numbers either way). */
+    if(j.boxscore){
+      var bk=JSON.stringify(j.boxscore), lastSnap=S.snaps[S.snaps.length-1];
+      if(!lastSnap||lastSnap.key!==bk)S.snaps.push({t:now,box:j.boxscore,key:bk});
+    }
+    Delay.pruneSnaps();
   }).catch(function(e){
     S.err=(e&&/fetch|network|load/i.test(e.message||""))?"Offline":(e.message||"Feed error");
   }).then(function(){
@@ -117,7 +125,7 @@ function pollWait(){
 }
 /* Broadcast crews, refreshed every few hours by a GitHub job from 506sports.com. */
 function loadCrews(){
-  fetch("../crews.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
+  fetch(rootUrl("crews.json")+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
     .then(function(c){if(c){S.crews=c;S.keys.info=null;render()}}).catch(function(){});
 }
 function crewFor(j,T){

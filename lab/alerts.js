@@ -48,7 +48,7 @@ function dongEnqueue(j,p,o){
 }
 /* Due when your stream reaches it: live, your delay after the page first saw the score (so a changed
    delay moves it); simulated, when your game's clock reaches the scoring play. */
-function isDue(it,now){return it.gs!=null?it.gs<=DG.simCur:it.seenAt+S.delay*1000<=now}
+function isDue(it,now){return it.gs!=null?it.gs<=DG.simCur:Delay.isDue(it.seenAt,now)}
 /* The NFL's day (US Eastern), so a Sunday's early, late and night games are one slate. */
 function etDay(d){var x=new Date(d);if(isNaN(x))return "";try{return x.toLocaleDateString("en-CA",{timeZone:"America/New_York"})}catch(e){return x.toDateString()}}
 
@@ -94,7 +94,8 @@ function dongSimSetup(j){
 /* Simulator jumped to another quarter: other games keep their loaded data; alerts start over, and
    scores already in the past at the new spot are marked seen (as at setup) once the main game is back. */
 function dongSimJump(){var keep=DG.sim;dongReset();DG.sim=keep;if(DG.sim)DG.sim.resync=true;dongClose&&dongClose();dockRender()}
-function dongSimNow(){if(!S.sum)return 0;var V=visibleIds(S.sum),p=V.plays[V.last];return p?gameSecs(p):0}
+/* Your game's clock as far as your stream has got (reads only: render() does the delay's bookkeeping). */
+function dongSimNow(){if(!S.sum)return 0;var V=Delay.visible(allPlays(S.sum),Date.now()),p=V.plays[V.last];return p?gameSecs(p):0}
 function simGame(e,ent,cur){
   var G=sbGame(e), ps=ent.plays, k=-1;
   for(var i=0;i<ps.length;i++){if(ps[i]._gs<=cur)k=i;else break}
@@ -135,8 +136,8 @@ function dongPollLive(){
     if(S.view!=="game")return;
     var now=Date.now(), games=(sb.events||[]).map(sbGame);
     DG.snaps.push({t:now,seq:++DG.seq,games:games});
-    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="post"&&!finalSafe(G.id))checkFinal(G.id,function(){DG.dockHtml="";dockRender()})});
-    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="in"&&G.id!==String(S.pick)&&gamePref(G.a.ab,G.h.ab)!=="x")fetchEarly(G.id,function(j){DG.sums[G.id]=DG.sums[G.id]||j;DG.dockHtml="";dockRender()})});
+    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="post"&&!Delay.finalSafe(G.id))Delay.checkFinal(G.id,function(){DG.dockHtml="";dockRender()})});
+    if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="in"&&G.id!==String(S.pick)&&gamePref(G.a.ab,G.h.ab)!=="x")Delay.fetchEarly(G.id,function(j){DG.sums[G.id]=DG.sums[G.id]||j;DG.dockHtml="";dockRender()})});
     var cut=now-KEEP_SNAPS_MS, i=0; while(i<DG.snaps.length-1&&DG.snaps[i+1].t<cut&&DG.snaps[i+1].seq<=DG.dispSeq)i++;
     if(i>0)DG.snaps=DG.snaps.slice(i);
     var first=!DG.scores; DG.scores=DG.scores||{};
@@ -162,7 +163,7 @@ function dongPollLive(){
    Called by setDelay(); the dock also notices a change by itself on its next tick. Lowering the delay
    during a freeze shortens it. Simulation follows your game's clock, so needs none of this. */
 function delayCheck(){
-  var d=S.delay*1000, was=DG.delayMs; DG.delayMs=d;
+  var d=Delay.ms(), was=DG.delayMs; DG.delayMs=d;
   if(was==null||was===d||SIM)return;
   if(DG.freeze)DG.freeze.until+=d-was;
   else if(d>was&&DG.shown)DG.freeze={D:DG.shown,until:Date.now()+d-was};
@@ -177,18 +178,19 @@ function dispGames(now){
 }
 function dispLive(now){
   if(!DG.snaps.length)return null;
-  var cut=now-S.delay*1000, cur=null;
-  for(var i=DG.snaps.length-1;i>=0;i--){if(DG.snaps[i].t<=cut){if(DG.snaps[i].seq>DG.dispSeq)DG.dispSeq=DG.snaps[i].seq;break}}
+  /* Never backwards: the newest due scoreboard moves dispSeq on, and the one at dispSeq is shown. */
+  var due=Delay.newestDue(DG.snaps,now), cur=null;
+  if(due&&due.seq>DG.dispSeq)DG.dispSeq=due.seq;
   DG.snaps.forEach(function(sn){if(sn.seq===DG.dispSeq)cur=sn});
   if(cur)return {games:cur.games};
   /* Just opened: nothing collected is old enough yet. Live games show how they stood one delay ago,
-     from their play-by-play (EARLY), finished games show Final once it's known they ended at least your
-     delay ago (finalSafe); the rest say "Syncing…" for now. A game that ended less than your delay ago
+     from their play-by-play (Delay.early), finished games show Final once it's known they ended at least your
+     delay ago (Delay.finalSafe); the rest say "Syncing…" for now. A game that ended less than your delay ago
      is still live on your stream: it syncs like the live ones (not dimmed, not moved to the end). */
   return {games:DG.snaps[DG.snaps.length-1].games.map(function(G){
-    if(G.state==="post"&&finalSafe(G.id)){var y=JSON.parse(JSON.stringify(G));y.early=true;return y}
+    if(G.state==="post"&&Delay.finalSafe(G.id)){var y=JSON.parse(JSON.stringify(G));y.early=true;return y}
     if(G.state==="post"){var z=JSON.parse(JSON.stringify(G));z.state="in";z.name="";z.detail="";return z}
-    var E=earlyOf(G.id); if(G.state!=="in"||!E)return G;
+    var E=Delay.early(G.id); if(G.state!=="in"||!E)return G;
     var x=JSON.parse(JSON.stringify(G)); x.a.score=E.a; x.h.score=E.h; x.period=E.period; x.clock=E.clock; x.pos=E.pos;
     x.name=""; x.detail=""; x.rz=false; x.to=""; x.early=true; return x;
   }),sync:true};
@@ -211,16 +213,22 @@ function isBig(P){
 /* True while a play in your game is under way (snap until its result has settled, plus a moment). */
 function mainHot(now){
   var V=S.V; if(S.view!=="game"||!S.sum||!V||S.state!=="in")return false;
-  var sp=SIM?SIM.speed:1, d=S.delay*1000, Lv=S.live, on=null;
+  var sp=SIM?SIM.speed:1, Lv=S.live, on=null;
   if(Lv&&Lv.attached&&now>=Lv.tSnap-LIVE_LEAD_MS&&now<=Lv.settleAt+LIVE_TAIL_MS/sp){V.plays.forEach(function(P){if(P.id===Lv.id)on=P});on=on||{}}
   else for(var k=Math.max(0,V.last-3);k<V.plays.length;k++){
-    var P=V.plays[k], tR=playTime(P)+d; if(isNonPlay(P))continue;
+    var P=V.plays[k], tR=Delay.dueAt(P); if(isNonPlay(P))continue;
     if(Lv&&Lv.id===P.id)continue;
     if(now>=tR-HOLD_BEFORE_MS/sp&&now<=tR+HOLD_AFTER_MS/sp)on=P;
   }
   return !!on;
 }
 function dongReset(){DG.queue=[];DG.pending=[];DG.heldSince=0;DG.scores=null;DG.first={};DG.snaps=[];DG.dispSeq=-1;DG.simCur=0;DG.sim=null;DG.flash={};DG.dockHtml="";DG.freeze=null;DG.shown=null}
+/* The settings sheet changed the alert mode or a team's setting (games.js calls this): with alerts off
+   or ticker-only, waiting alerts and chip lines are dropped; the ticker is drawn again either way. */
+function dongSettingsChanged(){
+  if(S.dongMode==="off"||S.dongMode==="ticker"){DG.queue=[];DG.pending=[];DG.flash={}}
+  DG.dockHtml=""; dockRender();
+}
 function dongRelease(){var items=DG.pending;DG.pending=[];DG.heldSince=0;if(items.length)scoreShow(items)}
 function dongTick(){
   if(S.view!=="game"){return}
@@ -396,7 +404,7 @@ window.dbDoink=doinkSound;
 DG.gddBuf=null;
 function gddLoad(){
   if(DG.gddBuf||DG.gddLoading||!DG.audio)return; DG.gddLoading=true;
-  fetch("../gdd.mp3").then(function(r){return r.arrayBuffer()}).then(function(b){
+  fetch(rootUrl("gdd.mp3")).then(function(r){return r.arrayBuffer()}).then(function(b){
     return new Promise(function(res,rej){DG.audio.decodeAudioData(b,res,rej)});
   }).then(function(buf){DG.gddBuf=buf}).catch(function(){DG.gddLoading=false});
 }
@@ -412,7 +420,7 @@ function gddSound(){
 DG.iceBuf=null;
 function iceLoad(){
   if(DG.iceBuf||DG.iceLoading||!DG.audio)return; DG.iceLoading=true;
-  fetch("../icecream.mp3").then(function(r){return r.arrayBuffer()}).then(function(b){
+  fetch(rootUrl("icecream.mp3")).then(function(r){return r.arrayBuffer()}).then(function(b){
     return new Promise(function(res,rej){DG.audio.decodeAudioData(b,res,rej)});
   }).then(function(buf){DG.iceBuf=buf}).catch(function(){DG.iceLoading=false});
 }
@@ -434,7 +442,7 @@ function itemInfo(it){
   var j=it.j,p=it.p,T=teamsOf(j),TC=teamColors(j,T),sc=scorerOf(j,p),kind=scoreKind(p,sc),c=clockText(p);
   return {kind:kind,col:sc&&TC[sc.id],side:sc&&T.home&&sc.id===T.home.id?"h":"a",
     line:(T.away?T.away.ab:"")+" "+(+p.awayScore||0)+"–"+(+p.homeScore||0)+" "+(T.home?T.home.ab:""),
-    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:scoreDetail(p,j)};
+    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:PlayText.scoreDetail(p,j)};
 }
 /* What happened on a scoring drive, in words (the outcome and the top players): PlayText.driveStory. */
 function scoreStory(it){return PlayText.driveStory(it.j,it.p,scoreKind(it.p,scorerOf(it.j,it.p)))}
@@ -482,10 +490,10 @@ function dongOpen(item,fromList){
   var keep=S.chartDrive;S.chartDrive=null;
   var L=latestDrive(j,T,{ids:ids,plays:plays,last:k});S.chartDrive=keep;
   if(!L)return;
-  var E=(S.engine==="3d"&&window.Chart3D&&window.THREE)?window.Chart3D:window.Chart2D;if(!E||!window.DriveCore)return;
+  if(!window.Chart2D||!window.DriveCore)return;
   var spec=fieldChart3D(L,true), b=itemInfo(item), url;
-  try{url=E.render(spec)}catch(e){   /* 3D can fail (e.g. a lost 3D context): fall back to the flat chart, as the game view does */
-    if(E===window.Chart3D&&window.Chart2D){try{url=window.Chart2D.render(spec)}catch(e2){console.log("Scoring drive failed",e2);return}}else{console.log("Scoring drive failed",e);return}}
+  /* The page's chart; if 3D fails (e.g. a lost 3D context), DriveCore.still draws it flat and the page stays flat. */
+  try{url=DriveCore.still(spec)}catch(e){console.log("Scoring drive failed",e);return}
   /* "Bills touchdown" / "J.Allen, 12 yds" / "MIA 7–21 BUF · Q2 3:40" */
   $("dvTitle").textContent=b.who+" "+b.what;
   $("dvSub").innerHTML=esc(b.detail)+"<br>"+esc(b.line+" · "+b.when);

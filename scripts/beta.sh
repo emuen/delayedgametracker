@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 . scripts/shared.sh
 check_root
 rm -rf beta && mkdir -p beta
-for f in *.js; do to_sub "$f" "beta/$f"; done
+cp ./*.js beta/
 retitle index.html beta/index.html 's#<title>\([^<]*\)</title>#<title>BETA · \1</title>#' "BETA · "
 check_sub beta
 echo "beta/ updated"

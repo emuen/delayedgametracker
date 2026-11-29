@@ -26,26 +26,33 @@ function labOf(c){
   return [116*h(y)-16,500*(h(x)-h(y)),200*(h(y)-h(z))];
 }
 function near(c,d){var a=labOf(c),b=labOf(d);return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<30}
+var READABLE_CONTRAST=1.8;   /* a team colour is used as is only with at least this contrast to the page's surface */
+var DARK_INK_ABOVE=0.35;     /* on a colour lighter than this (luminance), text is dark */
+function surfaceRgb(){var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;return dark?[42,48,57]:[255,255,255]}
+function inkOn(c){return lum(c)>DARK_INK_ABOVE?"#111":"#fff"}
+/* A team's two colours (primary, alternate) from the feed's team object, with the table as fallback; null where unknown. */
+function teamColorOpts(t){var fb=COLORS[t.abbreviation]||[];return [hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])]}
+/* The colour picker: the first colour that reads on the surface and doesn't look like avoid, else the
+   first that reads, else null. Used for the game view (teamColors) and the game list and ticker (games.js teamStyle). */
+function pickTeamColor(opts,surf,avoid){
+  var best=null;
+  opts.forEach(function(c){if(best)return;if(contrast(c,surf)<READABLE_CONTRAST)return;if(avoid&&near(c,avoid))return;best=c});
+  return best||opts.filter(function(c){return contrast(c,surf)>=READABLE_CONTRAST})[0]||null;
+}
 function teamColors(j,T,badge){
-  var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches, surf=dark?[42,48,57]:[255,255,255];
+  var surf=surfaceRgb();
   var raw={}, edge={};   /* edge[id]: the badge keeps a hard-to-read own colour, so it gets a light edge */
-  (hdrComp(j).competitors||[]).forEach(function(c){
-    var t=c.team||{}, fb=COLORS[t.abbreviation]||[];
-    raw[String(t.id)]=[hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])];
-  });
+  (hdrComp(j).competitors||[]).forEach(function(c){raw[String((c.team||{}).id)]=teamColorOpts(c.team||{})});
   function pick(id,avoid){
-    var opts=(raw[id]||[]).filter(Boolean), best=null;
-    opts.forEach(function(c){if(best)return;if(contrast(c,surf)<1.8)return;if(avoid&&near(c,avoid))return;best=c});
-    if(best)return best;
-    var ok=opts.filter(function(c){return contrast(c,surf)>=1.8})[0]||null;
+    var opts=(raw[id]||[]).filter(Boolean), c=pickTeamColor(opts,surf,avoid);
     /* Score badges: if the readable colour would look like the other team's, keep the team's own
        colour instead (dark mode gives it a light edge), as long as that one is clearly different. */
-    if(badge&&ok&&avoid&&near(ok,avoid)&&opts[0]&&!near(opts[0],avoid)){edge[id]=contrast(opts[0],surf)<1.8;return opts[0]}
-    return ok;
+    if(badge&&c&&avoid&&near(c,avoid)&&opts[0]&&!near(opts[0],avoid)){edge[id]=contrast(opts[0],surf)<READABLE_CONTRAST;return opts[0]}
+    return c;
   }
   var out={}, h=T.home&&T.home.id, a=T.away&&T.away.id;
   if(h)out[h]=pick(h); if(a)out[a]=pick(a,out[h]);
-  Object.keys(out).forEach(function(k){var c=out[k];if(!c){delete out[k];return}out[k]={bg:"rgb("+c.join(",")+")",ink:lum(c)>0.35?"#111":"#fff",edge:!!edge[k]}});
+  Object.keys(out).forEach(function(k){var c=out[k];if(!c){delete out[k];return}out[k]={bg:"rgb("+c.join(",")+")",ink:inkOn(c),edge:!!edge[k]}});
   return out;
 }
 function qLabel(n){return n>5?(n-4)+"nd overtime":n===5?"Overtime":["","1st","2nd","3rd","4th"][n]+" quarter"}

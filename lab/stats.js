@@ -26,14 +26,12 @@ function renderInfo(j){
   $("infoBody").innerHTML=rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'}).join("");
 }
 
-/* The players tabs show one team each. S.statTab is "team", "away" or "home"; the older names
-   "mine" and "opp" (still used by main.js's buttons) mean away and home, whatever team you follow. */
-var STAT_SIDE={away:"away",home:"home",mine:"away",opp:"home"};
+/* The stats tabs: S.statTab is "team" (both teams side by side), "away" or "home" (one team's players). */
 function renderStats(j,T,over){   /* over: the game view shows Final (see render) */
-  $("segMine").textContent=(T.away?T.away.ab:"Your")+" players";
-  $("segOpp").textContent=(T.home?T.home.ab:"Opponent")+" players";
-  var side=STAT_SIDE[S.statTab]||"team";
-  [["segMine","away"],["segOpp","home"],["segTeam","team"]].forEach(function(x){$(x[0]).setAttribute("aria-selected",side===x[1])});
+  $("segAway").textContent=(T.away?T.away.ab:"Your")+" players";
+  $("segHome").textContent=(T.home?T.home.ab:"Opponent")+" players";
+  var side=S.statTab==="away"||S.statTab==="home"?S.statTab:"team";
+  [["segAway","away"],["segHome","home"],["segTeam","team"]].forEach(function(x){$(x[0]).setAttribute("aria-selected",side===x[1])});
   /* The box score as it stood one delay ago (the final one once the game view shows Final). */
   var now=Date.now(), snap=over&&j.boxscore?{t:"final",box:j.boxscore}:Delay.newestDue(S.snaps,now);
   var el=$("statsBody");

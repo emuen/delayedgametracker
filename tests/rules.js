@@ -48,7 +48,7 @@ function checks() {
 
   /* Scoring chips for other games: full names are read like short ones (spec other-games, player-photos). */
   const box = { boxscore: { players: [{ statistics: [{ athletes: [{ athlete: { shortName: 'C.Williams' } }, { athlete: { shortName: 'R.Odunze' } }, { athlete: { shortName: 'K.Walker III' } }] }] }] } };
-  const sd = t => scoreDetail({ text: t }, box);
+  const sd = t => PlayText.scoreDetail({ text: t }, box);
   ok('Scoring chip, full names: "C.Williams to R.Odunze, 12 yds"', sd('Caleb Williams pass short right to Rome Odunze for 12 yards, TOUCHDOWN.') === 'C.Williams to R.Odunze, 12 yds', sd('Caleb Williams pass short right to Rome Odunze for 12 yards, TOUCHDOWN.'));
   ok('Scoring chip, short names still work', sd('C.Williams pass short right to R.Odunze for 12 yards, TOUCHDOWN.') === 'C.Williams to R.Odunze, 12 yds', sd('C.Williams pass short right to R.Odunze for 12 yards, TOUCHDOWN.'));
   ok('Scoring chip, a suffix: "K.Walker III, 5 yds"', sd('Kenneth Walker III up the middle for 5 yards, TOUCHDOWN.') === 'K.Walker III, 5 yds', sd('Kenneth Walker III up the middle for 5 yards, TOUCHDOWN.'));
@@ -64,7 +64,7 @@ function checks() {
     ['A.St. Brown 23 Yd pass from J.Goff (J.Bates Kick)', 'J.Goff to A.St. Brown, 23 yds'],
     ['D.Swift 4 Yd Run (C.Santos Kick)', 'D.Swift, 4 yds'],
     ['Josh Allen run for 1 yard, TOUCHDOWN.', 'Josh Allen run for 1 yd, TOUCHDOWN.'],
-  ].forEach(([t, want]) => { const got = scoreDetail({ text: t }, box2); ok('Scoring line: "' + want + '"', got === want, got); });
+  ].forEach(([t, want]) => { const got = PlayText.scoreDetail({ text: t }, box2); ok('Scoring line: "' + want + '"', got === want, got); });
 
   /* The scoring-drive story under a replay: outcome and top players with their drive numbers (spec other-games). */
   const hdr = { competitions: [{ competitors: [{ homeAway: 'home', team: { id: '3', abbreviation: 'CHI', name: 'Bears' } }, { homeAway: 'away', team: { id: '8', abbreviation: 'DET', name: 'Lions' } }] }] };
@@ -94,6 +94,44 @@ function checks() {
     ['Fumble return touchdown', story([pl('Fumble Return Touchdown', 'J.Goff pass short left to A.St. Brown to DET 30 for 5 yards (R.Odunze). FUMBLES (R.Odunze), RECOVERED by CHI-D.Swift at DET 30. D.Swift for 30 yards, TOUCHDOWN.', def)], '8'),
       '{"kind":"DEF TD","outcome":"Fumble return TD on the Lions drive","stars":[{"n":"D.Swift","s":"Fumble recovery, 30 yd return, TD"}]}'],
   ].forEach(([name, got, want]) => ok('Scoring-drive story: ' + name, got === want, got));
+
+  /* The info box's layout (DriveCore.boxLayout): which player cards show, and how the box gives up room. */
+  const DC = DriveCore, measure = (font, text) => String(text).length * 6;   /* a fixed-width stand-in: 6 px a letter */
+  const qb = { t: 'C.Williams', num: '18', id: '1', bg: '#0b162a', ink: '#fff' }, wr = { t: 'R.Odunze', num: '15', id: '2', bg: '#0b162a', ink: '#fff' };
+  const callout = (l1, l2, extra) => Object.assign({ head: '1st & 10 at CHI 25', l1, l2: l2 || '', note: '', hls: [], badges: [qb, wr] }, extra || {});
+  const cardsOf = lay => lay.cards.map(b => b.t).join(',');
+  let lay = DC.boxLayout(callout('C.Williams pass short right'), 360, measure, true);
+  ok('Info box, snap text: a player named only in the result gets no card yet (spoiler rule)', cardsOf(lay) === 'C.Williams', cardsOf(lay));
+  lay = DC.boxLayout(callout('C.Williams pass short right to R.Odunze for 12 yards'), 360, measure, true);
+  ok('Info box, result shown: both players get cards, in naming order', cardsOf(lay) === 'C.Williams,R.Odunze', cardsOf(lay));
+  lay = DC.boxLayout(callout('C.Williams pass short right to R.Odunze for 12 yards'), 360, measure, false);
+  ok('Info box without photos (players.js not loaded): no cards, the text gets the whole width', lay.cards.length === 0 && lay.slots === 0, lay.slots + ' slots');
+  const short = DC.boxLayout(callout('C.Williams up the middle for 3 yards'), 360, measure, true);
+  const long = DC.boxLayout(callout('C.Williams pass deep left to R.Odunze to DET 20 for 45 yards. Lateral to R.Odunze to DET 10 for no gain. FUMBLES, recovered by CHI at DET 12, and then the play goes on and on with more words than three lines can hold at all'), 360, measure, true);
+  ok('Info box: a short play keeps room for 2 cards and the steady height', short.slots === 2 && short.rows.length <= 3, short.slots + ' slots, ' + short.rows.length + ' lines');
+  ok('Info box: a long play gives up card room before the box grows, and nothing is cut', long.slots < 2 && long.bh > short.bh && long.rows.map(r => r.t).join(' ').indexOf('hold at all') > 0, long.slots + ' slots, ' + long.rows.length + ' lines');
+  lay = DC.boxLayout(callout('C.Williams pass short right', '', { note: 'Challenge by DET: upheld' }), 360, measure, true);
+  ok('Info box: a note gets a line of its own', lay.rows.length === 2 && lay.rows[1].note === true && lay.rows[1].t === 'Challenge by DET: upheld', JSON.stringify(lay.rows.map(r => r.t)));
+  lay = DC.boxLayout(callout('Pass to A.St. Brown', '', { badges: [{ t: 'A.St. Brown', num: '14', id: '3', bg: '#0076b6', ink: '#fff' }] }), 60, measure, true);
+  ok('Info box: a name with a space never splits from its number plate', lay.rows.some(r => r.t.indexOf('A.St. Brown') >= 0), JSON.stringify(lay.rows.map(r => r.t)));
+
+  /* What each play is drawn with (DriveCore.drawPlan). */
+  const kinds = plan => plan.pieces.map(x => x.kind).join(',');
+  const row = o => Object.assign({ fs: 20, fe: 30, type: 'ground', dir: 1, color: '#0b162a' }, o);
+  let dp = DC.drawPlan(row());
+  ok('Drawing plan: a 10-yard run is a line and an arrowhead, ending at the end spot', kinds(dp) === 'line,cone' && dp.end === 30, kinds(dp) + ' · end ' + dp.end);
+  dp = DC.drawPlan(row({ fe: 22 }));
+  ok('Drawing plan: a 2-yard run is just its arrowhead', kinds(dp) === 'cone', kinds(dp));
+  dp = DC.drawPlan(row({ type: 'inc', fe: 29 }));
+  ok('Drawing plan: an incomplete pass is a dotted arc and an X where it fell', kinds(dp) === 'dots,cross' && dp.end === 29, kinds(dp) + ' · end ' + dp.end);
+  dp = DC.drawPlan(row({ type: 'air', fe: 45, intAt: 40, retColor: '#8f1d1d' }));
+  ok('Drawing plan: an interception is the pass, a red X, then the return (split after the X)', kinds(dp) === 'arc,cross,line,cone' && dp.intCross === 1 && dp.split === 2 && dp.pieces[2].col === '#8f1d1d', kinds(dp));
+  dp = DC.drawPlan(row({ type: 'none' }));
+  ok('Drawing plan: offsetting fouls draw nothing, the ball stays at the snap', kinds(dp) === '' && dp.end === 20, kinds(dp) + ' · end ' + dp.end);
+  dp = DC.drawPlan(row({ fe: 25, prePlay: { type: 'air', len: 15 } }));
+  ok('Drawing plan: a penalty keeps the snap before the flag as a ghost (replay only)', !!dp.ghost && dp.ghost.pieces.length > 0 && kinds(dp) === 'line,cone', dp.ghost ? kinds(dp.ghost) : 'no ghost');
+  dp = DC.drawPlan(row({ fs: 105, fe: 130 }));
+  ok('Drawing plan: spots past the end line are kept on the field', dp.end === 110, 'end ' + dp.end);
   return out;
 }
 
@@ -102,7 +140,7 @@ function checks() {
   await pg.goto(B.pageUrl(SUB));
   let res;
   try {
-    await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function', null, { timeout: 30000 });
+    await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function' && !!window.DriveCore, null, { timeout: 30000 });
     res = await pg.evaluate(checks);
   } catch (e) { res = [['Rules check ran', false, String(e.message).slice(0, 200)]]; }
   await b.close();

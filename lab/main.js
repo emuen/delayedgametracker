@@ -20,8 +20,8 @@ function tab(t){S.tab=t;$("drives").hidden=t!=="drives";$("stats").hidden=t!=="s
 $("tabDrives").onclick=function(){tab("drives")};
 $("tabStats").onclick=function(){tab("stats")};
 function stab(t){S.statTab=t;S.keys.stats=null;render()}
-$("segMine").onclick=function(){stab("mine")};
-$("segOpp").onclick=function(){stab("opp")};
+$("segAway").onclick=function(){stab("away")};
+$("segHome").onclick=function(){stab("home")};
 $("segTeam").onclick=function(){stab("team")};
 
 /* Keep the screen on. Uses the browser's screen lock where it works, plus a tiny

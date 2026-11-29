@@ -266,5 +266,3 @@ var PlayText=(function(){
     tidy:tidy, intOf:intOf, keptFumble:keptFumble, retSuffix:retSuffix, yardsAfter:yardsAfter, firstCarry:firstCarry,
     scoreDetail:scoreDetail, driveStory:driveStory};
 })();
-/* The scoring line for another game (also used by the rules check). */
-function scoreDetail(p,j){return PlayText.scoreDetail(p,j)}

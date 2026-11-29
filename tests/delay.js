@@ -50,6 +50,9 @@ function unitChecks(fixtures) {
   const fx = fixtures.find(f => allPlays(f.game).length >= 4);
   const j = JSON.parse(JSON.stringify(fx.game)), plays = allPlays(j), n = plays.length, last = plays[n - 1];
   const reset = () => { S.seen = {}; S.estimated = {}; S.shownAt = {}; S.loaded = true; S.delay = 45; S.lagSamples = [20]; };
+  /* The game view's three steps (render.js): hold the text, cut at the delay, note what first shows. */
+  const visibleIds = j => { const t = Date.now(), ps = allPlays(j); Delay.holdTexts(ps, t); const V = Delay.visible(ps, t); Delay.markShown(V, t); return V; };
+  const FINALOK = Delay.known.finalOk, FINALTRY = Delay.known.finalTry;
 
   reset();
   plays.forEach((p, i) => { S.seen[p.id] = now - (i < n - 1 ? 120 : 40) * sec; });
@@ -91,10 +94,10 @@ function unitChecks(fixtures) {
   reset();
   const id = 'delay-check-' + now; delete FINALOK[id]; delete FINALTRY[id];
   const H = LS.hist; LS.hist = [{ t: now - 20 * sec, m: { [id]: { st: 'post' } } }];
-  checkFinal(id); const early = finalSafe(id);
+  Delay.checkFinal(id); const early = Delay.finalSafe(id);
   delete FINALTRY[id]; LS.hist = [{ t: now - 60 * sec, m: { [id]: { st: 'post' } } }];
-  checkFinal(id);
-  ok('checkFinal: a game that ended 20 s ago is not final yet; one that ended 60 s ago is', !early && finalSafe(id));
+  Delay.checkFinal(id);
+  ok('checkFinal: a game that ended 20 s ago is not final yet; one that ended 60 s ago is', !early && Delay.finalSafe(id));
   delete FINALOK[id]; LS.hist = H; try { localStorage.setItem('db_finalok', JSON.stringify(FINALOK)); } catch (e) {}
 
   /* The delay rule's building blocks (delay.js). 45 s delay, 20 s feed lag. */
@@ -135,7 +138,7 @@ function unitChecks(fixtures) {
    page's own timers can't change anything in between. */
 function screenChecks(fixtures) {
   const out = [], ok = (name, pass, detail) => out.push([name, !!pass, detail || '']);
-  const sec = 1000, j = S.sum, T = teamsOf(j);
+  const sec = 1000, j = S.sum, T = teamsOf(j), FINALOK = Delay.known.finalOk, FINALTRY = Delay.known.finalTry, EARLY = Delay.known.early;
 
   /* Stats: the newest snapshot at least one delay old. */
   S.delay = 45; S.state = 'in';
@@ -214,6 +217,33 @@ function screenChecks(fixtures) {
   r1 = row('9902', true);
   ok('Game list, just opened: a live score isn\'t shown before it is one delay old', !/\b21\b/.test(r1.sc), r1.text);
   Object.assign(LS, keep); renderList();
+
+  /* The game list's decisions on their own (games.js listState, listShows, recordOf, lsFresh). 45 s delay. */
+  now = Date.now(); S.delay = 45;
+  const snap = (age, st, a, h, id) => ({ t: now - age * sec, m: { [id]: { st, a, h, c: st === 'post' ? 'Final' : 'Q2 5:00' } } });
+  const ended = ev('9903', 'post', 24, 17), live = ev('9904', 'in', 21, 0);
+  let ls = listState(ended, [], null, false, now);
+  ok('List state, just opened with a game that just ended: shown as live and syncing, no Final, no score', ls.st === 'in' && ls.sync && ls.waitFinal && !listShows(ls, true, false).score, JSON.stringify(ls));
+  ls = listState(ended, [snap(5, 'post', 24, 17, '9903')], null, false, now);
+  ok('List state: a game that ended 5 s ago (saved scoreboard) waits for its Final', ls.st === 'in' && ls.sync && !ls.safe, JSON.stringify(ls));
+  ls = listState(ended, [snap(60, 'post', 24, 17, '9903')], null, true, now);
+  ok('List state: once it ended over a delay ago, Final and the score show', ls.st === 'post' && ls.safe && listShows(ls, true, false).score, JSON.stringify(ls));
+  const H2 = [snap(100, 'in', 7, 0, '9904'), snap(50, 'in', 14, 0, '9904'), snap(10, 'in', 21, 0, '9904')];
+  ls = listState(live, H2, null, false, now);
+  ok('List state: a live game shows the newest score at least one delay old (14, not 21)', ls.a === 14 && !ls.sync, JSON.stringify(ls));
+  S.delay = 90; ls = listState(live, H2, null, false, now); S.delay = 45;
+  ok('List state, delay raised to 90 s: the score goes back to the one 90 s old (7)', ls.a === 7 && !ls.sync, JSON.stringify(ls));
+  S.delay = 120; ls = listState(live, H2, null, false, now); S.delay = 45;
+  ok('List state, nothing saved is one delay old yet: syncing, the score isn\'t shown', ls.sync && !listShows(ls, true, false).score && listShows(ls, true, false).pend, JSON.stringify(ls));
+  ls = listState(live, [], { a: 3, h: 0 }, false, now);
+  ok('List state, just opened: the play-by-play one delay ago gives the score (3)', ls.a === 3 && !ls.sync, JSON.stringify(ls));
+  ls = listState(live, H2.slice(1), null, false, now);
+  ok('List state: a "No spoilers" game never shows a score, nor the "–" placeholder', !listShows(ls, true, true).score && !listShows(ls, true, true).pend);
+  ok('Game list, back after a long gap: saved scoreboards older than the delay plus 2 min are dropped', !lsFresh([{ t: now - 166 * sec }]) && !!lsFresh([{ t: now - 160 * sec }]));
+  const rec = (st, hide, safe) => recordOf({ score: '24', records: [{ type: 'total', summary: '5-3' }] }, { score: '17' }, st, hide, safe);
+  ok('Record: a finished game with the score hidden shows no record until it ended a delay ago, then the record from before kickoff',
+    rec('post', true, false) === '' && rec('post', true, true) === '4-3' && rec('post', false, true) === '5-3' && rec('in', true, false) === '5-3',
+    [rec('post', true, false), rec('post', true, true), rec('post', false, true), rec('in', true, false)].join(' / '));
   return out;
 }
 
@@ -245,7 +275,7 @@ function screenChecks(fixtures) {
 
   await pg.goto(B.pageUrl(SUB));
   await run('Delay check ran', async () => {
-    await pg.waitForFunction(() => typeof visibleIds === 'function' && typeof isDue === 'function' && typeof checkFinal === 'function' && typeof dockRender === 'function', null, { timeout: 30000 });
+    await pg.waitForFunction(() => !!window.Delay && typeof isDue === 'function' && typeof listState === 'function' && typeof dockRender === 'function', null, { timeout: 30000 });
     await pg.evaluate(helpers);
     res.push(...await pg.evaluate(unitChecks, FX));
   });

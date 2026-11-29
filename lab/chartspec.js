@@ -2,7 +2,8 @@
    driveSpec(L, size) builds the description and reads nothing from the page; fieldChart3D() adds the page parts
    (roster fetches, the chart size, drawing it and the S.* chart state). */
 "use strict";
-/* The game view's drive chart (specOnly: just the description, for the live animation and the ticker sheet). */
+/* The game view's drive chart. specOnly: just the description at the page's chart size (the live
+   animation and the ticker sheet), with the roster fetches; driveSpec(L, chartSize()) is the same without them. */
 function fieldChart3D(L,specOnly){
   loadRosters(L.T);   /* jersey numbers for the plates: fetched once per team (a re-render follows when they arrive) */
   var spec=driveSpec(L,chartSize());
@@ -19,9 +20,10 @@ function renderChart(L,spec){
   /* While the drive is still going (and it's the live drive, not one tapped from the list), keep
      earlier plays dimmed like the animation does; the latest play stays in full colour. */
   if(!L.done&&!S.chartDrive&&S.state==="in"&&n>1){var lp=L.rows[n-1].p,k0=n-1;while(k0>0&&L.rows[k0-1].p===lp)k0--;if(k0>0)spec.dimFrom=k0}
-  var url="", use3d=TEST3D&&window.Chart3D&&window.THREE&&!S.no3d;
-  if(use3d){try{url=window.Chart3D.render(spec);S.engine="3d"}catch(e){console.log("3D render failed, using the flat chart",e);S.no3d=true;use3d=false}}
-  if(!use3d){try{url=window.Chart2D.render(spec);S.engine="2d"}catch(e){console.log("2D render failed",e);S.engine=null;return ""}}
+  /* The drive list decides the page's chart: 3D unless ?chart=2d (DriveCore.still sets S.engine, and
+     switches the page to the flat chart for good if 3D fails). No chart at all if the flat one fails too. */
+  var url;
+  try{url=DriveCore.still(spec,TEST3D)}catch(e){console.log("2D render failed",e);S.engine=null;return ""}
   S.spec3d=spec;
   return DriveCard.html(L,url,"c3d");
 }
