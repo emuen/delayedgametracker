@@ -17,6 +17,7 @@ fi
 node tests/run.js --strict > tests/out/golive-play.txt 2>&1; play=$?
 node tests/delay.js > tests/out/golive-delay.txt 2>&1; delay=$?
 node tests/rules.js > tests/out/golive-rules.txt 2>&1; rules=$?
+node tests/unit.js > tests/out/golive-unit.txt 2>&1; unit=$?
 node tests/load.js > tests/out/golive-load.txt 2>&1; load=$?
 node tests/ui.js > tests/out/golive-ui.txt 2>&1; ui=$?
 [ -n "$started" ] && kill "$started"
@@ -25,6 +26,7 @@ res() { [ "$1" -eq 0 ] && echo "pass" || echo "FAIL"; }
 echo
 echo "Play check:  $(res $play)   $(grep -o '[0-9]* errors · [0-9]* changed vs golden\|[0-9]* errors · no golden yet' tests/out/golive-play.txt | tail -n 1)"
 echo "Delay check: $(res $delay)   $(grep -o '[0-9]* delay checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-delay.txt)"
+echo "Unit check:  $(res $unit)   $(grep -o '^# pass [0-9]*' tests/out/golive-unit.txt | sed 's/# //') · $(grep -o '^# fail [0-9]*' tests/out/golive-unit.txt | sed 's/# //')"
 echo "Rules check: $(res $rules)   $(grep -o '[0-9]* rules checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-rules.txt)"
 echo "Load check:  $(res $load)   $(grep -o '[0-9]* load checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-load.txt)"
 echo "UI check:    $(res $ui)   $(grep -o '[0-9]* screens · [0-9]* flags · [0-9]* page errors' tests/out/golive-ui.txt)"
@@ -37,6 +39,7 @@ if grep -q '^~ ' tests/out/golive-play.txt; then
 fi
 [ "$delay" -ne 0 ] && grep 'FAIL' tests/out/golive-delay.txt | grep -v 'PAGE ERROR'
 [ "$load" -ne 0 ] && grep 'FAIL' tests/out/golive-load.txt
+[ "$unit" -ne 0 ] && grep '^not ok' tests/out/golive-unit.txt | grep -v '# TODO'
 [ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt | grep -v 'PAGE ERROR'
 [ "$ui" -ne 0 ] && sed -n '/^$/,$p' tests/out/golive-ui.txt | grep -v 'PAGE ERROR' | head -40
 # A "FAIL" on the play check is expected when there are differences: they are what the owner confirms.

@@ -38,6 +38,11 @@ jobs:
         run: |
           python3 -c "import json; d=json.load(open('players.json')); n=len(d['players']); print(n, 'players'); assert n >= 1700, 'players.json looks incomplete'"
           python3 -c "import json; json.load(open('crews.json')); print('crews.json ok')"
+      - name: Unit check (production, beta, lab)
+        if: always()
+        run: |
+          node tests/unit.js && node tests/unit.js beta
+          if [ -d lab ]; then node tests/unit.js lab; fi
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &

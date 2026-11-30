@@ -20,6 +20,13 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live maintenance-1 (review)
 
+### M-037 A name suffix is also read as a second name
+- Where: playtext.js `namesIn`
+- What: "Kenneth Walker III up the middle" gives two names: "Kenneth Walker III" and a stray "Walker III" (key `wiii`). Harmless today, because no roster entry has that key, but a future lookup by surname could pick it up. Shown as a TODO in the unit check.
+- Suggestion: Skip a match that starts inside a name already found. Remove `todo` from the test in tests/unit.js once fixed.
+- Size: small
+- From: unit check, 30 Nov 2026
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)
