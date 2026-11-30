@@ -24,11 +24,7 @@ A personal phone web page that follows NFL games drive by drive, **held back by 
 - **Simulation:** add `?sim=1&speed=1|2|4|16&from=1..4#g-<eventId>` to either. It replays a finished game as if live; other games in the same window score alongside. 401873057 = JAX at TEN, week 10 (good default, from Q3).
 
 ## Start of a session
-1. Install the tools (the machine starts empty):
-   `npm i -g @fission-ai/openspec@latest && export OPENSPEC_TELEMETRY=0`
-   `mkdir -p /home/claude/test3d && cd /home/claude/test3d && npm init -y >/dev/null && npm i -s three@0.128.0` (for the 3D test pictures)
-2. Pull, then run `./scripts/from-beta.sh` so the root files hold beta's latest work (another session may have pushed since; skipping this lets `beta.sh` overwrite newer beta work).
-3. Check what's pending: `openspec list`.
+`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, pulls, brings beta's work into the root files (`from-beta.sh`) and lists pending changes. If it printed a `!` line, fix that first; run it by hand if the hook didn't run.
 
 ## Workflow: two speeds
 Lab and beta are a **fast loop**: no spec, no full test run. Going live passes the **gate**. OpenSpec commands: `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`, `/openspec-explore` (skills in `.claude/skills/`).
@@ -61,15 +57,14 @@ Craft findings from reviews (code that works but is hard to maintain) live in `o
 If production breaks during a game: fix the root files, run the play, delay, rules and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
 
 ## Checks
-All need the repo served: `python3 -m http.server 8765` (from the repo). They share their browser setup in `tests/browser.js`. **A page error fails every check.**
-- **Play check** `node tests/run.js [beta|lab]` (5 s): 3 real examples of each of ~118 play types; diffs info box, chips, banners, labels, caption and hold against `tests/golden.json` ("known good" = what's live). `--strict` fails on any difference, and when golden.json is missing. Golden entries of removed examples show as differences. `--accept` saves the run as known good (root files only, no errors); with a type filter (`node tests/run.js fg_ --accept`) only those entries change. Each example's key (`type#i`) must be unique. `--shots [typeRegex] [--3d]` writes a picture sheet to `tests/out/` (about 3 min for all in 3D).
-- **Delay check** `node tests/delay.js [beta|lab]` (5 s): nothing shows ahead of the delay, checked on what the user sees (page text, score header, ticker, alerts, game list, stats) with the page's clock moved forward: plays held back, opening mid-game (feed lag, plays without an ESPN time), raising the delay during a live animation, the ticker freezing after a longer delay, Final and live scores in the game list (and its decisions on their own), the right stats snapshot.
-- **Rules check** `node tests/rules.js [beta|lab]` (5 s): exact checks of label and name rules (full names, fourth-down penalties, yards from text, Unknown), the info box layout (no card for a player not yet named) and the drawing plan. Add a check here for each new rule that can be tested this way.
-- **Load check** `node tests/load.js [beta|lab]` (10 s): no two page scripts declare the same global name (they share one global scope), and a live game open for 4 s doesn't hammer ESPN (summary, scoreboard and offline retries counted). Give every new top-level constant a name unique to its file (e.g. `DOCK_POLL_MS`).
-- **UI check** `node tests/ui.js [beta|lab]` (30 s): key screens at phone size, light and dark, every sheet opened and every screen, sheet and scrolling row scrolled through; writes `tests/out/ui.png` and prints flags (tap targets under 44 px, native-looking controls, controls near the edge, too wide, cut-off text). Fix every flag, then look at the sheet once against the visual-style spec.
-- **GitHub** runs all of them after every push (`.github/workflows/checks.yml`): production and beta, plus the delay and rules checks on the lab if there is one. The roster and crew bots start the checks after their commits, so the latest commit always has a result.
-- `scripts/players.py` (daily roster) keeps the old `players.json` and fails if the new roster looks incomplete.
-- `tests/fixtures.json` is built by `tests/build_fixtures.py` from a season dump (outside the repo). Add synthetic cases there for new edge cases.
+Serve the repo first: `python3 -m http.server 8765`. Each check takes `[beta|lab]` to check that folder; each file's header explains its options. **A page error fails every check.** Shared browser setup: `tests/browser.js`.
+- **Play check** `node tests/run.js` (5 s): ~118 play types × 3 real examples vs `tests/golden.json` ("known good" = live). `--strict` fails on any difference; `--accept [typeFilter]` saves known good (root files only); `--shots [typeRegex] [--3d]` writes a picture sheet. Example keys (`type#i`) must be unique.
+- **Delay check** `node tests/delay.js` (5 s): nothing shows ahead of the delay, on everything the user sees, with the page's clock moved forward.
+- **Rules check** `node tests/rules.js` (5 s): exact label, name, info-box layout and drawing-plan rules. Add a check here for each new rule that can be tested this way.
+- **Load check** `node tests/load.js` (10 s): no duplicate global names across scripts (give new top-level constants a file-unique name, e.g. `DOCK_POLL_MS`); a live game doesn't hammer ESPN.
+- **UI check** `node tests/ui.js` (30 s): key screens at phone size, light and dark; flags small tap targets, native controls, edge crowding, overflow, cut-off text. Fix every flag, then look at `tests/out/ui.png` once against the visual-style spec.
+- **GitHub** runs them all after every push (`.github/workflows/checks.yml`), bots' commits included.
+- `tests/fixtures.json` comes from `tests/build_fixtures.py` (season dump outside the repo); add synthetic cases there for new edge cases. `scripts/players.py` keeps the old roster if a new one looks incomplete.
 
 ## Rules for agents
 - **The owner does not review code.** Never show him code or diffs, never open pull requests; push straight to `main` (beta folder, or root files once approved). He judges behaviour; quality is on you, the checks and the go-live review, so hold a high bar.
