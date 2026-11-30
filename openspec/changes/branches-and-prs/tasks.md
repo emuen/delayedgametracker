@@ -7,6 +7,6 @@ Each slice leaves the live page, beta and lab working, so the work can stop afte
 - [ ] 3. Add `.github/workflows/pages.yml` (build main + beta + lab branches into one site; root URLs for shared files) with only `workflow_dispatch`, test it as a dry run that uploads an artifact, not a deploy. Live site still from main as today.
 - [ ] 4. Make the code load shared files the same way from every environment (`rootUrl` in core.js) and the tab title come from the environment the workflow stamps in, not from copy scripts.
 - [ ] 5. Checks workflow: run on pushes to main and beta and on pull requests; drop the folder-based beta/lab steps.
-- [ ] 6. Switch-over (one session, owner present): owner switches Pages source to GitHub Actions; deploy; check the three links on the phone; then delete beta/, lab/ and the copy scripts (beta.sh, from-beta.sh, lab.sh); golive.sh / finish.sh work on the beta branch and open the pull request.
+- [ ] 6. Switch-over (one session, owner present): first reset the beta branch to main plus anything still in the beta/ folder (beta work keeps using the folders until now); owner switches Pages source to GitHub Actions; deploy; check the three links on the phone; then delete beta/, lab/ and the copy scripts (beta.sh, from-beta.sh, lab.sh); golive.sh / finish.sh work on the beta branch and open the pull request.
 - [ ] 7. Owner protects main (rule above). Test with a harmless pull request.
 - [ ] 8. Rewrite CLAUDE.md (environments, workflow, hotfix) and the environments-and-release spec delta; validate; archive this change.
