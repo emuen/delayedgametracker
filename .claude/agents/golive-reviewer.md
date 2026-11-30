@@ -33,7 +33,8 @@ Judge it as an experienced engineer would for a small vanilla-JS phone page with
 9. **Structure.** Is the code in the file the code map says it belongs in? Hidden coupling through shared globals, the same idea done different ways in different places, duplication where a shared helper would do.
 10. **Fit.** Does new code follow the patterns the rest of the code already uses?
 11. **Performance on a phone.** Work repeated on every frame or poll that could be done once, unbounded caches or lists over a long game, heavy work during the live animation.
-12. **Testable.** Is logic tangled with drawing or the page so it can't be checked by the tests?
+12. **Tested.** Does new or changed logic in delay.js or playtext.js have unit tests for the normal case, the boundaries and missing data, and does every fixed bug have a test that would have caught it? A missing test for a spoiler rule is a risk, otherwise craft.
+13. **Testable.** Is logic tangled with drawing or the page so it can't be checked by the tests?
 
 For each craft finding, say what makes it hard to maintain and suggest the smallest change that fixes it. Group repeated instances into one finding.
 
