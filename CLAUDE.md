@@ -24,7 +24,7 @@ A personal phone web page that follows NFL games drive by drive, **held back by 
 - **Simulation:** add `?sim=1&speed=1|2|4|16&from=1..4#g-<eventId>` to either. It replays a finished game as if live; other games in the same window score alongside. 401873057 = JAX at TEN, week 10 (good default, from Q3).
 
 ## Start of a session
-`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, pulls, brings beta's work into the root files (`from-beta.sh`) and lists pending changes. If it printed a `!` line, fix that first; run it by hand if the hook didn't run.
+`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, pulls, brings beta's work into the root files (`from-beta.sh`), lists pending changes and what's on beta, and reports the latest GitHub checks and any very recent push (another session). If it printed a `!` line, deal with that first; run it by hand if the hook didn't run.
 
 ## Workflow: two speeds
 Lab and beta are a **fast loop**: no spec, no full test run. Going live passes the **gate**. OpenSpec commands: `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`, `/openspec-explore` (skills in `.claude/skills/`).
@@ -57,7 +57,7 @@ Craft findings from reviews (code that works but is hard to maintain) live in `o
 If production breaks during a game: fix the root files, run the play, delay, rules and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
 
 ## Checks
-Serve the repo first: `python3 -m http.server 8765`. Each check takes `[beta|lab]` to check that folder; each file's header explains its options. **A page error fails every check.** Shared browser setup: `tests/browser.js`.
+Each check serves the repo on 8765 itself if nothing runs there. Each check takes `[beta|lab]` to check that folder; each file's header explains its options. **A page error fails every check.** Shared browser setup: `tests/browser.js`.
 - **Play check** `node tests/run.js` (5 s): ~118 play types × 3 real examples vs `tests/golden.json` ("known good" = live). `--strict` fails on any difference; `--accept [typeFilter]` saves known good (root files only); `--shots [typeRegex] [--3d]` writes a picture sheet. Example keys (`type#i`) must be unique.
 - **Delay check** `node tests/delay.js` (5 s): nothing shows ahead of the delay, on everything the user sees, with the page's clock moved forward.
 - **Rules check** `node tests/rules.js` (5 s): exact label, name, info-box layout and drawing-plan rules. Add a check here for each new rule that can be tested this way.

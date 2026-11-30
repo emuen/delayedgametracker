@@ -1,7 +1,7 @@
 /* Shared browser setup for the four checks (play, delay, rules, UI).
    - open(): a phone-sized page with ESPN, cdnjs (three.js) and fonts stood in, no network needed.
    - Every uncaught page error is collected; report() counts each one as a failure.
-   The site must be served: python3 -m http.server 8765 (CHECK_PORT=... to use another port). */
+   The site is served on 8765 automatically if nothing is running there (CHECK_PORT=... to use another port). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/npm-tools/node_modules/playwright'); }
 const fs = require('fs');
 const PORT = process.env.CHECK_PORT || 8765;
@@ -13,7 +13,15 @@ const EMPTY_SB = '{"events":[],"leagues":[{"calendar":[]}]}';
 function folder(argv) { const a = (argv || process.argv.slice(2)).find(x => !x.startsWith('--')); return /^(beta|lab)$/.test(a || '') ? a + '/' : ''; }
 function pageUrl(sub, hash) { return 'http://localhost:' + PORT + '/' + (sub || '') + 'index.html' + (hash || ''); }
 
-function launch(o) { return pw.chromium.launch(o && o.gl ? { args: GL } : {}); }
+/* Serve the repo on PORT if nothing answers there yet; the server stops when the check ends. */
+function up() { return new Promise(r => require('http').get('http://localhost:' + PORT + '/index.html', x => { x.resume(); r(true); }).on('error', () => r(false))); }
+async function serve() {
+  if (await up()) return;
+  const srv = require('child_process').spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: require('path').join(__dirname, '..'), stdio: 'ignore' });
+  srv.unref(); process.on('exit', () => srv.kill());
+  for (let i = 0; i < 50 && !(await up()); i++) await new Promise(r => setTimeout(r, 100));
+}
+async function launch(o) { await serve(); return pw.chromium.launch(o && o.gl ? { args: GL } : {}); }
 
 /* o: viewport, deviceScaleFactor, colorScheme, hasTouch, init (function run before the page's scripts, with o.initArg),
    three: 'real' | 'stub' (default stub: the flat chart), fonts: 'allow' | 'block' (default block),
