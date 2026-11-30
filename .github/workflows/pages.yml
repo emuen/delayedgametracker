@@ -1,0 +1,29 @@
+name: Publish site
+# Builds the site from the branches: main -> production (root), beta -> /beta/, lab -> /lab/ (if the
+# branch exists), with scripts/build-site.sh. DRY RUN for now (plan: openspec/changes/branches-and-prs):
+# it only uploads the built site as a downloadable artifact. Publishing still comes from main's folders
+# until the switch-over (task 6), when this gets push triggers and the deploy step.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main }
+      - uses: actions/checkout@v4
+        with: { ref: beta, path: beta }
+      - name: Lab branch, if there is one
+        id: lab
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" lab >/dev/null; then echo "exists=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.lab.outputs.exists == '1'
+        with: { ref: lab, path: lab }
+      - name: Build
+        run: main/scripts/build-site.sh site main beta "$( [ -d lab ] && echo lab )"
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: site }
