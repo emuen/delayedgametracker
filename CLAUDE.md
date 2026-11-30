@@ -69,6 +69,7 @@ Each check serves the repo on 8765 itself if nothing runs there. Each check take
 ## Rules for agents
 - **The owner does not review code.** Never show him code or diffs, never open pull requests; push straight to `main` (beta folder, or root files once approved). He judges behaviour; quality is on you, the checks and the go-live review, so hold a high bar.
 - **Models (to save the owner's token budget):** sessions run on Sonnet (`.claude/settings.json`), the beta, lab and maintenance loop included. The go-live reviewer always runs on Opus (set in its agent file). Helper agents use Sonnet. Suggest the owner switch the session to Opus only for a hard bug the checks can't pin down.
+- **If a push fails with an access error** (common in a session's first push): attach the repo yourself with the `add_repo` tool (owner `emuen`, repo `delayedgametracker`, access `push`), follow its clone instructions if it gives a new path, then push again. Don't ask the owner to fix it.
 - Make small and medium changes directly. Use helper agents only for big batches. No reviewer passes on the beta loop; the one independent review happens at go-live.
 - Keep reports to a few lines: what changed, beta link, anything to decide. No recaps. Don't mention the 2D fallback; it is maintained silently.
 - A new rule from the owner goes in the running note now and into a spec at go-live, never only into this guide.
