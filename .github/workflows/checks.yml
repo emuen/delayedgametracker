@@ -29,7 +29,7 @@ jobs:
       - name: Every script loads (syntax check)
         run: |
           fail=0
-          for f in *.js beta/*.js lab/*.js tests/*.js; do
+          for f in *.js tests/*.js; do
             if [ -f "$f" ]; then node --check "$f" || fail=1; fi
           done
           exit $fail
@@ -38,44 +38,28 @@ jobs:
         run: |
           python3 -c "import json; d=json.load(open('players.json')); n=len(d['players']); print(n, 'players'); assert n >= 1700, 'players.json looks incomplete'"
           python3 -c "import json; json.load(open('crews.json')); print('crews.json ok')"
-      - name: Unit check (production, beta, lab)
+      - name: Unit check
         if: always()
-        run: |
-          node tests/unit.js && node tests/unit.js beta
-          if [ -d lab ]; then node tests/unit.js lab; fi
+        run: node tests/unit.js
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
-      - name: Play check (production files vs known good)
-        run: node tests/run.js --strict
-      - name: Delay check (production)
+      # Known good = production. On main and on go-live pull requests any difference fails; on beta and lab
+      # differences are expected (they are what the owner confirms at go-live), so they are listed, not failed.
+      - name: Play check
+        if: always()
+        run: |
+          if [ "${{ github.ref_name }}" = main ] || [ "${{ github.event_name }}" = pull_request ]; then node tests/run.js --strict; else node tests/run.js; fi
+      - name: Delay check
         if: always()
         run: node tests/delay.js
-      - name: Delay check (beta)
-        if: always()
-        run: node tests/delay.js beta
-      - name: Delay check (lab, if there is one)
-        if: always()
-        run: if [ -d lab ]; then node tests/delay.js lab; else echo "No lab"; fi
-      - name: Rules check (production)
+      - name: Rules check
         if: always()
         run: node tests/rules.js
-      - name: Rules check (beta)
-        if: always()
-        run: node tests/rules.js beta
-      - name: Rules check (lab, if there is one)
-        if: always()
-        run: if [ -d lab ]; then node tests/rules.js lab; else echo "No lab"; fi
-      - name: Load check (production)
+      - name: Load check
         if: always()
         run: node tests/load.js
-      - name: Load check (beta)
-        if: always()
-        run: node tests/load.js beta
-      - name: UI check (production)
+      - name: UI check
         if: always()
         run: node tests/ui.js
-      - name: UI check (beta)
-        if: always()
-        run: node tests/ui.js beta

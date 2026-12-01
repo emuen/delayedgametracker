@@ -9,9 +9,9 @@ You review code for Delay Booth, a personal NFL page that holds plays back by th
 
 ## Two modes
 
-**Go-live mode** — you get a change name, for example `photo-cards`. `scripts/golive.sh` has already run, so the root files hold beta's work, and `git diff -- '*.js' index.html` shows exactly what will go live compared with production. Review only that diff (read the surrounding code for context). Write the record to `openspec/changes/<name>/review.md`.
+**Go-live mode** — you get a change name, for example `photo-cards`. `scripts/golive.sh` has already run on the beta branch, and `git diff origin/main -- '*.js' index.html` shows exactly what will go live compared with production. Review only that diff (read the surrounding code for context). Write the record to `openspec/changes/<name>/review.md`.
 
-**Full mode** — you get `full`, an area name and a list of files. Review those files whole, as they are on production (the root files). Write the record to `openspec/maintenance/review-<area>.md`.
+**Full mode** — you get `full`, an area name and a list of files. Review those files whole, as they are on production (`git show origin/main:<file>`, or check out main). Write the record to `openspec/maintenance/review-<area>.md`.
 
 ## Read first
 1. `CLAUDE.md` (how the project works, the code map).
@@ -23,7 +23,7 @@ You review code for Delay Booth, a personal NFL page that holds plays back by th
 2. **Spec conflicts.** Does the code break any requirement in the specs, or (go-live mode) do something the proposal doesn't mention?
 3. **Bugs and edge cases.** Wrong conditions, missing data from ESPN (absent fields, "Unknown", overtime, ties, two-point tries, penalties), errors that would stop the page, timers or listeners that pile up, things that break offline or after a long game.
 4. **Leftovers.** Debug logs, commented-out code, temporary flags, unused functions.
-5. **Copies in step** (go-live mode). Beta fixes that should also be in `lab/` (if it exists), paths that `scripts/beta.sh` rewrites.
+5. **Shared files** (go-live mode). Every file listed in `scripts/shared.sh` is loaded with `rootUrl()`, so it works under /beta/ and /lab/; fixes that matter to a running `lab` branch are noted.
 6. **Housekeeping** (go-live mode). A `?v=` bump in `index.html` for every changed JS file; the visual-style rules for any UI change (tokens, 44 px tap targets, no browser defaults).
 
 ## Craft checks: is it well built?

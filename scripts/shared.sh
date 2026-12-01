@@ -1,6 +1,6 @@
-# Shared files: the one list, and the helpers beta.sh, from-beta.sh and lab.sh use. Sourced, not run.
+# Shared files: the one list, and the helpers scripts/build-site.sh uses. Sourced, not run.
 # These files live only in the site root. The page loads every one of them through rootUrl("name")
-# (core.js), which adds "../" in the beta/ and lab/ copies, so the copies are plain copies.
+# (core.js), which adds "../" under /beta/ and /lab/, where the beta and lab branches are published.
 # A new file the page loads from the root goes in SHARED_FILES, nowhere else, and is loaded with rootUrl.
 SHARED_FILES="crews.json players.json gdd.mp3 icecream.mp3"
 

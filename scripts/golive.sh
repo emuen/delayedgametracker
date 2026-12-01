@@ -1,10 +1,11 @@
 #!/bin/sh
-# Go-live check: bring beta's work into the root files, run every check, and list each difference from
-# "known good" (tests/golden.json) for the owner to confirm. Commits and accepts nothing.
+# Go-live check, on the beta branch: run every check and list each difference from "known good"
+# (tests/golden.json = production) for the owner to confirm. Commits and accepts nothing.
 # Usage: ./scripts/golive.sh     (see "Going live" in CLAUDE.md for the steps around it)
 cd "$(dirname "$0")/.."
 mkdir -p tests/out
-./scripts/from-beta.sh
+[ "$(git rev-parse --abbrev-ref HEAD)" = beta ] || { echo "Run this on the beta branch (git checkout beta)."; exit 1; }
+git pull -q --ff-only origin beta || { echo "Couldn't update beta from GitHub."; exit 1; }
 
 started=""
 CHECK_PORT=${CHECK_PORT:-8765}; export CHECK_PORT   # the checks' port (another one for a copy of the repo)

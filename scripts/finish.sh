@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 name="$1"
 dir="openspec/changes/$name"
 review="$dir/review.md"
+[ "$(git rev-parse --abbrev-ref HEAD)" = beta ] || { echo "Run this on the beta branch."; exit 1; }
 [ -n "$name" ] && [ -d "$dir" ] || { echo "No change called '$name' in openspec/changes/"; exit 1; }
 [ -f "$review" ] || { echo "Stopped: no review record ($review). Run the golive-reviewer agent first."; exit 1; }
 grep -q '^Reviewed: ' "$review" || { echo "Stopped: $review has no 'Reviewed:' line."; exit 1; }
@@ -31,4 +32,9 @@ grep -E 'examples in|ERROR|golden' tests/out/finish-play.txt
 [ -n "$started" ] && kill "$started"
 [ "$ok" -eq 0 ] || exit 1
 OPENSPEC_TELEMETRY=0 openspec archive "$name" -y | tail -n 3
-echo "Review: $findings finding(s), all closed. Now commit everything changed for the go-live (root files, tests/golden.json, openspec/, new tests and scripts), and push."
+echo "Review: $findings finding(s), all closed."
+git add -A && git commit -qm "Go live: $name" && git push -q origin beta || { echo "Couldn't commit or push beta."; exit 1; }
+body="openspec/changes/archive/$(date +%Y-%m-%d)-$name/proposal.md"
+gh pr create --base main --head beta --title "Go live: $name" --body-file "$body" || exit 1
+gh pr merge beta --merge --auto || echo "Auto-merge not available: merge the pull request once it is approved and green."
+echo "Pull request open: it merges by itself once the checks are green (and the owner has approved, if required)."

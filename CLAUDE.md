@@ -1,6 +1,6 @@
 # Delay Booth: project guide
 
-A personal phone web page that follows NFL games drive by drive, **held back by a user-set delay** so nothing spoils a delayed TV stream (the owner watches the Rams on DAZN). Vanilla JS, no build step, hosted on GitHub Pages from `main`. Used by the owner and three friends. The owner is a product manager, not a coder: explain in plain words, keep replies short.
+A personal phone web page that follows NFL games drive by drive, **held back by a user-set delay** so nothing spoils a delayed TV stream (the owner watches the Rams on DAZN). Vanilla JS, no build step, hosted on GitHub Pages, published from the branches by `.github/workflows/pages.yml`. Used by the owner and three friends. The owner is a product manager, not a coder: explain in plain words, keep replies short.
 
 **What the page must do, and why, lives in the specs: `openspec/specs/<area>/spec.md`.** Read the spec for any area you touch before changing it. This guide is only how to work. Decision history lives in `openspec/changes/archive/`.
 
@@ -17,35 +17,36 @@ A personal phone web page that follows NFL games drive by drive, **held back by 
 | visual-style | the look, light/dark, the UI checklist |
 | environments-and-release | environments and the go-live gate |
 
-## Environments
-- **Production:** https://emuen.github.io/delayedgametracker/ (repo root files).
-- **Beta:** https://emuen.github.io/delayedgametracker/beta/ (the `beta/` folder; tab title starts "BETA").
-- **Lab:** https://emuen.github.io/delayedgametracker/lab/ (the `lab/` folder; tab title starts "LAB"). A throwaway copy of beta for wilder experiments. Work in `lab/` directly; `./scripts/lab.sh` resets it to the current beta. Keep beta to fixes and small things while an experiment runs, copy beta fixes into the lab when they matter there. If the owner keeps an experiment, it becomes the next beta (with beta's fixes copied in); if not, delete `lab/`.
-- **Simulation:** add `?sim=1&speed=1|2|4|16&from=1..4#g-<eventId>` to either. It replays a finished game as if live; other games in the same window score alongside. 401873057 = JAX at TEN, week 10 (good default, from Q3).
+## Environments (one branch each; one copy of the code)
+- **Production:** https://emuen.github.io/delayedgametracker/ = the `main` branch. Changes only through a go-live pull request (or a hotfix pull request). The roster and crew bots also commit here.
+- **Beta:** https://emuen.github.io/delayedgametracker/beta/ = the `beta` branch (tab title "BETA · ...", stamped when the site is built). All everyday work happens here.
+- **Lab:** https://emuen.github.io/delayedgametracker/lab/ = a `lab` branch, only while an experiment runs (tab title "LAB · ..."). Start it from beta (`git checkout -b lab beta && git push -u origin lab`). If the owner keeps the experiment, merge `lab` into `beta`; either way delete the branch afterwards (`git push origin --delete lab`), and the /lab/ link disappears at the next publish.
+- **Publishing:** every push to main, beta or lab rebuilds and publishes the whole site within a minute or two (`scripts/build-site.sh`). Shared files (`scripts/shared.sh`: rosters, crews, sounds) always come from main; the page loads them with `rootUrl()`.
+- **Simulation:** add `?sim=1&speed=1|2|4|16&from=1..4#g-<eventId>` to any link. It replays a finished game as if live; other games in the same window score alongside. 401873057 = JAX at TEN, week 10 (good default, from Q3).
 
 ## Start of a session
-`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, pulls, brings beta's work into the root files (`from-beta.sh`), lists pending changes and what's on beta, and reports the latest GitHub checks and any very recent push (another session). If it printed a `!` line, deal with that first; run it by hand if the hook didn't run.
+`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, switches to the `beta` branch, brings it up to date and merges in anything newer on main (go-lives, hotfixes, the roster bot), lists pending changes and what's on beta, and reports beta's latest GitHub checks and any very recent push (another session). If it printed a `!` line, deal with that first; run it by hand if the hook didn't run.
 
 ## Workflow: two speeds
 Lab and beta are a **fast loop**: no spec, no full test run. Going live passes the **gate**. OpenSpec commands: `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`, `/openspec-explore` (skills in `.claude/skills/`).
 
 ### Lab and beta (fast loop)
-1. Change the root files (or `lab/` for experiments).
+1. On the `beta` branch (or `lab` for experiments), change the files.
 2. Run the unit check (1 s) if delay.js or playtext.js changed. If play text could be affected, run the play check (5 s). Run the UI check (25 s) only for layout, CSS or markup changes. Picture sheets only when drawing changed; look at 1–2 images at most.
-3. Publish to beta: `./scripts/beta.sh`, then commit **only `beta/`** and push. Production keeps the last approved root files.
+3. Commit and push the branch. The beta link updates within a minute or two; production is untouched.
 4. **Add one line to the running note**: `openspec/changes/next-release/proposal.md` under "What Changes" (what changed, and why if the owner said). Create the change with `openspec new change next-release` if it doesn't exist. No specs yet.
 5. The owner tries it on his phone and replies in batches.
 
-Lab changes get no note; if an experiment becomes beta, add one line for it.
+Lab changes get no note; if an experiment is merged into beta, add one line for it.
 
 ### Going live (the gate) — only when the owner says so
 1. **Write the spec change.** Turn the running note into the OpenSpec change: rename `next-release` to a short name for the batch, finish `proposal.md`, add spec deltas for every rule that is new or changed (`## ADDED` / `## MODIFIED` with the full requirement, each with a scenario and a "Checked by:" line), a short `tasks.md`. `openspec validate <name> --strict` must pass. Show the owner the rules in plain words; he approves.
-2. **Run `./scripts/golive.sh`.** It brings beta into the root files and runs the play, delay, rules, load and UI checks. Errors, failures and UI flags are fixed on beta first.
+2. **Run `./scripts/golive.sh`** on the beta branch. It runs the unit, play, delay, rules, load and UI checks. Errors, failures and UI flags are fixed on beta first.
 3. **Explain every difference from "known good"** that golive.sh lists, in plain words ("punt returns now say −5 yd return"). The owner confirms each is intended. Anything he didn't ask for is fixed on beta, and the gate runs again.
 4. **Independent code review.** Start the `golive-reviewer` agent (`.claude/agents/golive-reviewer.md`) with only the change name; its instructions are fixed in that file, don't rewrite them. (If that agent type isn't offered in the session, start a general-purpose agent and pass the file's body word for word, plus the change name.) It writes `openspec/changes/<name>/review.md`. For each bug, risk or tidy finding, fix it on beta (and rerun golive.sh) or ask the owner in plain words if it needs his decision, then replace `Outcome: open` with what was done. Craft findings don't block: fix small ones if quick, otherwise leave them open and `finish.sh` moves them to the maintenance backlog.
 5. **New rules get a test where possible** (`tests/unit.js` for logic in delay.js or playtext.js, covering normal, boundary and missing-data cases, play check fixtures, `tests/rules.js`, `tests/delay.js`, `tests/ui.js`); otherwise "Checked by: by eye".
-6. **The automatic GitHub checks must be green** on the latest commit.
-7. Then: `./scripts/finish.sh <name>`. It moves open craft findings to the backlog and refuses to finish without a review record with every other finding closed; then saves the new "known good" and archives the change. Commit everything changed for the go-live (root files, `tests/golden.json`, `openspec/`, and any new or changed tests and scripts), push.
+6. **The automatic GitHub checks must be green** on beta's latest commit.
+7. Then: `./scripts/finish.sh <name>`. It moves open craft findings to the backlog and refuses to finish without a review record with every other finding closed; then saves the new "known good", archives the change, commits and pushes beta, and opens the go-live pull request (beta → main) with the proposal as its description, set to merge by itself. GitHub only merges it once the checks are green on it (and the owner has approved, if that rule is on). Tell the owner it's open; once merged, production publishes within minutes.
 
 ### Maintenance (keeping the code easy to change)
 Craft findings from reviews (code that works but is hard to maintain) live in `openspec/maintenance/backlog.md`; they never block a go-live. The go-live review adds new ones automatically (`scripts/finish.sh` moves open craft findings there). Real bugs found in old code are fixed through beta like any other change.
@@ -54,26 +55,27 @@ Craft findings from reviews (code that works but is hard to maintain) live in `o
 - Review records from full reviews of existing code are kept in `openspec/maintenance/`.
 
 ### Game-day hotfix
-If production breaks during a game: fix the root files, run the play, delay, rules and UI checks, push to production straight away, and add a line to the running note. The spec catches up at the next go-live.
+If production breaks during a game: branch from main (`git checkout -b hotfix origin/main`), fix, run the unit, play, delay, rules and UI checks, push, and open a pull request into main (`gh pr create --base main --head hotfix --title "Hotfix: ..."`, then `gh pr merge hotfix --merge --auto`). It merges once the checks are green (about 3 minutes). Then merge main into beta, add a line to the running note, and delete the hotfix branch. The spec catches up at the next go-live.
 
 ## Checks
-Each check serves the repo on 8765 itself if nothing runs there. Each check takes `[beta|lab]` to check that folder; each file's header explains its options. **A page error fails every check.** Shared browser setup: `tests/browser.js`.
+Each check tests the files of the branch you have checked out, and serves the repo on 8765 itself if nothing runs there; each file's header explains its options (the old `beta|lab` folder argument is unused now). **A page error fails every check.** Shared browser setup: `tests/browser.js`.
 - **Unit check** `node tests/unit.js` (under 1 s, no browser, no server): the delay rule (delay.js) and play-text reading (playtext.js), one function at a time; a failure names the function that broke. Run it on every change to those files. For each new or changed rule, test every function it relies on: the normal case, the boundaries (exactly at a limit and one step either side), missing or odd data (no ESPN time, empty lists, unknown names, overtime, ties), and each scenario in the rule's spec. Every bug fixed gets a test that would have caught it. A known bug is a `todo` test until fixed.
-- **Play check** `node tests/run.js` (5 s): ~118 play types × 3 real examples vs `tests/golden.json` ("known good" = live). `--strict` fails on any difference; `--accept [typeFilter]` saves known good (root files only); `--shots [typeRegex] [--3d]` writes a picture sheet. Example keys (`type#i`) must be unique.
+- **Play check** `node tests/run.js` (5 s): ~118 play types × 3 real examples vs `tests/golden.json` ("known good" = live). `--strict` fails on any difference; `--accept [typeFilter]` saves known good (finish.sh does this at go-live); `--shots [typeRegex] [--3d]` writes a picture sheet. Example keys (`type#i`) must be unique.
 - **Delay check** `node tests/delay.js` (5 s): nothing shows ahead of the delay, on everything the user sees, with the page's clock moved forward.
 - **Rules check** `node tests/rules.js` (5 s): exact label, name, info-box layout and drawing-plan rules. Add a check here for each new rule that can be tested this way.
 - **Load check** `node tests/load.js` (10 s): no duplicate global names across scripts (give new top-level constants a file-unique name, e.g. `DOCK_POLL_MS`); a live game doesn't hammer ESPN.
 - **UI check** `node tests/ui.js` (30 s): key screens at phone size, light and dark; flags small tap targets, native controls, edge crowding, overflow, cut-off text. Fix every flag, then look at `tests/out/ui.png` once against the visual-style spec.
-- **GitHub** runs them all after every push (`.github/workflows/checks.yml`), bots' commits included.
+- **GitHub** runs them all after every push to any branch and on pull requests (`.github/workflows/checks.yml`), bots' commits included. The play check fails on differences only on main and on pull requests; on beta and lab it lists them.
 - `tests/fixtures.json` comes from `tests/build_fixtures.py` (season dump outside the repo); add synthetic cases there for new edge cases. `scripts/players.py` keeps the old roster if a new one looks incomplete.
 
 ## Rules for agents
-- **The owner does not review code.** Never show him code or diffs, never open pull requests; push straight to `main` (beta folder, or root files once approved). He judges behaviour; quality is on you, the checks and the go-live review, so hold a high bar.
+- **The owner does not review code.** Never show him code or diffs. Push everyday work straight to `beta`; production changes only through the go-live or hotfix pull request, whose description is plain words (the rules and differences), never code. He judges behaviour; quality is on you, the checks and the go-live review, so hold a high bar.
 - **Models (to save the owner's token budget):** sessions run on Sonnet (`.claude/settings.json`), the beta, lab and maintenance loop included. The go-live reviewer always runs on Opus (set in its agent file). Helper agents use Sonnet. Suggest the owner switch the session to Opus only for a hard bug the checks can't pin down.
 - **If a push fails with an access error** (common in a session's first push): attach the repo yourself with the `add_repo` tool (owner `emuen`, repo `delayedgametracker`, access `push`), follow its clone instructions if it gives a new path, then push again. Don't ask the owner to fix it.
 - Make small and medium changes directly. Use helper agents only for big batches. No reviewer passes on the beta loop; the one independent review happens at go-live.
 - Keep reports to a few lines: what changed, beta link, anything to decide. No recaps. Don't mention the 2D fallback; it is maintained silently.
 - A new rule from the owner goes in the running note now and into a spec at go-live, never only into this guide.
+- Never push to `main` directly (the go-live and hotfix pull requests are the only way in).
 - ESPN can't be reached from the sandbox. To fetch live data, push a temporary workflow to the `scrape-debug` branch (see git history), read the result, then reset: `git push -f origin main:scrape-debug`.
 - Bump the `?v=` number in index.html for every JS file you change (chart3d.js's lives in main.js, where it is loaded; bump main.js's too then).
 
