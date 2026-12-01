@@ -120,6 +120,19 @@ const SCAN = async () => {
     };
     await pg.goto(B.pageUrl(SUB)); await pg.waitForSelector('#games .game', { timeout: 30000 });
     await snap('game list');
+    if (scheme === 'light') {
+      const r = await pg.evaluate(() => { const out = [], keep = S.favs.slice();
+        const evs = LS.data.events, abs = [evs[1], evs[2]].map(e => e.competitions[0].competitors[0].team.abbreviation);
+        const favIds = evs.filter(e => e.competitions[0].competitors.some(c => abs.includes(c.team.abbreviation))).map(e => String(e.id));
+        S.favs = abs; save('db_favs', S.favs); LS.html = ''; renderList();
+        const rows = [...document.querySelectorAll('#games [href^="#g-"]')], isFav = r => favIds.includes(r.getAttribute('href').slice(3));
+        const favs = rows.map((r, i) => isFav(r) ? i : -1).filter(i => i >= 0), others = rows.map((r, i) => isFav(r) ? -1 : i).filter(i => i >= 0);
+        if (favs.length < 2) out.push('your teams: expected both picked teams\' games in the list (' + abs.join(', ') + ', ' + favs.length + ' rows)');
+        else if (!favs.every(i => rows[i].querySelector('.star'))) out.push('your teams: a picked team\'s game has no star');
+        else if (others.length && Math.max(...favs) > Math.min(...others)) out.push('your teams: picked teams\' games are not pinned on top');
+        S.favs = keep; save('db_favs', S.favs); LS.html = ''; renderList(); return out; });
+      flags['light · your teams behaviour'] = r;
+    }
     await snap('week picker', () => pg.click('#wkSel'));
     await pg.keyboard.press('Escape');
     await snap('settings', () => pg.click('#openSettings2'));
@@ -150,6 +163,30 @@ const SCAN = async () => {
         return out;
       });
       flags['light · drive card behaviour'] = r;
+    }
+    if (scheme === 'light') {
+      const r = await pg.evaluate(async gs => { const out = [], card = () => document.querySelector('#drives .dcard');
+        /* Main game first: other games' scores go to the dock at the bottom; the chart doesn't move. */
+        const top0 = card().getBoundingClientRect().top;
+        scoreShow(gs.map((g, i) => ({ j: g, p: allPlays(g).filter(p => p.scoringPlay).pop(), gid: 'ui' + i }))); await new Promise(f => setTimeout(f, 200));
+        const dock = document.getElementById('dock'), dr = dock.getBoundingClientRect();
+        if (dock.hidden || dr.bottom < innerHeight - 4) out.push('main game first: the other games are not in a dock at the bottom');
+        if (Math.abs(card().getBoundingClientRect().top - top0) > 1) out.push('main game first: other games\' scores moved the main chart');
+        /* Syncing: tapping a play as it happens on TV adds the time since it appeared to the delay. */
+        let nw = null; for (let k = S.V.last; k >= 0; k--) if (!isNonPlay(S.V.plays[k])) { nw = S.V.plays[k]; break; }
+        if (nw) { delete S.synced[nw.id]; S.shownAt[nw.id] = Date.now() - 8000; S.keys.drives = null; render(); }
+        const b = document.querySelector('[data-sync]');
+        if (!b) out.push('sync: no play to sync to in the game view');
+        else { const d0 = S.delay; b.click();
+          if (S.delay !== d0 + 8) out.push('sync: the delay grew by ' + (S.delay - d0) + ' s instead of 8'); setDelay(d0); }
+        /* Charts use the page's fonts. */
+        const fonts = [], d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
+        Object.defineProperty(CanvasRenderingContext2D.prototype, 'font', { configurable: true, get: d.get, set(v) { fonts.push(v); d.set.call(this, v); } });
+        try { DriveCore.still(S.spec3d, false); } finally { Object.defineProperty(CanvasRenderingContext2D.prototype, 'font', d); }
+        const off = [...new Set(fonts.filter(f => !/Big Shoulders Display|Work Sans/.test(f)))];
+        if (!fonts.length) out.push('fonts: the chart drew no text'); else if (off.length) out.push('fonts: chart text not in the page fonts: ' + off.slice(0, 3).join(' | '));
+        return out; }, M.scoring);
+      flags['light · game view behaviour'] = r;
     }
     await snap('drive list', () => pg.evaluate(() => { const d = document.querySelector('details.drive'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }));
     await snap('stepping', () => pg.evaluate(() => { scrollTo(0, 0); const n = document.querySelector('#drives .dc-prev'); if (n) n.click(); }));
