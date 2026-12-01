@@ -1,0 +1,7 @@
+# Next release
+
+## Why
+Running note of beta changes since the last go-live (see CLAUDE.md, "Lab and beta").
+
+## What Changes
+- Tests: 5 spoiler checks that were "by eye" are now automatic (scores off in the game list, "No spoilers" teams in the ticker and alerts, alerts holding during a play) plus sound switches; plan in `tasks.md` (owner asked to automate all "by eye" rules that can be, 2 Dec)

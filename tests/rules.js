@@ -139,6 +139,21 @@ function checks() {
   ok('Drawing plan: a penalty keeps the snap before the flag as a ghost (replay only)', !!dp.ghost && dp.ghost.pieces.length > 0 && kinds(dp) === 'line,cone', dp.ghost ? kinds(dp.ghost) : 'no ghost');
   dp = DC.drawPlan(row({ fs: 105, fe: 130 }));
   ok('Drawing plan: spots past the end line are kept on the field', dp.end === 110, 'end ' + dp.end);
+  /* Sounds (spec other-games: sounds only when live and only when on). A counting stand-in for the audio. */
+  const made = { n: 0 }, fakeNode = () => ({ connect() {}, start() {}, stop() {}, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, delayTime: { value: 0 }, Q: { value: 0 }, type: '' });
+  const fakeAudio = { state: 'running', currentTime: 0, sampleRate: 8000, destination: {}, resume() {},
+    createOscillator() { made.n++; return fakeNode(); }, createBufferSource() { made.n++; return fakeNode(); }, createGain: fakeNode, createDelay: fakeNode, createBiquadFilter: fakeNode,
+    createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) };
+  const audioKeep = DG.audio, modeKeep = S.dongMode, soundsKeep = S.sounds; DG.audio = fakeAudio;
+  const count = f => { made.n = 0; f(); return made.n; };
+  S.dongMode = 'sound'; const chimeOn = count(dongChime);
+  S.dongMode = 'silent'; const chimeOff = count(dongChime);
+  ok('Score chime plays with alert sounds on, and not with them off', chimeOn > 0 && chimeOff === 0, chimeOn + ' / ' + chimeOff);
+  S.sounds = true; const doinkOn = count(doinkSound);
+  S.sounds = false; const doinkOff = count(doinkSound);
+  ok('Doink plays with Sounds on, and not with Sounds off', doinkOn > 0 && doinkOff === 0, doinkOn + ' / ' + doinkOff);
+  DG.audio = audioKeep; S.dongMode = modeKeep; S.sounds = soundsKeep;
+
   return out;
 }
 
