@@ -4,6 +4,7 @@ name: Checks
 # always has a result. A red result blocks going live (spec: openspec/specs/environments-and-release).
 on:
   push:
+    branches-ignore: [data]   # the bots' data branch has no code
   pull_request:
   workflow_dispatch:
 concurrency:

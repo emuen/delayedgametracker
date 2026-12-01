@@ -8,22 +8,29 @@ on:
     paths: [scripts/crews.py, .github/workflows/crews.yml]
 permissions:
   contents: write
-  actions: write     # to start the checks on the new commit (a bot's push doesn't start them by itself)
+  actions: write     # to start "Publish site" after saving
 concurrency: crews
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 scripts/crews.py
-      - name: Save if changed
+      - uses: actions/checkout@v4          # main: the script
+      - uses: actions/checkout@v4          # the data branch: where the live crews.json lives
+        with: { ref: data, path: data }
+      - name: Update
         run: |
-          git add crews.json 2>/dev/null || exit 0
+          cp data/crews.json crews.json             # the script reads and replaces the repo's copy
+          python3 scripts/crews.py
+          cp crews.json data/crews.json
+      - name: Save to the data branch if changed, then publish
+        working-directory: data
+        run: |
+          git add crews.json
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update broadcast crews"
-          git pull --rebase -q && git push
-          gh workflow run checks.yml --ref main
+          git pull --rebase -q origin data && git push origin HEAD:data
+          gh workflow run pages.yml --ref main -R "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ github.token }}
