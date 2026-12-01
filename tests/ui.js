@@ -164,6 +164,7 @@ const SCAN = async () => {
         if (!c) out.push('ticker card: no drive card in the ticker sheet');
         else if (st && c.contains(st)) out.push('ticker card: the story sits inside the card');
         else if (st && !st.hidden && !st.textContent.trim()) out.push('ticker card: the story outside the card is empty');
+        else if (st && !st.hidden && !st.querySelector('.pf')) out.push('ticker card: the top contributors show no face cards');
         return out; });
       flags['light · ticker extras outside the card'] = r;
     }

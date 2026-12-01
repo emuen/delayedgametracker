@@ -157,13 +157,38 @@ function checks() {
   return out;
 }
 
+/* Player photos (spec player-photos): silhouettes, the open roster data, preload order, kept on the phone. */
+async function photoChecks() {
+  const out = [], ok = (name, pass, detail) => out.push([name, !!pass, detail || '']);
+  const got = [], fetch0 = window.fetch;
+  window.fetch = function (u, o) { if (/static\.www\.nfl\.com/.test(String(u))) got.push(String(u)); return fetch0.apply(this, arguments); };
+  await new Promise(r => Players.ready(r));
+  const roster = await (await fetch0('players.json')).json(), P = roster.players;
+  ok('Photos come from the open nflverse roster data', roster.source === 'nflverse' && Object.keys(P).length > 1000, roster.source + ', ' + Object.keys(P).length + ' players');
+  const sil = Players.face(null), noImg = Players.face({ name: 'Test Player', num: '7' });
+  ok('No photo: a silhouette with the number plate', /pf-none/.test(sil) && /pf-sil/.test(sil) && /pf-none/.test(noImg) && />7</.test(noImg));
+  const id = Object.keys(P).find(k => P[k].img && P[k].st === 'ACT'), f = Players.face(Players.byId(id));
+  const host = (f.match(/(?:src|data-pf)="(https?:\/\/[^/"]+)/) || [])[1] || '';
+  ok('Photos load from the NFL image server named in the roster data, at one size', host === 'https://static.www.nfl.com' && /w_160,h_160/.test(f), host);
+  const RANK = { QB: 0, RB: 0, WR: 0, TE: 0, FB: 0, K: 1, DL: 2, LB: 2, DB: 2, OL: 3, P: 4, LS: 4 }, posOf = {};
+  Object.keys(P).forEach(k => { const m = String(P[k].img || '').split('/').pop(); if (m) posOf[m] = P[k].pos; });
+  got.length = 0; Players.warm(['LAR']); await new Promise(r => setTimeout(r, 1500));
+  const ranks = got.map(u => { const r = RANK[posOf[u.split('/').pop()]]; return r == null ? 5 : r; });
+  const sorted = ranks.every((r, i) => !i || r >= ranks[i - 1]);
+  ok('Preloading fetches skill players first, then kickers, defence, line, punters and snappers', got.length >= 8 && sorted, got.length + ' fetched, ranks ' + ranks.slice(0, 20).join(''));
+  const c = window.caches && await caches.open('db-players-v1'), hit = c && await c.match('players.json');
+  ok('The roster is kept on the phone (Cache Storage)', !!hit);
+  window.fetch = fetch0;
+  return out;
+}
+
 (async () => {
   const b = await B.launch(), pg = await B.open(b);
   await pg.goto(B.pageUrl(SUB));
   let res;
   try {
     await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function' && !!window.DriveCore, null, { timeout: 30000 });
-    res = await pg.evaluate(checks);
+    res = (await pg.evaluate(checks)).concat(await pg.evaluate(photoChecks));
   } catch (e) { res = [['Rules check ran', false, String(e.message).slice(0, 200)]]; }
   await b.close();
   process.exitCode = B.report('rules', res, pg.errors, SUB) ? 1 : 0;

@@ -5,7 +5,7 @@ At go-live, each spec rule's "Checked by:" line is updated to the check that now
 
 - [x] 1. Spoiler rules: game list with scores off, "No spoilers" teams (ticker, alerts), alerts hold during a play (delay check); sound switches (rules check)
 - [x] 2. Drive card (UI check, light pass; a deliberately broken card was caught): opens on the still picture, replay and stop, stepping, game view pauses while busy, ticker extras outside the card
-- [ ] 3. Player photos: silhouette, same faces in the ticker, open roster data, preload order, kept on the phone, roster retry
+- [x] 3. Player photos (rules check; ticker faces in the UI check): silhouette, same faces in the ticker, open roster data, preload order, kept on the phone. Roster retry stays by eye (it waits 15 s+ between tries)
 - [ ] 4. Other behaviour: main game first, choosing teams, sheets lock the page, syncing to the stream, charts use the page's fonts
 - [ ] 5. Info box layout: placement, fixed size with card room, notes on their own line, text never cut
 - [ ] 6. Screenshot comparison (new visual check vs saved pictures): drive chart rules, styling, chips, cards, injury scene, team colours
