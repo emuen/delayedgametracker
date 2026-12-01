@@ -4,7 +4,7 @@ Each slice is test-only (no page change) and committed on its own, so the work c
 At go-live, each spec rule's "Checked by:" line is updated to the check that now covers it.
 
 - [x] 1. Spoiler rules: game list with scores off, "No spoilers" teams (ticker, alerts), alerts hold during a play (delay check); sound switches (rules check)
-- [ ] 2. Drive card: opens on the still picture, replay and stop, stepping, game view pauses while busy, ticker extras outside the card
+- [x] 2. Drive card (UI check, light pass; a deliberately broken card was caught): opens on the still picture, replay and stop, stepping, game view pauses while busy, ticker extras outside the card
 - [ ] 3. Player photos: silhouette, same faces in the ticker, open roster data, preload order, kept on the phone, roster retry
 - [ ] 4. Other behaviour: main game first, choosing teams, sheets lock the page, syncing to the stream, charts use the page's fonts
 - [ ] 5. Info box layout: placement, fixed size with card room, notes on their own line, text never cut

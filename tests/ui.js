@@ -131,6 +131,26 @@ const SCAN = async () => {
     await pg.goto(B.pageUrl(SUB, '#g-' + M.main));
     await pg.waitForFunction(() => S.sum && document.querySelector('#drives details.drive') && document.querySelector('#drives .dcard'), null, { timeout: 30000 }); await B.settle(pg);
     await snap('game view');
+    /* Drive card behaviour (spec drive-card), once, in the light pass. */
+    if (scheme === 'light') {
+      const r = await pg.evaluate(async () => {
+        const out = [], ok = (n, c, d) => { if (!c) out.push(n + (d ? ' (' + d + ')' : '')); };
+        const card = document.querySelector('#drives .dcard'), rp = card.querySelector('.dc-rp'), prev = card.querySelector('.dc-prev'), next = card.querySelector('.dc-next'), num = card.querySelector('.dc-n'), img = card.querySelector('.dc-c img');
+        ok('drive card: opens on the still picture', /Replay drive/.test(rp.textContent) && !img.hidden && num.textContent === '' && !S.replay, rp.textContent);
+        rp.click(); await new Promise(f => setTimeout(f, 150));
+        ok('drive card: Replay starts a replay with stepping off', /Stop/.test(rp.textContent) && prev.disabled && next.disabled, rp.textContent);
+        ok('drive card: the game view pauses while it replays', !!S.replay);
+        rp.click(); await new Promise(f => setTimeout(f, 50));
+        ok('drive card: Stop goes back to the still picture', /Replay drive/.test(rp.textContent) && !img.hidden && !S.replay, rp.textContent);
+        next.click(); const n1 = num.textContent; prev.click(); const n2 = num.textContent; next.click(); const n3 = num.textContent;
+        ok('drive card: the arrows step between plays', !!n1 && n1 !== n2 && n3 === n1 && /Whole drive/.test(rp.textContent), [n1, n2, n3].join(' / '));
+        ok('drive card: the game view pauses while stepping', !!S.replay);
+        rp.click();
+        ok('drive card: Whole drive goes back to the still picture and the game view resumes', /Replay drive/.test(rp.textContent) && num.textContent === '' && !S.replay, rp.textContent);
+        return out;
+      });
+      flags['light · drive card behaviour'] = r;
+    }
     await snap('drive list', () => pg.evaluate(() => { const d = document.querySelector('details.drive'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }));
     await snap('stepping', () => pg.evaluate(() => { scrollTo(0, 0); const n = document.querySelector('#drives .dc-prev'); if (n) n.click(); }));
     await pg.evaluate(() => { const r = document.querySelector('#drives .dc-rp'); if (r && r.textContent === 'Whole drive') r.click(); });
@@ -139,6 +159,14 @@ const SCAN = async () => {
     const cardDiff = await pg.evaluate(() => { const k = el => el ? ['.cap', '.dc-rp', '.dc-prev', '.dc-next', '.dc-n', '.dc-c img'].filter(s => el.querySelector(s)).join(' ') : 'none';
       const a = k(document.querySelector('#drives .dcard')), b = k(document.querySelector('#dvChart .dcard')); return a === b ? null : 'drive card differs: game [' + a + '] vs ticker [' + b + ']'; });
     if (cardDiff) flags[scheme + ' · ticker card'].push(cardDiff);
+    if (scheme === 'light') {
+      const r = await pg.evaluate(() => { const v = document.getElementById('dongView'), c = v && v.querySelector('.dcard'), st = document.getElementById('dvStory'), out = [];
+        if (!c) out.push('ticker card: no drive card in the ticker sheet');
+        else if (st && c.contains(st)) out.push('ticker card: the story sits inside the card');
+        else if (st && !st.hidden && !st.textContent.trim()) out.push('ticker card: the story outside the card is empty');
+        return out; });
+      flags['light · ticker extras outside the card'] = r;
+    }
     await pg.evaluate(() => dongClose());
     await snap('scoring list', () => pg.evaluate(gs => { const items = gs.map((g, i) => ({ j: g, p: allPlays(g).filter(p => p.scoringPlay).pop(), gid: 'ui' + i }));
       DG.game = { title: 'Scores', sub: 'Q3 8:42', items: items }; dongGame(); }, M.scoring));
