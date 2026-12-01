@@ -32,6 +32,12 @@ esac
 # Another session may be active if someone pushed in the last 30 minutes.
 age=$(( ( $(date +%s) - $(git log -1 --format=%ct origin/beta 2>/dev/null || echo 0) ) / 60 ))
 [ "$age" -lt 30 ] && echo "! Last push to beta was $age min ago: another session may be active. Pull before pushing."
+# A lab experiment left untouched for a week: keep it (merge into beta) or delete it.
+if git ls-remote --exit-code --heads origin lab >/dev/null 2>&1; then
+  git fetch -q --depth=1 origin lab 2>/dev/null
+  days=$(( ( $(date +%s) - $(git log -1 --format=%ct origin/lab 2>/dev/null || date +%s) ) / 86400 ))
+  [ "$days" -ge 7 ] && echo "! The lab experiment hasn't changed for $days days: ask the owner to keep it (merge into beta) or delete it."
+fi
 # What's waiting on beta (the running note).
 n=openspec/changes/next-release/proposal.md
 if [ -f "$n" ]; then echo "On beta, not live yet:"; sed -n '/^## What Changes/,/^## /p' "$n" | grep '^- ' | head -15 | sed 's/^/  /'; else echo "On beta, not live yet: nothing"; fi

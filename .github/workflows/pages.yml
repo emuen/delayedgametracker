@@ -45,3 +45,18 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  smoke:
+    # After publishing: production, beta and (if it exists) lab load, with the right tab titles.
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: The three links load with the right titles
+        run: |
+          base=https://emuen.github.io/delayedgametracker
+          sleep 20
+          check() { t=$(curl -fsSL "$base/$1" | grep -o '<title>[^<]*' | head -1 | sed 's/<title>//'); echo "/$1 -> $t"; case "$t" in $2) ;; *) echo "::error::/$1 has title '$t'"; return 1;; esac; }
+          fail=0
+          check "" "Delay Booth*" || fail=1
+          check "beta/" "BETA · *" || fail=1
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" lab >/dev/null; then check "lab/" "LAB · *" || fail=1; fi
+          exit $fail
