@@ -56,7 +56,7 @@ Craft findings from reviews (code that works but is hard to maintain) live in `o
 - Review records from full reviews of existing code are kept in `openspec/maintenance/`.
 
 ### Game-day hotfix
-If production breaks during a game: branch from main (`git checkout -b hotfix origin/main`), fix, run the unit, play, delay, rules and UI checks, push, and open a pull request into main (`gh pr create --base main --head hotfix --title "Hotfix: ..."`, then `gh pr merge hotfix --merge --auto`). It merges once the checks are green (about 3 minutes). Then merge main into beta, add a line to the running note, and delete the hotfix branch. The spec catches up at the next go-live.
+If production breaks during a game: branch from main (`git checkout -b hotfix origin/main`), fix, run the unit, play, delay, rules and UI checks, push, and open a pull request into main through the REST API (`gh api repos/emuen/delayedgametracker/pulls -f title="Hotfix: ..." -f head=hotfix -f base=main -f body="..."`, then turn on auto-merge: `gh api -X PUT repos/emuen/delayedgametracker/pulls/<n>/ccr/auto_merge -f merge_method=merge`). It merges once the checks are green (about 3 minutes). Then merge main into beta, add a line to the running note, and delete the hotfix branch. The spec catches up at the next go-live.
 
 ## Checks
 Each check tests the files of the branch you have checked out, and serves the repo on 8765 itself if nothing runs there; each file's header explains its options (the old `beta|lab` folder argument is unused now). **A page error fails every check.** Shared browser setup: `tests/browser.js`.
@@ -78,6 +78,7 @@ Each check tests the files of the branch you have checked out, and serves the re
 - Keep reports to a few lines: what changed, beta link, anything to decide. No recaps. Don't mention the 2D fallback; it is maintained silently.
 - A new rule from the owner goes in the running note now and into a spec at go-live, never only into this guide.
 - Never push to `main` directly (the go-live and hotfix pull requests are the only way in).
+- GitHub's GraphQL API is blocked in these sessions, so `gh pr ...` commands fail: use `gh api` REST calls (`repos/emuen/delayedgametracker/pulls`, `.../pulls/<n>/merge`, `.../pulls/<n>/ccr/auto_merge`).
 - ESPN can't be reached from the sandbox. To fetch live data, push a temporary workflow to the `scrape-debug` branch (see git history), read the result, then reset: `git push -f origin main:scrape-debug`.
 - Bump the `?v=` number in index.html for every JS file you change (chart3d.js's lives in main.js, where it is loaded; bump main.js's too then).
 

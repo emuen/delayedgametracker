@@ -35,6 +35,8 @@ OPENSPEC_TELEMETRY=0 openspec archive "$name" -y | tail -n 3
 echo "Review: $findings finding(s), all closed."
 git add -A && git commit -qm "Go live: $name" && git push -q origin beta || { echo "Couldn't commit or push beta."; exit 1; }
 body="openspec/changes/archive/$(date +%Y-%m-%d)-$name/proposal.md"
-gh pr create --base main --head beta --title "Go live: $name" --body-file "$body" || exit 1
-gh pr merge beta --merge --auto || echo "Auto-merge not available: merge the pull request once it is approved and green."
-echo "Pull request open: it merges by itself once the checks are green (and the owner has approved, if required)."
+# GitHub's GraphQL API isn't available in Claude sessions: open the pull request through the REST API.
+n=$(gh api repos/emuen/delayedgametracker/pulls -f title="Go live: $name" -f head=beta -f base=main -F body=@"$body" -q .number) || exit 1
+gh api -X PUT "repos/emuen/delayedgametracker/pulls/$n/ccr/auto_merge" -f merge_method=merge >/dev/null 2>&1 ||
+  echo "Auto-merge is off: merge pull request #$n once its checks are green (gh api -X PUT repos/emuen/delayedgametracker/pulls/$n/merge -f merge_method=merge)."
+echo "Pull request #$n open: https://github.com/emuen/delayedgametracker/pull/$n. It merges once its checks are green."
