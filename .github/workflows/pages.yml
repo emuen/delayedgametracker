@@ -1,6 +1,7 @@
 name: Publish site
 # Builds the site from the branches and publishes it to GitHub Pages:
-#   main -> production (root), beta -> /beta/, lab -> /lab/ (if the branch exists); scripts/build-site.sh.
+#   main -> production (root), beta -> /beta/, lab -> /lab/ (if the branch exists), and the rosters and
+#   crews from the data branch (written only by the bots); scripts/build-site.sh.
 # Runs on every push to main, and on main when beta or lab change (request-publish.yml starts it, because
 # GitHub only lets the default branch deploy to Pages).
 on:
@@ -22,6 +23,8 @@ jobs:
         with: { ref: main, path: main }
       - uses: actions/checkout@v4
         with: { ref: beta, path: beta }
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
       - name: Lab branch, if there is one
         id: lab
         run: |
@@ -30,7 +33,7 @@ jobs:
         if: steps.lab.outputs.exists == '1'
         with: { ref: lab, path: lab }
       - name: Build
-        run: main/scripts/build-site.sh site main beta "$( [ -d lab ] && echo lab )"
+        run: main/scripts/build-site.sh site main beta "$( [ -d lab ] && echo lab )" data
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
   deploy:

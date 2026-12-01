@@ -18,14 +18,15 @@ A personal phone web page that follows NFL games drive by drive, **held back by 
 | environments-and-release | environments and the go-live gate |
 
 ## Environments (one branch each; one copy of the code)
-- **Production:** https://emuen.github.io/delayedgametracker/ = the `main` branch. Changes only through a go-live pull request (or a hotfix pull request). The roster and crew bots also commit here.
+- **Production:** https://emuen.github.io/delayedgametracker/ = the `main` branch. Changes only through a go-live pull request (or a hotfix pull request).
 - **Beta:** https://emuen.github.io/delayedgametracker/beta/ = the `beta` branch (tab title "BETA · ...", stamped when the site is built). All everyday work happens here.
 - **Lab:** https://emuen.github.io/delayedgametracker/lab/ = a `lab` branch, only while an experiment runs (tab title "LAB · ..."). Start it from beta (`git checkout -b lab beta && git push -u origin lab`). If the owner keeps the experiment, merge `lab` into `beta`; either way delete the branch afterwards (`git push origin --delete lab`), and the /lab/ link disappears at the next publish.
-- **Publishing:** every push to main, beta or lab rebuilds and publishes the whole site within a minute or two (`scripts/build-site.sh`). Shared files (`scripts/shared.sh`: rosters, crews, sounds) always come from main; the page loads them with `rootUrl()`.
+- **Live data:** the `data` branch holds the rosters and crews (`players.json`, `crews.json`), written only by the roster and crew bots (`.github/workflows/players.yml`, `crews.yml`, which run the scripts from main). No code there and no pull requests; never edit it by hand.
+- **Publishing:** every push to main, beta or lab, and every bot update, rebuilds and publishes the whole site within a minute or two (`scripts/build-site.sh`). Shared files (`scripts/shared.sh`) sit in the site root: rosters and crews from the data branch, sounds from main; the page loads them with `rootUrl()`.
 - **Simulation:** add `?sim=1&speed=1|2|4|16&from=1..4#g-<eventId>` to any link. It replays a finished game as if live; other games in the same window score alongside. 401873057 = JAX at TEN, week 10 (good default, from Q3).
 
 ## Start of a session
-`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, switches to the `beta` branch, brings it up to date and merges in anything newer on main (go-lives, hotfixes, the roster bot), lists pending changes and what's on beta, and reports beta's latest GitHub checks and any very recent push (another session). If it printed a `!` line, deal with that first; run it by hand if the hook didn't run.
+`scripts/session-start.sh` runs automatically (hook in `.claude/settings.json`): installs openspec and three.js, switches to the `beta` branch, brings it up to date and merges in anything newer on main (go-lives, hotfixes), lists pending changes and what's on beta, and reports beta's latest GitHub checks and any very recent push (another session). If it printed a `!` line, deal with that first; run it by hand if the hook didn't run.
 
 ## Workflow: two speeds
 Lab and beta are a **fast loop**: no spec, no full test run. Going live passes the **gate**. OpenSpec commands: `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`, `/openspec-explore` (skills in `.claude/skills/`).
@@ -55,7 +56,7 @@ Craft findings from reviews (code that works but is hard to maintain) live in `o
 - Review records from full reviews of existing code are kept in `openspec/maintenance/`.
 
 ### Game-day hotfix
-If production breaks during a game: branch from main (`git checkout -b hotfix origin/main`), fix, run the unit, play, delay, rules and UI checks, push, and open a pull request into main (`gh pr create --base main --head hotfix --title "Hotfix: ..."`, then `gh pr merge hotfix --merge --auto`). It merges once the checks are green (about 3 minutes). Then merge main into beta, add a line to the running note, and delete the hotfix branch. The spec catches up at the next go-live.
+If production breaks during a game: branch from main (`git checkout -b hotfix origin/main`), fix, run the unit, play, delay, rules and UI checks, push, and open a pull request into main through the REST API (`gh api repos/emuen/delayedgametracker/pulls -f title="Hotfix: ..." -f head=hotfix -f base=main -f body="..."`, then turn on auto-merge: `gh api -X PUT repos/emuen/delayedgametracker/pulls/<n>/ccr/auto_merge -f merge_method=merge`). It merges once the checks are green (about 3 minutes). Then merge main into beta, add a line to the running note, and delete the hotfix branch. The spec catches up at the next go-live.
 
 ## Checks
 Each check tests the files of the branch you have checked out, and serves the repo on 8765 itself if nothing runs there; each file's header explains its options (the old `beta|lab` folder argument is unused now). **A page error fails every check.** Shared browser setup: `tests/browser.js`.
@@ -65,7 +66,8 @@ Each check tests the files of the branch you have checked out, and serves the re
 - **Rules check** `node tests/rules.js` (5 s): exact label, name, info-box layout and drawing-plan rules. Add a check here for each new rule that can be tested this way.
 - **Load check** `node tests/load.js` (10 s): no duplicate global names across scripts (give new top-level constants a file-unique name, e.g. `DOCK_POLL_MS`); a live game doesn't hammer ESPN.
 - **UI check** `node tests/ui.js` (30 s): key screens at phone size, light and dark; flags small tap targets, native controls, edge crowding, overflow, cut-off text. Fix every flag, then look at `tests/out/ui.png` once against the visual-style spec.
-- **GitHub** runs them all after every push to any branch and on pull requests (`.github/workflows/checks.yml`), bots' commits included. The play check fails on differences only on main and on pull requests; on beta and lab it lists them.
+- **GitHub** runs them all after every push to main, beta or lab and on pull requests (`.github/workflows/checks.yml`). The play check fails on differences only on main and on pull requests; on beta and lab it lists them.
+- `players.json` and `crews.json` on main and beta are a fixed sample the checks use (the live ones are on the data branch), so tests don't change when a player is traded.
 - `tests/fixtures.json` comes from `tests/build_fixtures.py` (season dump outside the repo); add synthetic cases there for new edge cases. `scripts/players.py` keeps the old roster if a new one looks incomplete.
 
 ## Rules for agents
@@ -76,6 +78,7 @@ Each check tests the files of the branch you have checked out, and serves the re
 - Keep reports to a few lines: what changed, beta link, anything to decide. No recaps. Don't mention the 2D fallback; it is maintained silently.
 - A new rule from the owner goes in the running note now and into a spec at go-live, never only into this guide.
 - Never push to `main` directly (the go-live and hotfix pull requests are the only way in).
+- GitHub's GraphQL API is blocked in these sessions, so `gh pr ...` commands fail: use `gh api` REST calls (`repos/emuen/delayedgametracker/pulls`, `.../pulls/<n>/merge`, `.../pulls/<n>/ccr/auto_merge`).
 - ESPN can't be reached from the sandbox. To fetch live data, push a temporary workflow to the `scrape-debug` branch (see git history), read the result, then reset: `git push -f origin main:scrape-debug`.
 - Bump the `?v=` number in index.html for every JS file you change (chart3d.js's lives in main.js, where it is loaded; bump main.js's too then).
 
