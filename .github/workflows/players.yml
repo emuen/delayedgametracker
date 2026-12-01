@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
   actions: write     # to start "Publish site" after saving
-concurrency: players
+concurrency: data-branch   # one bot at a time writes the data branch
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -30,7 +30,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update player rosters"
-          git pull --rebase -q origin data && git push origin HEAD:data
+          for i in 1 2 3; do git pull --rebase -q origin data && git push -q origin HEAD:data && break; sleep 5; done
           gh workflow run pages.yml --ref main -R "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ github.token }}
