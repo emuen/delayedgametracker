@@ -1,13 +1,19 @@
 name: Publish site
-# Builds the site from the branches: main -> production (root), beta -> /beta/, lab -> /lab/ (if the
-# branch exists), with scripts/build-site.sh. DRY RUN for now (plan: openspec/changes/branches-and-prs):
-# it only uploads the built site as a downloadable artifact. Publishing still comes from main's folders
-# until the switch-over (task 6), when this gets push triggers and the deploy step.
+# Builds the site from the branches and publishes it to GitHub Pages:
+#   main -> production (root), beta -> /beta/, lab -> /lab/ (if the branch exists); scripts/build-site.sh.
+# Runs on every push to main, and on main when beta or lab change (request-publish.yml starts it, because
+# GitHub only lets the default branch deploy to Pages).
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: pages
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,5 +31,14 @@ jobs:
         with: { ref: lab, path: lab }
       - name: Build
         run: main/scripts/build-site.sh site main beta "$( [ -d lab ] && echo lab )"
-      - uses: actions/upload-artifact@v4
-        with: { name: site, path: site }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
