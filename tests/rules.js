@@ -117,6 +117,11 @@ function checks() {
   const long = DC.boxLayout(callout('C.Williams pass deep left to R.Odunze to DET 20 for 45 yards. Lateral to R.Odunze to DET 10 for no gain. FUMBLES, recovered by CHI at DET 12, and then the play goes on and on with more words than three lines can hold at all'), 360, measure, true);
   ok('Info box: a short play keeps room for 2 cards and the steady height', short.slots === 2 && short.rows.length <= 3, short.slots + ' slots, ' + short.rows.length + ' lines');
   ok('Info box: a long play gives up card room before the box grows, and nothing is cut', long.slots < 2 && long.bh > short.bh && long.rows.map(r => r.t).join(' ').indexOf('hold at all') > 0, long.slots + ' slots, ' + long.rows.length + ' lines');
+  const short2 = DC.boxLayout(callout('C.Williams pass short right to R.Odunze for 12 yards'), 360, measure, true);
+  ok('Info box: the box keeps one size from play to play (two different short plays, same height)', short2.bh === short.bh, short.bh + ' / ' + short2.bh);
+  const te = { t: 'C.Kmet', num: '85', id: '9', bg: '#0b162a', ink: '#fff' };
+  lay = DC.boxLayout(callout('C.Williams pass to R.Odunze, lateral to C.Kmet for 4 yards', '', { badges: [qb, wr, te] }), 360, measure, true);
+  ok('Info box: three players named get three cards, in naming order (they overlap in the two-card room)', cardsOf(lay) === 'C.Williams,R.Odunze,C.Kmet' && lay.slots === 2, cardsOf(lay) + ', ' + lay.slots + ' slots');
   lay = DC.boxLayout(callout('C.Williams pass short right', '', { note: 'Challenge by DET: upheld' }), 360, measure, true);
   ok('Info box: a note gets a line of its own', lay.rows.length === 2 && lay.rows[1].note === true && lay.rows[1].t === 'Challenge by DET: upheld', JSON.stringify(lay.rows.map(r => r.t)));
   lay = DC.boxLayout(callout('Pass to A.St. Brown', '', { badges: [{ t: 'A.St. Brown', num: '14', id: '3', bg: '#0076b6', ink: '#fff' }] }), 60, measure, true);

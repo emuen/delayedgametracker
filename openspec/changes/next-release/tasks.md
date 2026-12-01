@@ -7,7 +7,7 @@ At go-live, each spec rule's "Checked by:" line is updated to the check that now
 - [x] 2. Drive card (UI check, light pass; a deliberately broken card was caught): opens on the still picture, replay and stop, stepping, game view pauses while busy, ticker extras outside the card
 - [x] 3. Player photos (rules check; ticker faces in the UI check): silhouette, same faces in the ticker, open roster data, preload order, kept on the phone. Roster retry stays by eye (it waits 15 s+ between tries)
 - [x] 4. Other behaviour (UI check): main game first, choosing teams, syncing to the stream, charts use the page's fonts. Stay by eye: sheets lock the page (the test browser never spills a sheet's scroll onto the page, so a test couldn't fail; tried 2 Dec) and the redraw when fonts arrive late
-- [ ] 5. Info box layout: placement, fixed size with card room, notes on their own line, text never cut
+- [x] 5. Info box layout (rules check): fixed size with card room, three cards, notes on their own line and text never cut were already tested (stale "by eye" labels); added steady height and three cards. Placement goes to the screenshot check
 - [ ] 6. Screenshot comparison (new visual check vs saved pictures): drive chart rules, styling, chips, cards, injury scene, team colours
 - [ ] 7. Relabels: production gate = GitHub rule; publish smoke check of the three links; lab-age nudge at session start
 
