@@ -28,6 +28,7 @@ if ! curl -s -o /dev/null http://localhost:$CHECK_PORT/index.html; then
 fi
 mkdir -p tests/out
 node tests/run.js --accept > tests/out/finish-play.txt 2>&1; ok=$?
+[ "$ok" -eq 0 ] && { node tests/visual.js --accept > tests/out/finish-visual.txt 2>&1 || ok=1; }
 grep -E 'examples in|ERROR|golden' tests/out/finish-play.txt
 [ -n "$started" ] && kill "$started"
 [ "$ok" -eq 0 ] || exit 1
