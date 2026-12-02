@@ -15,8 +15,8 @@ Other-game alerts SHALL wait silently while a play in the main game is under way
 - **THEN** the alert appears after the play has settled, with no waiting sign before
 
 ### Requirement: Sounds only when live
-The page SHALL play a chime for other-game scores, a doink sound for kicks off the post, and a sack shout easter egg for the Colts, only in live games and only if sounds are on. Checked by: rules check (sound switches), by eye (live only).
+The page SHALL play a chime for other-game scores, a doink sound for kicks off the post, and a sack shout easter egg for the Colts, only if sounds are on. The chime and the sack shout play only in live games; the doink also plays when a drive is replayed in the drive card (owner's choice, 2 Dec 2026). Checked by: rules check (sound switches), by eye (live only).
 
 #### Scenario: Watching a replay
 - **WHEN** the user replays an old drive
-- **THEN** no sounds play
+- **THEN** no chime or sack shout plays, and a kick off the post still doinks if sounds are on

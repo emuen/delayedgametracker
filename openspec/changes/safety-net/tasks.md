@@ -11,12 +11,12 @@ At go-live, each spec rule's "Checked by:" line is updated to the check that now
 - [x] 6. Visual check (tests/visual.js, sessions and go-live only): 10 example plays flat and 3D + 4 key screens vs saved pictures; steady across runs; a deliberate font change was caught (54 of 58 pictures). Covers drive-chart drawing rules, info box placement and styling, chips, cards, team colours. The injury scene stays by eye (it only shows during a live animation)
 - [x] 7. Publish smoke check (after each publish: the three links load with the right titles); lab-age nudge at session start (7 days). At go-live: relabel "Production only through the gate" as enforced by the GitHub rule, and the stale "by eye" labels found in slices 1 and 5
 
-## Open decision for the owner
-- Spec says sounds play only in live games, but the doink also plays when replaying a drive (drive card). Keep it in replays (change the spec) or live only (change the page)?
+## Decided by the owner
+- The doink also plays in drive replays: keep it (spec changed, 2 Dec 2026)
 
 ## Go-live (2 Dec 2026)
 - [x] Spec deltas: rules now covered by a check get their new "Checked by:" line; new rules for owner-only merge, error reporting, reports never spoiling, the game-day watcher
 - [x] golive.sh: all checks pass; 4 key-screen pictures differ from known good only by the display font (the saved pictures were taken without the web font); visual check pinned to Copenhagen time
-- [ ] Owner approves the rules and the picture differences
+- [x] Owner approves the rules and the picture differences (2 Dec)
 - [ ] Go-live review
 - [ ] finish.sh
