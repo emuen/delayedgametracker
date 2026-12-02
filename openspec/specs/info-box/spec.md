@@ -7,14 +7,14 @@ The info box tells the user in plain words what happened on the play shown, and 
 ## Requirements
 
 ### Requirement: Info box placement
-The info box SHALL sit fixed at the top of the chart with no pointer to the play. Checked by: by eye.
+The info box SHALL sit fixed at the top of the chart with no pointer to the play. Checked by: visual check.
 
 #### Scenario: Stepping through plays
 - **WHEN** the user steps from one play to the next
 - **THEN** the info box stays in the same place
 
 ### Requirement: Plain words with bold key words
-The info box SHALL use plain words, with key words in bold in the normal text colour. Result text SHALL never be coloured; team colours are only for team identity. Checked by: play check (text), by eye (styling).
+The info box SHALL use plain words, with key words in bold in the normal text colour. Result text SHALL never be coloured; team colours are only for team identity. Checked by: play check (text), visual check (styling).
 
 #### Scenario: A sack
 - **WHEN** a sack is shown
@@ -28,7 +28,7 @@ Chips on the chart SHALL use short words, for example "18 yds", "−5 yd return"
 - **THEN** the chip reads "−5 yd return" with a true minus sign
 
 ### Requirement: Fixed size with room for photo cards
-The info box SHALL keep one size from play to play, with room for two photo cards to its right and three lines of text; three players' cards overlap in that room, first named on top. Players appear as number plates in the text, for short and full names alike. Checked by: by eye (size and cards).
+The info box SHALL keep one size from play to play, with room for two photo cards to its right and three lines of text; three players' cards overlap in that room, first named on top. Players appear as number plates in the text, for short and full names alike. Checked by: rules check.
 
 #### Scenario: Plays of different length
 - **WHEN** the user steps from a short play text to a normal-length one
@@ -46,14 +46,14 @@ Each play's result SHALL stay on screen long enough to read before the next play
 - **THEN** its result holds on screen before anything else moves
 
 ### Requirement: The play's text is never cut
-Reading the whole play SHALL come before a steady box size and before the photos (owner's call, 29 Nov 2026). A play that wouldn't fit gives up card room (one card, then none) and only then makes the box taller. Checked by: play check (full text), by eye.
+Reading the whole play SHALL come before a steady box size and before the photos (owner's call, 29 Nov 2026). A play that wouldn't fit gives up card room (one card, then none) and only then makes the box taller. Checked by: play check (full text), rules check.
 
 #### Scenario: A very long play
 - **WHEN** a play has several laterals and fumbles
 - **THEN** the box gives up the card room and grows taller so every word is readable
 
 ### Requirement: Notes get their own line
-A note about the play (a review ruling, a fake punt, a timeout) SHALL get its own line in the info box, in grey, below the play text, never squeezed onto the top line. Checked by: by eye (picture sheet).
+A note about the play (a review ruling, a fake punt, a timeout) SHALL get its own line in the info box, in grey, below the play text, never squeezed onto the top line. Checked by: rules check.
 
 #### Scenario: A reversed challenge
 - **WHEN** a play was reversed on a challenge
