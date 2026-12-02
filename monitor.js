@@ -8,7 +8,7 @@
    Monitor.problem(key, info, err): a quiet failure (the page keeps going but something is wrong), reported
    once per page visit and game; info holds numbers and codes only. */
 "use strict";
-var MON_DSN = "";   /* the Sentry project's DSN (Settings > Client Keys); empty = reporting off */
+var MON_DSN = "https://3389c347da28c6e3864e5d58500862f7@o4512534364684288.ingest.de.sentry.io/4512534432514128";   /* the Sentry project's DSN (Settings > Client Keys); empty = reporting off */
 var MON_MAX_EVENTS = 10;      /* most reports one page visit sends, whatever happens (protects the free quota) */
 var MON_TEXT_MAX = 160;       /* error texts are cut to this many characters */
 var MON_LOAD_AFTER_MS = 4000; /* Sentry's code loads this long after startup, so it never slows the first picture */
