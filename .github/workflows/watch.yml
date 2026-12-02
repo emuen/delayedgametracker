@@ -1,14 +1,21 @@
 name: Game-day watcher
-# Every 15 minutes (spec: environments-and-release, "Production problems reach the owner"):
+# Once a day, and every hour through the NFL game windows (spec: environments-and-release, "Production problems
+# reach the owner"; the owner chose this over every 15 minutes, 2 Dec):
 #   1. ESPN format check: the live feed still has every field the page reads (scripts/espn-shape.js).
 #   2. While a game is live: opens production on that game and checks it starts without page errors
 #      (scripts/watch-page.js; ESPN turns away browsers here, so keeping up with the feed is reported from the phones).
 #   3. Checks in with Sentry's cron monitor "game-day-watcher" (created by the first check-in), so the owner hears
-#      about a failure, and also if the watcher stops running. Uses the DSN in monitor.js; skipped while it's empty.
+#      about a failure, and also if the daily run stops coming (the monitor expects the daily run; the game-window
+#      runs check in too, and a failed one is reported). Uses the DSN in monitor.js; skipped while it's empty.
 # A failed run also fails here, so GitHub emails the owner. Scheduled runs always use main (production).
 on:
+  # Times are UTC (Copenhagen = UTC+1), off the hour because GitHub delays runs at :00.
   schedule:
-    - cron: '7,22,37,52 * * * *'   # off the hour: GitHub delays runs at :00
+    - cron: '43 9 * * *'           # every day, 10:43 in Copenhagen: the ESPN format check
+    - cron: '13 17-23 * * 0'       # Sunday afternoon and evening games
+    - cron: '13 1-4 * * 1,2,5'     # night games: Sunday, Monday and Thursday nights (after midnight UTC)
+    - cron: '13 17-23 * 12,1 6'    # Saturday games, December and January
+    - cron: '13 0-4 * 12,1 0'      # Saturday night games, December and January
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,7 +63,7 @@ jobs:
           key=$(echo "$dsn" | sed -n 's#^https://\([^@]*\)@.*#\1#p')
           host=$(echo "$dsn" | sed -n 's#^https://[^@]*@\([^/]*\)/.*#\1#p')
           project=$(echo "$dsn" | sed -n 's#.*/\([0-9]*\)$#\1#p')
-          body='{"status":"'"$RESULT"'","monitor_config":{"schedule":{"type":"crontab","value":"7,22,37,52 * * * *"},"checkin_margin":20,"max_runtime":15,"failure_issue_threshold":2,"recovery_threshold":1,"timezone":"UTC"}}'
+          body='{"status":"'"$RESULT"'","monitor_config":{"schedule":{"type":"crontab","value":"43 9 * * *"},"checkin_margin":90,"max_runtime":15,"failure_issue_threshold":1,"recovery_threshold":1,"timezone":"UTC"}}'
           curl -fsS -X POST "https://$host/api/$project/cron/game-day-watcher/$key/" -H 'Content-Type: application/json' -d "$body" && echo " checked in: $RESULT"
       - name: Result
         if: always()
