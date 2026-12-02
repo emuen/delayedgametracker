@@ -1,0 +1,65 @@
+name: Game-day watcher
+# Every 15 minutes (spec: environments-and-release, "Production problems reach the owner"):
+#   1. ESPN format check: the live feed still has every field the page reads (scripts/espn-shape.js).
+#   2. While a game is live: opens production on that game and checks it starts without page errors
+#      (scripts/watch-page.js; ESPN turns away browsers here, so keeping up with the feed is reported from the phones).
+#   3. Checks in with Sentry's cron monitor "game-day-watcher" (created by the first check-in), so the owner hears
+#      about a failure, and also if the watcher stops running. Uses the DSN in monitor.js; skipped while it's empty.
+# A failed run also fails here, so GitHub emails the owner. Scheduled runs always use main (production).
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'   # off the hour: GitHub delays runs at :00
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: ESPN format check
+        id: shape
+        continue-on-error: true
+        run: |
+          set +e +o pipefail
+          node scripts/espn-shape.js | tee "$RUNNER_TEMP/shape.txt"
+          code=${PIPESTATUS[0]}
+          tail -n 1 "$RUNNER_TEMP/shape.txt" | grep '^live=' >> "$GITHUB_OUTPUT" || echo "live=" >> "$GITHUB_OUTPUT"
+          exit $code
+      - name: Install the browser (only while a game is live)
+        if: steps.shape.outputs.live != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          npm init -y >/dev/null
+          npm i -s playwright
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - name: Live page check
+        id: page
+        if: steps.shape.outputs.live != ''
+        continue-on-error: true
+        run: node scripts/watch-page.js "${{ steps.shape.outputs.live }}"
+      - name: Check in with Sentry
+        if: always()
+        env:
+          RESULT: ${{ (steps.shape.outcome == 'success' && steps.page.outcome != 'failure') && 'ok' || 'error' }}
+        run: |
+          dsn=$(sed -n 's/^var MON_DSN = "\([^"]*\)".*/\1/p' monitor.js)
+          if [ -z "$dsn" ]; then echo "No Sentry DSN in monitor.js yet: check-in skipped."; exit 0; fi
+          key=$(echo "$dsn" | sed -n 's#^https://\([^@]*\)@.*#\1#p')
+          host=$(echo "$dsn" | sed -n 's#^https://[^@]*@\([^/]*\)/.*#\1#p')
+          project=$(echo "$dsn" | sed -n 's#.*/\([0-9]*\)$#\1#p')
+          body='{"status":"'"$RESULT"'","monitor_config":{"schedule":{"type":"crontab","value":"7,22,37,52 * * * *"},"checkin_margin":20,"max_runtime":15,"failure_issue_threshold":2,"recovery_threshold":1,"timezone":"UTC"}}'
+          curl -fsS -X POST "https://$host/api/$project/cron/game-day-watcher/$key/" -H 'Content-Type: application/json' -d "$body" && echo " checked in: $RESULT"
+      - name: Result
+        if: always()
+        run: |
+          echo "ESPN format: ${{ steps.shape.outcome }} · live page: ${{ steps.page.outcome || 'no live game' }}"
+          [ "${{ steps.shape.outcome }}" = success ] && [ "${{ steps.page.outcome }}" != failure ]

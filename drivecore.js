@@ -861,7 +861,7 @@
     var S = window.S || {}, pick = want3d != null ? !!want3d : S.engine === "3d";
     if (pick && window.Chart3D && window.THREE && !S.no3d) {
       try { var url = window.Chart3D.render(spec); if (want3d != null) S.engine = "3d"; return url; }
-      catch (e) { console.log("3D render failed, using the flat chart", e); S.no3d = true; S.engine = "2d"; }
+      catch (e) { console.log("3D render failed, using the flat chart", e); S.no3d = true; S.engine = "2d"; if (window.Monitor) window.Monitor.problem("chart-3d-failed", {}, e); }
     }
     var flat = window.Chart2D.render(spec);
     if (want3d != null) S.engine = "2d";

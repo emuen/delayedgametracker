@@ -1,0 +1,93 @@
+/* Reporting check: error reports to Sentry (monitor.js) work on the real addresses and never spoil.
+   node tests/monitor.js            checks the root files
+   node tests/monitor.js beta|lab   checks the beta/ or lab/ folder instead
+   The page is opened at its real production, beta and lab addresses (served from this folder, with a stand-in
+   DSN), a live game is shown, a play is tapped, play text is written to the console, then an error and a
+   quiet problem are raised. Every report that would leave the phone is caught and read: it must carry no
+   play text, no taps or console lines, and no error text made from play text. The lab and a simulation must send nothing.
+   Exits with code 1 if any check fails (spec: environments-and-release). */
+const fs = require('fs'), path = require('path');
+const B = require('./browser.js');
+const SUB = B.folder(), DIR = path.join(__dirname, '..', SUB);
+const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures.json'), 'utf8'));
+const DSN = 'https://checkkey@o1.ingest.sentry.io/1';
+const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+
+/* A live game with real plays, the same as the load check uses. */
+const fx = FX.find(f => f.type === 'pass_td'), id = fx.game.header.id, sum = JSON.parse(JSON.stringify(fx.game));
+sum.header.competitions[0].status = { period: 3, displayClock: '8:42', type: { state: 'in', name: 'STATUS_IN_PROGRESS', shortDetail: '8:42 - 3rd' } };
+const plays = [];
+((sum.drives || {}).previous || []).concat(sum.drives.current ? [sum.drives.current] : []).forEach(d => (d.plays || []).forEach(p => p.text && plays.push(p.text)));
+/* Pieces of play text that must never appear in a report: the start of every play's text (who did what). */
+const secrets = [...new Set(plays.map(t => t.slice(0, 18)).filter(t => t.length >= 12))];
+
+/* Opens the page at a real address; returns the report bodies sent to Sentry. */
+async function visit(b, address, act) {
+  const errors = [], sent = [];
+  const pg = await B.open(b, { errors, espn: u => /summary/.test(u) ? sum : B.EMPTY_SB });
+  await pg.route('https://emuen.github.io/**', r => {
+    let rel = new URL(r.request().url()).pathname.replace(/^\/delayedgametracker\/(beta\/|lab\/)?/, '') || 'index.html';
+    let file = path.join(DIR, rel);
+    if (!fs.existsSync(file)) file = path.join(__dirname, '..', rel);   /* shared root files */
+    if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
+    let body = fs.readFileSync(file);
+    if (rel === 'monitor.js') body = String(body).replace(/var MON_DSN = "[^"]*"/, 'var MON_DSN = "' + DSN + '"').replace(/MON_LOAD_AFTER_MS = \d+/, 'MON_LOAD_AFTER_MS = 100');
+    r.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body });
+  });
+  await pg.route(/ingest\.sentry\.io/, r => { sent.push(r.request().postData() || ''); r.fulfill({ status: 200, body: '{}' }); });
+  await pg.goto(address);
+  await pg.waitForTimeout(1500);
+  if (act) await act(pg);
+  await pg.waitForTimeout(2500);
+  await pg.close();
+  return { sent, errors: errors.filter(e => !/check-boom/.test(e)) };
+}
+/* What a test user does: taps a drive, a play's text goes to the console, then something breaks. */
+async function act(pg) {
+  const s = await pg.$('#drives summary'); if (s) await s.click().catch(() => {});
+  await pg.evaluate(t => {
+    console.log(t);
+    window.Monitor.problem('check-problem', { minutes: 3, status: 'STATUS_IN_PROGRESS', text: t, score: '21-14' });
+    setTimeout(() => { throw new Error('check-boom ' + t + ' ' + 'x'.repeat(300)); }, 0);
+  }, plays[plays.length - 1] || 'no plays');
+}
+/* Sentry's envelopes: one JSON header line, then item header and item lines. */
+function events(sent) {
+  const out = [];
+  sent.forEach(s => s.split('\n').forEach(l => { try { const j = JSON.parse(l); if (j.exception || j.message) out.push(j); } catch (e) {} }));
+  return out;
+}
+
+(async () => {
+  const res = [], errs = [];
+  const b = await B.launch();
+  const base = 'https://emuen.github.io/delayedgametracker/';
+
+  const prod = await visit(b, base + '#g-' + id, act); errs.push(...prod.errors);
+  const ev = events(prod.sent), all = prod.sent.join('\n');
+  const err = ev.find(e => e.exception && !(e.tags || {}).problem);
+  const prob = ev.find(e => (e.tags || {}).problem === 'check-problem');
+  res.push(['Production: an error is reported', !!err, ev.length + ' reports']);
+  res.push(['…a quiet problem is reported, with the game id', !!prob && (prob.tags || {}).game === id, prob ? JSON.stringify(prob.tags) : 'none']);
+  res.push(['…marked as production', !!err && err.environment === 'production', err && err.environment]);
+  const leak = secrets.filter(t => all.includes(t));
+  res.push(['…no play text in anything sent (' + secrets.length + ' plays)', !leak.length && !/TOUCHDOWN/.test(all), leak.slice(0, 2).join(' | ')]);
+  res.push(['…no score or free text in a problem\'s details', !!prob && !/21-14/.test(JSON.stringify(prob)) && !('text' in ((prob.contexts || {}).details || {})), prob && JSON.stringify((prob.contexts || {}).details)]);
+  const crumbs = ev.flatMap(e => e.breadcrumbs || []).map(c => c.category);
+  res.push(['…no taps or console lines in the trail before an error', !crumbs.some(c => /^(ui\.|console)/.test(c || '')), [...new Set(crumbs)].join(', ')]);
+  const val = err ? ((err.exception.values || [])[0] || {}).value || '' : '';
+  res.push(['…an error text made from play text is withheld (file and line kept)', val === '(text withheld: may hold game details)' && !!((err.exception.values[0].stacktrace || {}).frames || []).length, val.slice(0, 60)]);
+  res.push(['…no screen recording', !/replay_event|replay_recording/.test(all), '']);
+
+  const beta = await visit(b, base + 'beta/#g-' + id, act); errs.push(...beta.errors);
+  const bev = events(beta.sent);
+  res.push(['Beta: reports, marked as beta', bev.length > 0 && bev.every(e => e.environment === 'beta'), bev.map(e => e.environment).join(', ')]);
+
+  const lab = await visit(b, base + 'lab/#g-' + id, act); errs.push(...lab.errors);
+  res.push(['Lab: sends nothing', lab.sent.length === 0, lab.sent.length + ' requests']);
+  const sim = await visit(b, base + '?sim=1&speed=16#g-' + id, act); errs.push(...sim.errors);
+  res.push(['Simulation: sends nothing', sim.sent.length === 0, sim.sent.length + ' requests']);
+
+  await b.close();
+  process.exitCode = B.report('reporting', res, errs, SUB) ? 1 : 0;
+})();

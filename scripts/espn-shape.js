@@ -1,0 +1,79 @@
+/* ESPN format check: does ESPN's feed still have the fields the page reads? (spec: environments-and-release)
+   The page depends on ESPN's unofficial feed; if ESPN renames or drops a field, the checks (which use saved
+   data) stay green while the page breaks. The game-day watcher (.github/workflows/watch.yml) runs this
+   against the live feed; tests/unit.js runs it against the saved fixtures, which must always pass.
+   node scripts/espn-shape.js                 checks this week's scoreboard and one game (live if any)
+   node scripts/espn-shape.js --game <id>     checks that game's summary
+   Prints each check and, for the watcher, "live=<event id>" (or "live=") on its last line.
+   Exits with code 1 if a field the page needs is missing. Needs Node 18+ (fetch). */
+"use strict";
+const API = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
+const SHAPE_MIN_SAMPLE = 20;   /* below this many items, shares (90% of plays ...) aren't judged */
+
+/* A field "is there" when present in at least `min` of the items (some plays, like timeouts and the end
+   of a quarter, legitimately leave some out). Paths are dot-separated; [] goes into every list item. */
+const BOARD = [
+  ['events[].id', 1], ['events[].date', 1], ['events[].status.type.state', 1],
+  ['events[].competitions[].competitors[].homeAway', 1], ['events[].competitions[].competitors[].team.abbreviation', 1],
+  ['events[].competitions[].competitors[].team.color', 0.9], ['events[].competitions[].competitors[].score', 0.9],
+];
+const SUMMARY = [
+  ['header.id', 1], ['header.competitions[].status.type.state', 1], ['header.competitions[].status.type.name', 1],
+  ['header.competitions[].competitors[].homeAway', 1], ['header.competitions[].competitors[].team.abbreviation', 1],
+  ['drives.previous[].id', 1], ['drives.previous[].team.abbreviation', 1], ['drives.previous[].plays', 1],
+  ['drives.previous[].plays[].id', 1], ['drives.previous[].plays[].text', 0.98], ['drives.previous[].plays[].sequenceNumber', 0.98],
+  ['drives.previous[].plays[].type.text', 0.98], ['drives.previous[].plays[].period.number', 0.98],
+  ['drives.previous[].plays[].wallclock', 0.9], ['drives.previous[].plays[].scoringPlay', 0.9],
+  ['drives.previous[].plays[].statYardage', 0.8], ['drives.previous[].plays[].start.yardsToEndzone', 0.8],
+  ['drives.previous[].plays[].end.yardsToEndzone', 0.8], ['drives.previous[].plays[].start.downDistanceText', 0.5],
+];
+/* Values at a path; a list in the middle of a path ([]) contributes one value per item. */
+function valuesAt(obj, path) {
+  let cur = [obj];
+  for (const part of path.split('.')) {
+    const many = part.endsWith('[]'), key = many ? part.slice(0, -2) : part, next = [];
+    cur.forEach(o => {
+      const v = o == null ? undefined : o[key];
+      if (many) { if (Array.isArray(v)) v.forEach(x => next.push(x)); else next.push(undefined); } else next.push(v);
+    });
+    cur = next;
+  }
+  return cur;
+}
+/* [path, ok, detail] for each field; a list with no items at all (no games, no drives yet) is not checked. */
+function check(obj, rules) {
+  return rules.map(([path, min]) => {
+    const vals = valuesAt(obj, path);
+    if (!vals.length) return [path, true, 'no items'];
+    const have = vals.filter(v => v !== undefined && v !== null && v !== '').length, share = have / vals.length;
+    /* Early in a game there are only a few plays: a field that may be left out is then only required somewhere. */
+    const ok = vals.length < SHAPE_MIN_SAMPLE && min < 1 ? have > 0 : share >= min;
+    return [path, ok, have + '/' + vals.length];
+  });
+}
+const checkBoard = b => check(b, BOARD);
+const checkSummary = s => check(s, SUMMARY);
+
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url); return r.json(); }
+async function main() {
+  const a = process.argv.slice(2), gi = a.indexOf('--game');
+  const res = []; let live = '';
+  let gameId = gi >= 0 ? a[gi + 1] : null;
+  if (!gameId) {
+    const board = await get(API + '/scoreboard');
+    checkBoard(board).forEach(r => res.push(['scoreboard ' + r[0], r[1], r[2]]));
+    const ev = board.events || [], st = e => ((e.status || {}).type || {}).state;
+    const pick = ev.find(e => st(e) === 'in') || ev.filter(e => st(e) === 'post').pop();
+    live = (ev.find(e => st(e) === 'in') || {}).id || '';
+    gameId = pick && pick.id;
+  }
+  if (gameId) checkSummary(await get(API + '/summary?event=' + gameId)).forEach(r => res.push(['summary ' + gameId + ' ' + r[0], r[1], r[2]]));
+  else res.push(['a game to check the summary on', true, 'none this week yet']);
+  let fail = 0;
+  res.forEach(([n, ok, d]) => { if (!ok) fail++; console.log((ok ? '  ok    ' : '  FAIL  ') + n + '  (' + d + ')'); });
+  console.log('\n' + res.length + ' ESPN format checks · ' + fail + ' failed');
+  console.log('live=' + live);
+  process.exitCode = fail ? 1 : 0;
+}
+if (require.main === module) main().catch(e => { console.log('  FAIL  ESPN could not be read: ' + e.message + '\nlive='); process.exitCode = 1; });
+module.exports = { valuesAt, check, checkBoard, checkSummary, BOARD, SUMMARY };

@@ -80,21 +80,38 @@ var CATCHUP_GAP_MS=30000;   /* after a gap this long between good polls (phone a
                                are timed from when they happened, like plays found on opening */
 var POLL_MS={live:6000,simLive:2500,post:120000,simPost:5000,other:60000,error:15000};   /* time to the next poll */
 var timer=null;
+/* Reported to the owner (monitor.js) when the feed keeps failing or a live game stops getting new plays. */
+var FEED_FAILS_REPORT=3;              /* this many failed polls in a row (not counting being offline) */
+var FEED_STALL_REPORT_MS=20*60000;    /* a live game with no new play for this long (halftime excluded) */
+var feedFails=0, lastNewPlayAt=0;
+function feedHealth(ok,j,err,newPlays,now){
+  if(SIM)return;
+  if(!ok){
+    if(err==="Offline"){feedFails=0;return}
+    if(++feedFails===FEED_FAILS_REPORT)Monitor.problem("feed-failing",{fails:feedFails,error:err.replace(/\s+/g,"_")});
+    return;
+  }
+  feedFails=0;
+  if(newPlays||!lastNewPlayAt)lastNewPlayAt=now;
+  var st=(hdrComp(j).status||{}).type||{};
+  if(st.state==="in"&&!/HALFTIME/.test(st.name||"")&&now-lastNewPlayAt>FEED_STALL_REPORT_MS)
+    Monitor.problem("feed-stalled",{minutes:Math.round((now-lastNewPlayAt)/60000),status:st.name||""});
+}
 function poll(){
   clearTimeout(timer);
   if(S.view!=="game"||!S.pick)return;
   var id=S.pick;
   Promise.resolve().then(function(){
-    if(id!==S.eventId){S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={}}
+    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={}}
     if(SIM&&SIM.src&&SIM.id===id){if(!DG.sim)dongSimSetup(SIM.src);return simView()}
     return getJSON(API+"/summary?event="+id).then(function(j){if(!SIM)return j;SIM.src=null;SIM.id=id;SIM.base=null;return simView(j)});
   }).then(function(j){
     if(id!==S.pick)return;
     var now=Date.now();
-    var catchUp=!S.loaded||(S.lastOk&&now-S.lastOk>CATCHUP_GAP_MS);
+    var catchUp=!S.loaded||(S.lastOk&&now-S.lastOk>CATCHUP_GAP_MS), fresh=0;
     allPlays(j).forEach(function(p){
       if(!p.id||S.seen[p.id])return;
-      S.seen[p.id]=now;
+      S.seen[p.id]=now; fresh++;
       if(catchUp)S.estimated[p.id]=1;
       else Delay.noteFeedLag(p,now);
     });
@@ -107,8 +124,10 @@ function poll(){
       if(!lastSnap||lastSnap.key!==bk)S.snaps.push({t:now,box:j.boxscore,key:bk});
     }
     Delay.pruneSnaps();
+    feedHealth(true,j,"",fresh,now);
   }).catch(function(e){
     S.err=(e&&/fetch|network|load/i.test(e.message||""))?"Offline":(e.message||"Feed error");
+    if(id===S.pick)feedHealth(false,null,S.err,0,Date.now());
   }).then(function(){
     if(S.view!=="game"||S.pick!==id)return;
     var wait=pollWait();
