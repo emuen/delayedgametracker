@@ -14,16 +14,18 @@ const ACCEPT = process.argv.includes('--accept');
 const TYPES = '^(pass_td|int_ret_gain|int_td|safety|pen_td_null|punt_return|fg_good|rev_chal_up|lat_multi|pass_lateral)$';
 const UI = ['light-game list', 'light-game view', 'light-ticker card', 'dark-game view'];
 const LIMIT = 0.005;   /* more than 0.5% of the pixels visibly different = changed */
+/* Game times on the screens follow the machine's time zone: draw on the owner's (Copenhagen) so every session matches. */
+const VIS_ENV = Object.assign({}, process.env, { TZ: 'Europe/Copenhagen' });
 
 function draw() {
   const run = mode => {
-    execFileSync('node', [path.join(DIR, 'run.js'), TYPES, '--shots'].concat(mode === '3d' ? ['--3d'] : []), { stdio: 'ignore' });
+    execFileSync('node', [path.join(DIR, 'run.js'), TYPES, '--shots'].concat(mode === '3d' ? ['--3d'] : []), { stdio: 'ignore', env: VIS_ENV });
     const src = path.join(OUT, 'img'), dst = path.join(OUT, 'visual-new', mode); fs.mkdirSync(dst, { recursive: true });
     fs.readdirSync(src).forEach(f => fs.copyFileSync(path.join(src, f), path.join(dst, f)));   /* run.js wrote only the TYPES examples (img/ was emptied first) */
   };
   fs.rmSync(path.join(OUT, 'visual-new'), { recursive: true, force: true }); fs.rmSync(path.join(OUT, 'img'), { recursive: true, force: true });
   run('2d'); fs.rmSync(path.join(OUT, 'img'), { recursive: true, force: true }); run('3d');
-  try { execFileSync('node', [path.join(DIR, 'ui.js')], { stdio: 'ignore' }); } catch (e) { /* UI flags are the UI check's business; the screens are still written */ }
+  try { execFileSync('node', [path.join(DIR, 'ui.js')], { stdio: 'ignore', env: VIS_ENV }); } catch (e) { /* UI flags are the UI check's business; the screens are still written */ }
   const ui = path.join(OUT, 'visual-new', 'ui'); fs.mkdirSync(ui, { recursive: true });
   UI.forEach(n => { const f = path.join(OUT, 'ui-' + n + '.png'); if (fs.existsSync(f)) fs.copyFileSync(f, path.join(ui, n.replace(/ /g, '_') + '.png')); });
 }

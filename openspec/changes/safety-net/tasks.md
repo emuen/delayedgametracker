@@ -13,3 +13,10 @@ At go-live, each spec rule's "Checked by:" line is updated to the check that now
 
 ## Open decision for the owner
 - Spec says sounds play only in live games, but the doink also plays when replaying a drive (drive card). Keep it in replays (change the spec) or live only (change the page)?
+
+## Go-live (2 Dec 2026)
+- [x] Spec deltas: rules now covered by a check get their new "Checked by:" line; new rules for owner-only merge, error reporting, reports never spoiling, the game-day watcher
+- [x] golive.sh: all checks pass; 4 key-screen pictures differ from known good only by the display font (the saved pictures were taken without the web font); visual check pinned to Copenhagen time
+- [ ] Owner approves the rules and the picture differences
+- [ ] Go-live review
+- [ ] finish.sh

@@ -1,7 +1,7 @@
-# Next release
+# Safety net: more automatic checks, error reporting, game-day watcher
 
 ## Why
-Running note of beta changes since the last go-live (see CLAUDE.md, "Lab and beta").
+The owner asked (2 Dec 2026) to automate every "by eye" rule that can be, to hear about problems on production without having to spot them himself, and to make his tap on Merge the only way into production. Nothing the page shows changes in this release.
 
 ## What Changes
 - Tests: 5 spoiler checks that were "by eye" are now automatic (scores off in the game list, "No spoilers" teams in the ticker and alerts, alerts holding during a play) plus sound switches; the drive card's controls and the ticker sheet layout (UI check); player photos: silhouettes, data source, preload order, kept on the phone (rules check); main game first, choosing teams, syncing, chart fonts (UI check); info box keeps one size and shows three cards (rules check); new visual check: pictures of the drive chart and key screens compared with saved ones at go-live; plan in `tasks.md` (owner asked to automate all "by eye" rules that can be, 2 Dec)
@@ -9,3 +9,4 @@ Running note of beta changes since the last go-live (see CLAUDE.md, "Lab and bet
 - Error reporting (owner asked, 2 Dec, after the harness review): production and beta report page errors and quiet problems (feed failing or stalled in a live game, ESPN drive result missing, 3D trouble, roster file broken) to Sentry, which emails the owner; switched on: DSN of the Sentry project "delay-booth" (org Sidespor, EU region) set in `monitor.js`, 2 Dec. Never spoils: no screen recordings, no taps or console lines, error texts that could hold play text are withheld, details are numbers and short codes only; the lab, simulations and the checks never report. New reporting check (tests/monitor.js) in golive.sh and GitHub
 - Game-day watcher (owner asked, 2 Dec): from main, once a day and every hour through the NFL game windows (owner found every 15 minutes too much), a GitHub job checks ESPN's live feed still has every field the page reads, and while a game is live opens production on it and checks it starts without errors (ESPN turns browsers away on GitHub's machines, so keeping up with the feed is reported from the phones); it checks in with Sentry so a failure, or the watcher stopping, reaches the owner; GitHub also emails on a failed run. Takes effect once live (scheduled jobs run from main)
 - Going live: only the owner can merge into main now (his GitHub rule, 2 Dec); go-live and hotfix pull requests no longer merge by themselves, his tap on Merge is the approval (spec environments-and-release to update at go-live)
+- Visual check: game times on its screen pictures now always use Copenhagen time, so pictures from different sessions match (found at go-live, 2 Dec)
