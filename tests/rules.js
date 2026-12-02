@@ -117,6 +117,11 @@ function checks() {
   const long = DC.boxLayout(callout('C.Williams pass deep left to R.Odunze to DET 20 for 45 yards. Lateral to R.Odunze to DET 10 for no gain. FUMBLES, recovered by CHI at DET 12, and then the play goes on and on with more words than three lines can hold at all'), 360, measure, true);
   ok('Info box: a short play keeps room for 2 cards and the steady height', short.slots === 2 && short.rows.length <= 3, short.slots + ' slots, ' + short.rows.length + ' lines');
   ok('Info box: a long play gives up card room before the box grows, and nothing is cut', long.slots < 2 && long.bh > short.bh && long.rows.map(r => r.t).join(' ').indexOf('hold at all') > 0, long.slots + ' slots, ' + long.rows.length + ' lines');
+  const short2 = DC.boxLayout(callout('C.Williams pass short right to R.Odunze for 12 yards'), 360, measure, true);
+  ok('Info box: the box keeps one size from play to play (two different short plays, same height)', short2.bh === short.bh, short.bh + ' / ' + short2.bh);
+  const te = { t: 'C.Kmet', num: '85', id: '9', bg: '#0b162a', ink: '#fff' };
+  lay = DC.boxLayout(callout('C.Williams pass to R.Odunze, lateral to C.Kmet for 4 yards', '', { badges: [qb, wr, te] }), 360, measure, true);
+  ok('Info box: three players named get three cards, in naming order (they overlap in the two-card room)', cardsOf(lay) === 'C.Williams,R.Odunze,C.Kmet' && lay.slots === 2, cardsOf(lay) + ', ' + lay.slots + ' slots');
   lay = DC.boxLayout(callout('C.Williams pass short right', '', { note: 'Challenge by DET: upheld' }), 360, measure, true);
   ok('Info box: a note gets a line of its own', lay.rows.length === 2 && lay.rows[1].note === true && lay.rows[1].t === 'Challenge by DET: upheld', JSON.stringify(lay.rows.map(r => r.t)));
   lay = DC.boxLayout(callout('Pass to A.St. Brown', '', { badges: [{ t: 'A.St. Brown', num: '14', id: '3', bg: '#0076b6', ink: '#fff' }] }), 60, measure, true);
@@ -139,6 +144,46 @@ function checks() {
   ok('Drawing plan: a penalty keeps the snap before the flag as a ghost (replay only)', !!dp.ghost && dp.ghost.pieces.length > 0 && kinds(dp) === 'line,cone', dp.ghost ? kinds(dp.ghost) : 'no ghost');
   dp = DC.drawPlan(row({ fs: 105, fe: 130 }));
   ok('Drawing plan: spots past the end line are kept on the field', dp.end === 110, 'end ' + dp.end);
+  /* Sounds (spec other-games: sounds only when live and only when on). A counting stand-in for the audio. */
+  const made = { n: 0 }, fakeNode = () => ({ connect() {}, start() {}, stop() {}, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, delayTime: { value: 0 }, Q: { value: 0 }, type: '' });
+  const fakeAudio = { state: 'running', currentTime: 0, sampleRate: 8000, destination: {}, resume() {},
+    createOscillator() { made.n++; return fakeNode(); }, createBufferSource() { made.n++; return fakeNode(); }, createGain: fakeNode, createDelay: fakeNode, createBiquadFilter: fakeNode,
+    createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) };
+  const audioKeep = DG.audio, modeKeep = S.dongMode, soundsKeep = S.sounds; DG.audio = fakeAudio;
+  const count = f => { made.n = 0; f(); return made.n; };
+  S.dongMode = 'sound'; const chimeOn = count(dongChime);
+  S.dongMode = 'silent'; const chimeOff = count(dongChime);
+  ok('Score chime plays with alert sounds on, and not with them off', chimeOn > 0 && chimeOff === 0, chimeOn + ' / ' + chimeOff);
+  S.sounds = true; const doinkOn = count(doinkSound);
+  S.sounds = false; const doinkOff = count(doinkSound);
+  ok('Doink plays with Sounds on, and not with Sounds off', doinkOn > 0 && doinkOff === 0, doinkOn + ' / ' + doinkOff);
+  DG.audio = audioKeep; S.dongMode = modeKeep; S.sounds = soundsKeep;
+
+  return out;
+}
+
+/* Player photos (spec player-photos): silhouettes, the open roster data, preload order, kept on the phone. */
+async function photoChecks() {
+  const out = [], ok = (name, pass, detail) => out.push([name, !!pass, detail || '']);
+  const got = [], fetch0 = window.fetch;
+  window.fetch = function (u, o) { if (/static\.www\.nfl\.com/.test(String(u))) got.push(String(u)); return fetch0.apply(this, arguments); };
+  await new Promise(r => Players.ready(r));
+  const roster = await (await fetch0('players.json')).json(), P = roster.players;
+  ok('Photos come from the open nflverse roster data', roster.source === 'nflverse' && Object.keys(P).length > 1000, roster.source + ', ' + Object.keys(P).length + ' players');
+  const sil = Players.face(null), noImg = Players.face({ name: 'Test Player', num: '7' });
+  ok('No photo: a silhouette with the number plate', /pf-none/.test(sil) && /pf-sil/.test(sil) && /pf-none/.test(noImg) && />7</.test(noImg));
+  const id = Object.keys(P).find(k => P[k].img && P[k].st === 'ACT'), f = Players.face(Players.byId(id));
+  const host = (f.match(/(?:src|data-pf)="(https?:\/\/[^/"]+)/) || [])[1] || '';
+  ok('Photos load from the NFL image server named in the roster data, at one size', host === 'https://static.www.nfl.com' && /w_160,h_160/.test(f), host);
+  const RANK = { QB: 0, RB: 0, WR: 0, TE: 0, FB: 0, K: 1, DL: 2, LB: 2, DB: 2, OL: 3, P: 4, LS: 4 }, posOf = {};
+  Object.keys(P).forEach(k => { const m = String(P[k].img || '').split('/').pop(); if (m) posOf[m] = P[k].pos; });
+  got.length = 0; Players.warm(['LAR']); await new Promise(r => setTimeout(r, 1500));
+  const ranks = got.map(u => { const r = RANK[posOf[u.split('/').pop()]]; return r == null ? 5 : r; });
+  const sorted = ranks.every((r, i) => !i || r >= ranks[i - 1]);
+  ok('Preloading fetches skill players first, then kickers, defence, line, punters and snappers', got.length >= 8 && sorted, got.length + ' fetched, ranks ' + ranks.slice(0, 20).join(''));
+  const c = window.caches && await caches.open('db-players-v1'), hit = c && await c.match('players.json');
+  ok('The roster is kept on the phone (Cache Storage)', !!hit);
+  window.fetch = fetch0;
   return out;
 }
 
@@ -148,7 +193,7 @@ function checks() {
   let res;
   try {
     await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function' && !!window.DriveCore, null, { timeout: 30000 });
-    res = await pg.evaluate(checks);
+    res = (await pg.evaluate(checks)).concat(await pg.evaluate(photoChecks));
   } catch (e) { res = [['Rules check ran', false, String(e.message).slice(0, 200)]]; }
   await b.close();
   process.exitCode = B.report('rules', res, pg.errors, SUB) ? 1 : 0;

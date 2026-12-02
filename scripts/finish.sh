@@ -28,6 +28,7 @@ if ! curl -s -o /dev/null http://localhost:$CHECK_PORT/index.html; then
 fi
 mkdir -p tests/out
 node tests/run.js --accept > tests/out/finish-play.txt 2>&1; ok=$?
+[ "$ok" -eq 0 ] && { node tests/visual.js --accept > tests/out/finish-visual.txt 2>&1 || ok=1; }
 grep -E 'examples in|ERROR|golden' tests/out/finish-play.txt
 [ -n "$started" ] && kill "$started"
 [ "$ok" -eq 0 ] || exit 1
@@ -37,6 +38,5 @@ git add -A && git commit -qm "Go live: $name" && git push -q origin beta || { ec
 body="openspec/changes/archive/$(date +%Y-%m-%d)-$name/proposal.md"
 # GitHub's GraphQL API isn't available in Claude sessions: open the pull request through the REST API.
 n=$(gh api repos/emuen/delayedgametracker/pulls -f title="Go live: $name" -f head=beta -f base=main -F body=@"$body" -q .number) || exit 1
-gh api -X PUT "repos/emuen/delayedgametracker/pulls/$n/ccr/auto_merge" -f merge_method=merge >/dev/null 2>&1 ||
-  echo "Auto-merge is off: merge pull request #$n once its checks are green (gh api -X PUT repos/emuen/delayedgametracker/pulls/$n/merge -f merge_method=merge)."
-echo "Pull request #$n open: https://github.com/emuen/delayedgametracker/pull/$n. It merges once its checks are green."
+# Only the owner can merge into main (ruleset): his tap on Merge, once the checks are green, is the go-live approval.
+echo "Pull request #$n open: https://github.com/emuen/delayedgametracker/pull/$n. The owner merges it once its checks are green."

@@ -27,6 +27,34 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: unit check, 30 Nov 2026
 
+### M-038 The feed health rule is untested and tied to core.js globals
+- Where: core.js, `feedHealth`, `feedFails`, `lastNewPlayAt`
+- What: the fail count, the stall timer and the excluded game states sit in module globals and are reset from inside `poll`'s long reset line. None of it is unit tested, which is how finding 1 got through. Every future change to the thresholds or states has to be checked by hand.
+- Suggestion: split out a pure `feedVerdict(mem, ok, err, fresh, status, now)` that returns the problem to report (or null) and updates `mem`. Put it where tests/unit.js already loads (feed.js), and keep the `Monitor.problem` call in core.js. Test: three failures, offline resets, pre-game then first "in" poll, halftime, stall at exactly 20 minutes.
+- Size: small
+- From: go-live safety-net (review)
+
+### M-039 Reporting side effect inside a feed-reading function
+- Where: feed.js, `driveState`
+- What: `driveState` reads the feed and is called on every render and from the ticker's scoring stories (alerts.js through `latestDrive`). Since this release it also sends reports. From the ticker, a problem in another game is tagged with the main game's id, and the unit tests have to work around the global. Readers don't expect a label helper to talk to Sentry.
+- Suggestion: have `driveState` return a flag (e.g. `unknown:true`), and let render.js, which handles the main game only, call `Monitor.problem`.
+- Size: small
+- From: go-live safety-net (review)
+
+### M-040 The safe-text allowlist is one long, growing regex
+- Where: monitor.js, `MON_SAFE_TEXT` / `clean`
+- What: about 20 browser-message families sit on one line, so it is hard to see what is allowed or to add a family safely. The page's own messages ("3D context lost" from chart3d.js) match none of them, so the "chart-3d-failed" reports say "text withheld" and lose their most useful detail.
+- Suggestion: make it an array of short patterns, one per line with a word on each family, joined once. Allow the page's own fixed messages through a small list (or a prefix the page uses when it throws).
+- Size: small
+- From: go-live safety-net (review)
+
+### M-041 Rebuilding Sentry's bundle doesn't reach phones that already cached it
+- Where: scripts/sentry-bundle.sh; monitor.js `start` (`vendor-sentry.js?v=1`)
+- What: the bundle's cache-buster sits in monitor.js, and the script that rebuilds the bundle doesn't mention it. After an update, phones keep the old cached copy unless someone remembers to bump `?v=1` in monitor.js and then monitor.js's own `?v=` in index.html.
+- Suggestion: have sentry-bundle.sh print that reminder, or write the version into monitor.js itself (`vendor-sentry.js?v=<sentry version>`).
+- Size: small
+- From: go-live safety-net (review)
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)

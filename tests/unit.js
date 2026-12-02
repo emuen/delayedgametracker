@@ -192,3 +192,115 @@ test('yardsAfter: adds up carries that start a sentence (after a recovery)', () 
   const { PlayText } = page({});
   assert.equal(PlayText.yardsAfter('J.Lane to WAS 43 for 33 yards. FUMBLES (C.Downs), recovered by WAS-J.Lane. J.Lane to WAS 48 for 5 yards.'), 5);
 });
+
+/* ---------- error reporting (monitor.js, spec environments-and-release) ---------- */
+function monitor() {
+  const ctx = { console, String, Object, JSON };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DIR, 'monitor.js'), 'utf8') + '\nthis.Monitor=Monitor;', ctx, { filename: 'monitor.js' });
+  return ctx.Monitor;
+}
+const loc = (pathname, search = '', hostname = 'emuen.github.io') => ({ hostname, pathname, search });
+
+test('envOf: only the real production and beta links report; lab, simulation, other addresses and the checks never do', () => {
+  const M = monitor();
+  assert.equal(M.envOf(loc('/delayedgametracker/')), 'production');
+  assert.equal(M.envOf(loc('/delayedgametracker/index.html')), 'production');
+  assert.equal(M.envOf(loc('/delayedgametracker/beta/')), 'beta');
+  assert.equal(M.envOf(loc('/delayedgametracker/lab/')), null);
+  assert.equal(M.envOf(loc('/delayedgametracker/', '?sim=1&speed=4')), null);
+  assert.equal(M.envOf(loc('/delayedgametracker/beta/', '?speed=4&sim=1')), null);
+  assert.equal(M.envOf(loc('/delayedgametracker/', '?simx=1')), 'production');
+  assert.equal(M.envOf(loc('/index.html', '', 'localhost')), null);
+  assert.equal(M.envOf(loc('/delayedgametracker/', '', 'emuen.github.io.evil.com')), null);
+  assert.equal(M.envOf(null), null);
+  assert.equal(M.on, false, 'off in the checks (no address, no DSN)');
+});
+
+test('cut: error texts stop at 160 characters', () => {
+  const M = monitor();
+  assert.equal(M.cut('x'.repeat(160)), 'x'.repeat(160));
+  assert.equal(M.cut('x'.repeat(161)), 'x'.repeat(160) + '…');
+  assert.equal(M.cut(null), '');
+});
+
+test('safeInfo: details keep numbers, true/false and short codes, never free text', () => {
+  const M = monitor();
+  assert.deepEqual(plain(M.safeInfo({ minutes: 21, ok: true, status: 'STATUS_IN_PROGRESS', error: 'HTTP_503' })), { minutes: 21, ok: true, status: 'STATUS_IN_PROGRESS', error: 'HTTP_503' });
+  assert.deepEqual(plain(M.safeInfo({ text: 'M.Stafford pass deep left to P.Nacua for 45 yards, TOUCHDOWN', score: '21-14', obj: { a: 1 }, long: 'a'.repeat(41) })), {});
+  assert.deepEqual(plain(M.safeInfo(null)), {});
+});
+
+test('scrub: cleans error texts and the message, drops the user and request body', () => {
+  const M = monitor();
+  const long = "Cannot read properties of undefined (reading '" + 'v'.repeat(200) + "')";
+  const ev = M.scrub({ message: long, exception: { values: [{ value: long }, { value: 'K.Cousins pass' }] }, user: { ip_address: '1.2.3.4' }, request: { url: 'u', cookies: 'c', data: 'd' } });
+  assert.equal(ev.message.length, 161);
+  assert.equal(ev.exception.values[0].value.length, 161);
+  assert.equal(ev.exception.values[1].value, '(text withheld: may hold game details)');
+  assert.equal(ev.user, undefined);
+  assert.deepEqual(plain(ev.request), { url: 'u' });
+  assert.deepEqual(plain(M.scrub({})), {});
+});
+
+test('keepCrumb: the trail keeps page moves and feed or site requests, never taps, console lines or photo addresses', () => {
+  const M = monitor();
+  assert.ok(M.keepCrumb({ category: 'navigation', data: { from: '/', to: '#g-1' } }));
+  assert.ok(M.keepCrumb({ category: 'fetch', data: { url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=1' } }));
+  assert.ok(M.keepCrumb({ category: 'fetch', data: { url: '../players.json' } }));
+  assert.ok(M.keepCrumb({ category: 'fetch', data: { url: 'crews.json?t=1' } }));
+  assert.equal(M.keepCrumb({ category: 'ui.click', message: 'summary > TOUCHDOWN' }), null);
+  assert.equal(M.keepCrumb({ category: 'console', message: 'Stafford to Nacua' }), null);
+  assert.equal(M.keepCrumb({ category: 'fetch', data: { url: 'https://static.www.nfl.com/image/upload/headshot.png' } }), null);
+  assert.equal(M.keepCrumb({ category: 'fetch' }), null);
+  assert.equal(M.keepCrumb(null), null);
+});
+
+test('clean: browser error texts are kept; anything shaped like game text is withheld', () => {
+  const M = monitor(), W = '(text withheld: may hold game details)';
+  assert.equal(M.clean("Cannot read properties of undefined (reading 'text')"), "Cannot read properties of undefined (reading 'text')");
+  assert.equal(M.clean('TypeError: a.map is not a function'), 'TypeError: a.map is not a function');
+  assert.equal(M.clean("undefined is not an object (evaluating 'd.plays')"), "undefined is not an object (evaluating 'd.plays')");
+  assert.equal(M.clean('HTTP 503'), 'HTTP 503');
+  assert.equal(M.clean('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'), "Unexpected token '<'");
+  assert.equal(M.clean('Problem: feed-stalled'), 'Problem: feed-stalled');
+  assert.equal(M.clean('Bad play (Shotgun) K.Cousins pass short middle'), W);
+  assert.equal(M.clean('Error: K.Cousins is not defined'), W, 'a name, even in a browser-shaped message');
+  assert.equal(M.clean('x is not a function TOUCHDOWN'), W, 'ESPN capitals');
+  assert.equal(M.clean('Rams 21, Seahawks 14'), W, 'anything not browser-shaped');
+  assert.equal(M.clean(''), '');
+});
+
+/* ---------- ESPN format check (scripts/espn-shape.js, run live by the game-day watcher) ---------- */
+const shape = require(path.join(__dirname, '..', 'scripts', 'espn-shape.js'));
+function savedSeason() {
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures.json'), 'utf8')), g = {};
+  fx.forEach(f => { if (f.game && f.game.header) g[f.game.header.id] = f.game; });
+  const first = Object.values(g)[0];
+  return { header: first.header, drives: { previous: [].concat(...Object.values(g).map(x => x.drives.previous || [])) } };
+}
+const fails = res => res.filter(r => !r[1]).map(r => r[0]);
+
+test('espn-shape: the saved games (known good ESPN data) pass every format rule', () => {
+  assert.deepEqual(fails(shape.checkSummary(savedSeason())), []);
+});
+
+test('espn-shape: a renamed or dropped field fails, by name', () => {
+  const s = savedSeason();
+  s.drives.previous.forEach(d => d.plays.forEach(p => { p.desc = p.text; delete p.text; }));
+  assert.deepEqual(fails(shape.checkSummary(s)), ['drives.previous[].plays[].text']);
+  const s2 = savedSeason(); delete s2.header.competitions[0].status;
+  assert.deepEqual(fails(shape.checkSummary(s2)), ['header.competitions[].status.type.state', 'header.competitions[].status.type.name']);
+});
+
+test('espn-shape: shares are judged from 20 items; below that a field only has to appear somewhere', () => {
+  const plays = n => ({ drives: { previous: [{ plays: Array.from({ length: n }, (_, i) => ({ wallclock: i < n - 3 ? 'x' : undefined })) }] } });
+  const wc = r => r.find(x => x[0] === 'drives.previous[].plays[].wallclock');
+  assert.equal(wc(shape.checkSummary(plays(5)))[1], true, '2 of 5, early in a game');
+  assert.equal(wc(shape.checkSummary(plays(20)))[1], false, '17 of 20 is under 90%');
+  assert.equal(wc(shape.checkSummary(plays(30)))[1], true, '27 of 30 is 90%');
+  assert.equal(wc(shape.checkSummary({ drives: { previous: [{ plays: [{}, {}] }] } }))[1], false, 'none at all');
+  assert.equal(wc(shape.checkSummary({ drives: { previous: [] } }))[1], true, 'no plays yet: not judged');
+  assert.equal(shape.checkBoard({ events: [] }).every(r => r[1]), true, 'no games this week: not judged');
+});

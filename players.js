@@ -48,11 +48,13 @@ var Players=(function(){
     });
   }
   function refresh(c){
-    return fetch(SRC,{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+    return fetch(SRC,{cache:"no-cache"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(t){
       var x=JSON.parse(t);
       if(c){c.put("players.json",new Response(t,{headers:{"content-type":"application/json","x-saved":String(Date.now())}}));prune(c,x.players)}
       use(x);
-    }).catch(function(){});   /* offline or server trouble: keep what we have */
+    }).catch(function(e){   /* offline or server trouble: keep what we have; a missing or broken file is reported (monitor.js) */
+      if(e instanceof SyntaxError||/^HTTP /.test((e&&e.message)||"")){if(typeof Monitor!=="undefined")Monitor.problem("players-file",{},e)}
+    });
   }
   function prune(c,P){
     var keep={}; Object.keys(P||{}).forEach(function(id){var u=url(P[id]);if(u)keep[u]=1});

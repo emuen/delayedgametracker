@@ -1,5 +1,5 @@
 name: Checks
-# Runs the play, delay, rules and UI checks after every push, including the roster and crew bots'
+# Runs the play, delay, rules, UI and reporting checks after every push, including the roster and crew bots'
 # commits (their workflows start this one, because a bot's own push can't), so the latest commit
 # always has a result. A red result blocks going live (spec: openspec/specs/environments-and-release).
 on:
@@ -64,3 +64,6 @@ jobs:
       - name: UI check
         if: always()
         run: node tests/ui.js
+      - name: Reporting check
+        if: always()
+        run: node tests/monitor.js

@@ -240,6 +240,35 @@ function screenChecks(fixtures) {
   ls = listState(live, H2.slice(1), null, false, now);
   ok('List state: a "No spoilers" game never shows a score, nor the "–" placeholder', !listShows(ls, true, true).score && !listShows(ls, true, true).pend);
   ok('Game list, back after a long gap: saved scoreboards older than the delay plus 2 min are dropped', !lsFresh([{ t: now - 166 * sec }]) && !!lsFresh([{ t: now - 160 * sec }]));
+  /* Rendered game list with scores switched off: a live score that is due still doesn't show. */
+  LS.data = { events: [ev('9905', 'in', 21, 0)] }; delete EARLY['9905']; LS.histKey = wkKey(LS.sel) || 'cur';
+  LS.hist = [{ t: now - 60 * sec, m: { '9905': { st: 'in', a: 7, h: 0, c: '5:00 - 2nd' } } }];
+  r1 = row('9905', false);
+  ok('Game list with scores off: a live score that is due isn\'t shown', !/\d/.test(r1.sc) && !/\b(7|21)\b/.test(r1.text), r1.text);
+  Object.assign(LS, keep); renderList();
+
+  /* "No spoilers" teams: never in the ticker or alerts (spec: per-team spoiler settings). */
+  const teamsKeep = S.teams, modeKeep = S.dongMode, hotKeep = window.mainHot;
+  S.teams = { BUF: 'x' }; S.dongMode = 'sound'; window.mainHot = () => 0;
+  DG.snaps = [{ t: Date.now() - 60 * sec, seq: 30, games: [G('t3', 'in', 17, 3)] }]; DG.dispSeq = -1; DG.seq = 30;
+  const cx = chip('t3');
+  ok('Ticker: a game with a "No spoilers" team shows no score', !/\b(17|3)\b/.test(cx), cx);
+  const fxa = fixtures.find(f => f.type === 'pass_td'), ta = teamsOf(fxa.game);
+  S.teams = { [ab2(ta.away.ab)]: 'x' }; DG.flash = {};
+  scoreShow([{ j: fxa.game, p: sp, gid: 'a9', seenAt: Date.now() - 60 * sec }]);
+  ok('Alerts: a score in a game with a "No spoilers" team never flashes', !DG.flash.a9);
+  S.teams = {}; DG.flash = {};
+  scoreShow([{ j: fxa.game, p: sp, gid: 'a9', seenAt: Date.now() - 60 * sec }]);
+  ok('(control) The same score flashes when both teams are followed', !!DG.flash.a9);
+
+  /* Alerts hold while a play is under way in the main game, then come out. */
+  DG.flash = {}; DG.snaps = [tk(200, 40, 0)]; DG.dispSeq = -1; DG.seq = 40;
+  window.mainHot = () => 2; DG.queue = [alert('a8', 60)]; dongTick();
+  const heldNow = !DG.flash.a8;
+  window.mainHot = () => 0; window.__skew += 2 * sec; dongTick();
+  ok('An alert that is due waits while a play is under way in your game, then comes out', heldNow && !!DG.flash.a8);
+  S.teams = teamsKeep; S.dongMode = modeKeep; window.mainHot = hotKeep; DG.flash = {}; DG.queue = []; DG.pending = []; DG.snaps = []; DG.dispSeq = -1;
+
   const rec = (st, hide, safe) => recordOf({ score: '24', records: [{ type: 'total', summary: '5-3' }] }, { score: '17' }, st, hide, safe);
   ok('Record: a finished game with the score hidden shows no record until it ended a delay ago, then the record from before kickoff',
     rec('post', true, false) === '' && rec('post', true, true) === '4-3' && rec('post', false, true) === '5-3' && rec('in', true, false) === '5-3',

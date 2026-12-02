@@ -19,8 +19,10 @@ node tests/run.js --strict > tests/out/golive-play.txt 2>&1; play=$?
 node tests/delay.js > tests/out/golive-delay.txt 2>&1; delay=$?
 node tests/rules.js > tests/out/golive-rules.txt 2>&1; rules=$?
 node tests/unit.js > tests/out/golive-unit.txt 2>&1; unit=$?
+node tests/visual.js > tests/out/golive-visual.txt 2>&1; visual=$?
 node tests/load.js > tests/out/golive-load.txt 2>&1; load=$?
 node tests/ui.js > tests/out/golive-ui.txt 2>&1; ui=$?
+node tests/monitor.js > tests/out/golive-monitor.txt 2>&1; monitor=$?
 [ -n "$started" ] && kill "$started"
 
 res() { [ "$1" -eq 0 ] && echo "pass" || echo "FAIL"; }
@@ -28,12 +30,18 @@ echo
 echo "Play check:  $(res $play)   $(grep -o '[0-9]* errors · [0-9]* changed vs golden\|[0-9]* errors · no golden yet' tests/out/golive-play.txt | tail -n 1)"
 echo "Delay check: $(res $delay)   $(grep -o '[0-9]* delay checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-delay.txt)"
 echo "Unit check:  $(res $unit)   $(grep -o '^# pass [0-9]*' tests/out/golive-unit.txt | sed 's/# //') · $(grep -o '^# fail [0-9]*' tests/out/golive-unit.txt | sed 's/# //')"
+echo "Visual check: $(res $visual)  $(grep -o '[0-9]* pictures · [0-9]* changed vs known good' tests/out/golive-visual.txt)"
 echo "Rules check: $(res $rules)   $(grep -o '[0-9]* rules checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-rules.txt)"
 echo "Load check:  $(res $load)   $(grep -o '[0-9]* load checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-load.txt)"
 echo "UI check:    $(res $ui)   $(grep -o '[0-9]* screens · [0-9]* flags · [0-9]* page errors' tests/out/golive-ui.txt)"
+echo "Reporting check: $(res $monitor)   $(grep -o '[0-9]* reporting checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-monitor.txt)"
 echo
 # Errors (including page errors) on any check must be fixed on beta first.
-grep -h 'ERROR' tests/out/golive-play.txt tests/out/golive-delay.txt tests/out/golive-rules.txt tests/out/golive-ui.txt
+grep -h 'ERROR' tests/out/golive-play.txt tests/out/golive-delay.txt tests/out/golive-rules.txt tests/out/golive-ui.txt tests/out/golive-monitor.txt
+if grep -q '^~ ' tests/out/golive-visual.txt; then
+  echo "Changed pictures (show the owner the diff images in tests/out/visual-diff/ and explain each one):"
+  grep '^~ ' tests/out/golive-visual.txt
+fi
 if grep -q '^~ ' tests/out/golive-play.txt; then
   echo "Differences from known good (explain each one to the owner in plain words):"
   grep -A2 '^~ ' tests/out/golive-play.txt
@@ -42,6 +50,7 @@ fi
 [ "$load" -ne 0 ] && grep 'FAIL' tests/out/golive-load.txt
 [ "$unit" -ne 0 ] && grep '^not ok' tests/out/golive-unit.txt | grep -v '# TODO'
 [ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt | grep -v 'PAGE ERROR'
+[ "$monitor" -ne 0 ] && grep 'FAIL' tests/out/golive-monitor.txt | grep -v 'PAGE ERROR'
 [ "$ui" -ne 0 ] && sed -n '/^$/,$p' tests/out/golive-ui.txt | grep -v 'PAGE ERROR' | head -40
 # A "FAIL" on the play check is expected when there are differences: they are what the owner confirms.
 # Errors, page errors, delay and rules failures and UI flags must be fixed on beta first.

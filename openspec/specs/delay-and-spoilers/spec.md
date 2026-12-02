@@ -68,14 +68,14 @@ Scores, alerts, the ticker and sounds for other games SHALL also wait for the us
 - **THEN** the ticker shows no new scores, alerts or sounds for 30 seconds, then carries on
 
 ### Requirement: Game list hides scores by default
-The game list SHALL hide scores unless the user switches them on, and live scores it does show SHALL be the scores from one delay ago. Checked by: by eye.
+The game list SHALL hide scores unless the user switches them on, and live scores it does show SHALL be the scores from one delay ago. Checked by: delay check.
 
 #### Scenario: Opening the game list
 - **WHEN** the user opens the game list with scores switched off
 - **THEN** no scores are shown
 
 ### Requirement: Per-team spoiler settings
-Each team SHALL have a setting, cycled by tapping it: Follow (default), Not interested (shown only in the ticker), No spoilers (its results hidden everywhere). The game being watched SHALL never be affected by these settings. Settings are kept on the phone. Checked by: by eye.
+Each team SHALL have a setting, cycled by tapping it: Follow (default), Not interested (shown only in the ticker), No spoilers (its results hidden everywhere). The game being watched SHALL never be affected by these settings. Settings are kept on the phone. Checked by: delay check (No spoilers results hidden in the game list, ticker and alerts), by eye (tapping to cycle).
 
 #### Scenario: A No spoilers team plays
 - **WHEN** a team set to No spoilers is in another game
@@ -86,7 +86,7 @@ Each team SHALL have a setting, cycled by tapping it: Follow (default), Not inte
 - **THEN** the game view works as normal
 
 ### Requirement: Syncing to the stream
-The user SHALL be able to line the page up with the stream by tapping a play when it happens on TV; the delay grows by the time since that play appeared. Checked by: by eye.
+The user SHALL be able to line the page up with the stream by tapping a play when it happens on TV; the delay grows by the time since that play appeared. Checked by: UI check.
 
 #### Scenario: Page is ahead of the stream
 - **WHEN** the user taps sync on a play 8 seconds after it appeared, as it happens on TV
