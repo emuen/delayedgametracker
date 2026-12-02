@@ -49,7 +49,38 @@ async function act(pg) {
     console.log(t);
     window.Monitor.problem('check-problem', { minutes: 3, status: 'STATUS_IN_PROGRESS', text: t, score: '21-14' });
     setTimeout(() => { throw new Error('check-boom ' + t + ' ' + 'x'.repeat(300)); }, 0);
+    /* An error event with no Error object, only a message made from play text (raw text must not get through). */
+    window.dispatchEvent(new ErrorEvent('error', { message: 'check-bare ' + t }));
   }, plays[plays.length - 1] || 'no plays');
+}
+/* The feed stall rule, driven directly with made-up feed states and times; returns the problems it raised. */
+async function stall(pg) {
+  return pg.evaluate(() => {
+    const got = [], real = window.Monitor.problem;
+    window.Monitor.problem = (k, info) => got.push(k + ':' + JSON.stringify(info));
+    const st = (state, name) => ({ header: { competitions: [{ status: { type: { state, name } } }] } }), MIN = 60000, T = 1e12;
+    const out = {};
+    window.lastNewPlayAt = 0; window.feedFails = 0;
+    feedHealth(true, st('pre', 'STATUS_SCHEDULED'), '', 0, T);
+    feedHealth(true, st('pre', 'STATUS_SCHEDULED'), '', 0, T + 29 * MIN);
+    feedHealth(true, st('in', 'STATUS_IN_PROGRESS'), '', 0, T + 30 * MIN);
+    out.kickoff = got.length;
+    feedHealth(true, st('in', 'STATUS_HALFTIME'), '', 0, T + 31 * MIN);
+    feedHealth(true, st('in', 'STATUS_HALFTIME'), '', 0, T + 55 * MIN);
+    feedHealth(true, st('in', 'STATUS_IN_PROGRESS'), '', 0, T + 56 * MIN);
+    out.halftime = got.length;
+    feedHealth(true, st('in', 'STATUS_DELAYED'), '', 0, T + 57 * MIN);
+    feedHealth(true, st('in', 'STATUS_DELAYED'), '', 0, T + 90 * MIN);
+    feedHealth(true, st('in', 'STATUS_IN_PROGRESS'), '', 0, T + 91 * MIN);
+    out.delay = got.length;
+    feedHealth(true, st('in', 'STATUS_IN_PROGRESS'), '', 0, T + 112 * MIN);
+    out.stalled = got.slice();
+    got.length = 0;
+    for (let i = 0; i < 3; i++) feedHealth(false, null, 'HTTP 503', 0, T + 113 * MIN);
+    out.failing = got.slice();
+    window.Monitor.problem = real;
+    return out;
+  });
 }
 /* Sentry's envelopes: one JSON header line, then item header and item lines. */
 function events(sent) {
@@ -78,6 +109,14 @@ function events(sent) {
   const val = err ? ((err.exception.values || [])[0] || {}).value || '' : '';
   res.push(['…an error text made from play text is withheld (file and line kept)', val === '(text withheld: may hold game details)' && !!((err.exception.values[0].stacktrace || {}).frames || []).length, val.slice(0, 60)]);
   res.push(['…no screen recording', !/replay_event|replay_recording/.test(all), '']);
+  res.push(['…an error with no Error object sends no raw text', !/check-bare|__serialized__/.test(all), '']);
+
+  let st = null;
+  await visit(b, base + '#g-' + id, async pg => { st = await stall(pg); });
+  res.push(['Feed stall: no report when a game opened early kicks off', st && st.kickoff === 0, st && st.kickoff]);
+  res.push(['…nor after halftime, nor after a weather delay', st && st.halftime === 0 && st.delay === 0, st && [st.halftime, st.delay].join(', ')]);
+  res.push(['…but over 20 minutes in play with no new play is reported', st && st.stalled.length === 1 && /^feed-stalled:\{"minutes":22/.test(st.stalled[0]), st && st.stalled.join(' ')]);
+  res.push(['Feed failing: reported with a short code only', st && st.failing.length === 1 && st.failing[0] === 'feed-failing:{"fails":3,"error":"HTTP_503"}', st && st.failing.join(' ')]);
 
   const beta = await visit(b, base + 'beta/#g-' + id, act); errs.push(...beta.errors);
   const bev = events(beta.sent);

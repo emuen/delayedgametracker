@@ -82,19 +82,22 @@ var POLL_MS={live:6000,simLive:2500,post:120000,simPost:5000,other:60000,error:1
 var timer=null;
 /* Reported to the owner (monitor.js) when the feed keeps failing or a live game stops getting new plays. */
 var FEED_FAILS_REPORT=3;              /* this many failed polls in a row (not counting being offline) */
-var FEED_STALL_REPORT_MS=20*60000;    /* a live game with no new play for this long (halftime excluded) */
+var FEED_STALL_REPORT_MS=20*60000;    /* a game in play with no new play for this long (not before kickoff, at halftime or in a delay) */
 var feedFails=0, lastNewPlayAt=0;
-function feedHealth(ok,j,err,newPlays,now){
-  if(SIM)return;
+function feedHealth(ok,j,err,newPlays,now,e){
+  if(SIM||typeof Monitor==="undefined")return;
   if(!ok){
     if(err==="Offline"){feedFails=0;return}
-    if(++feedFails===FEED_FAILS_REPORT)Monitor.problem("feed-failing",{fails:feedFails,error:err.replace(/\s+/g,"_")});
+    /* Only a short code goes in the details; a page bug ("other") sends its error, for the file and line. */
+    var m=/^HTTP (\d{3})$/.exec(err||""), code=m?"HTTP_"+m[1]:"other";
+    if(++feedFails===FEED_FAILS_REPORT)Monitor.problem("feed-failing",{fails:feedFails,error:code},m?null:e);
     return;
   }
   feedFails=0;
-  if(newPlays||!lastNewPlayAt)lastNewPlayAt=now;
-  var st=(hdrComp(j).status||{}).type||{};
-  if(st.state==="in"&&!/HALFTIME/.test(st.name||"")&&now-lastNewPlayAt>FEED_STALL_REPORT_MS)
+  /* The stall clock only runs while the game is in play: before kickoff, at halftime and in a delay it restarts. */
+  var st=(hdrComp(j).status||{}).type||{}, playing=st.state==="in"&&!/HALFTIME|DELAY/.test(st.name||"");
+  if(newPlays||!lastNewPlayAt||!playing)lastNewPlayAt=now;
+  if(playing&&now-lastNewPlayAt>FEED_STALL_REPORT_MS)
     Monitor.problem("feed-stalled",{minutes:Math.round((now-lastNewPlayAt)/60000),status:st.name||""});
 }
 function poll(){
@@ -127,7 +130,7 @@ function poll(){
     feedHealth(true,j,"",fresh,now);
   }).catch(function(e){
     S.err=(e&&/fetch|network|load/i.test(e.message||""))?"Offline":(e.message||"Feed error");
-    if(id===S.pick)feedHealth(false,null,S.err,0,Date.now());
+    if(id===S.pick)feedHealth(false,null,S.err,0,Date.now(),e);
   }).then(function(){
     if(S.view!=="game"||S.pick!==id)return;
     var wait=pollWait();

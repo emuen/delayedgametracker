@@ -11,3 +11,4 @@ The owner asked (2 Dec 2026) to automate every "by eye" rule that can be, to hea
 - Going live: only the owner can merge into main now (his GitHub rule, 2 Dec); go-live and hotfix pull requests no longer merge by themselves, his tap on Merge is the approval (spec environments-and-release to update at go-live)
 - Visual check: game times on its screen pictures now always use Copenhagen time, so pictures from different sessions match (found at go-live, 2 Dec)
 - Sounds: the doink also plays when a drive is replayed (owner kept it, 2 Dec); the spec now says so
+- Go-live review fixes (2 Dec): no false "feed stalled" report at kickoff, after halftime or in a weather delay; an error without an error object can no longer send raw text; polling keeps going if the reporting file fails to load; the feed-failing report sends a fixed code; the game-day watcher no longer reports to Sentry itself

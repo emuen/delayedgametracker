@@ -51,6 +51,7 @@ var Monitor = (function () {
     ((ev.exception || {}).values || []).forEach(function (x) { x.value = clean(x.value); });
     if (ev.message) ev.message = clean(ev.message);
     delete ev.user;
+    delete ev.extra;   /* Sentry puts the raw text of non-Error values here, where clean() never looks */
     if (ev.request) { delete ev.request.cookies; delete ev.request.data; }
     return ev;
   }
@@ -75,6 +76,8 @@ var Monitor = (function () {
   function error(err) {
     /* Errors from other sites' scripts arrive as a bare "Script error." with nothing to go on. */
     if (!err || (!err.stack && /^Script error\.?$/.test(String(err.message || err)))) return;
+    /* Anything that isn't an Error becomes one, so its text goes through clean() like every error's. */
+    if (!(err instanceof Error)) err = new Error(String(err.message != null ? err.message : err));
     var g = game();
     send(function (Sn) { Sn.withScope(function (sc) { sc.setTag("game", g); Sn.captureException(err); }); });
   }

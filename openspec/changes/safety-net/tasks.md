@@ -18,5 +18,5 @@ At go-live, each spec rule's "Checked by:" line is updated to the check that now
 - [x] Spec deltas: rules now covered by a check get their new "Checked by:" line; new rules for owner-only merge, error reporting, reports never spoiling, the game-day watcher
 - [x] golive.sh: all checks pass; 4 key-screen pictures differ from known good only by the display font (the saved pictures were taken without the web font); visual check pinned to Copenhagen time
 - [x] Owner approves the rules and the picture differences (2 Dec)
-- [ ] Go-live review
+- [x] Go-live review: 1 bug, 2 risks, 2 tidies fixed on beta with tests; 4 craft findings to the backlog
 - [ ] finish.sh

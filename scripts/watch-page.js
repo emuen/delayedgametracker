@@ -14,6 +14,9 @@ const WATCH_MS = 20000;   /* long enough to start up and try the feed a few time
 (async () => {
   if (!id) { console.log('usage: watch-page.js <event id> [address]'); process.exit(2); }
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true });
+  /* The watcher is a check, and checks never report (spec: Production problems reach the owner): its own run's
+     errors are counted here, so Sentry's code and its reports are turned away. */
+  await pg.route(/vendor-sentry\.js|ingest\.([a-z]+\.)?sentry\.io/, r => r.abort());
   const errors = [], failed = [];
   pg.on('pageerror', e => errors.push(String(e.message).split('\n')[0]));
   pg.on('requestfailed', r => { if (/espn\.com/.test(r.url())) failed.push(r.failure().errorText); });
