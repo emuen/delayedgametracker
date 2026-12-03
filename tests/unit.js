@@ -472,6 +472,76 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(Chat.lineText({ type: 'leave', name: 'Mads' }), 'Mads left the chat');
     assert.equal(Chat.lineText({ type: 'rename', name: 'Madsen', old: 'Mads' }), 'Mads is now Madsen');
   });
+
+  /* ---------- the demo friends' replies ---------- */
+  const ctxT = { friends: ['TV-Tom', 'Laggy-Lise'], teams: [{ ab: 'TEN', nm: 'Titans', loc: 'Tennessee' }, { ab: 'JAX', nm: 'Jaguars', loc: 'Jacksonville' }], players: ['Allen', 'Pickens'] };
+  const topics = t => plain(Chat.matchTopics(t, ctxT));
+  test('Chat.readyAt: a friend reads a message at its game moment plus their own delay, never before it was sent', () => {
+    const msg = { gt: T0, ts: T0 + 70 * sec };                               /* sender 70 s behind, sent at T0+70 s */
+    assert.equal(Chat.readyAt(msg, 10 * sec), T0 + 70 * sec, 'friend ahead of the sender: at once (when it was sent)');
+    assert.equal(Chat.readyAt(msg, 90 * sec), T0 + 90 * sec, 'friend further behind waits for their stream');
+    assert.equal(Chat.readyAt(msg, 70 * sec), T0 + 70 * sec, 'exactly at the boundary');
+    assert.equal(Chat.readyAt({ gt: T0, ts: T0 + 70 * sec }, 70 * sec + 1), T0 + 70 * sec + 1, '1 ms later than the boundary');
+    assert.equal(Chat.readyAt({ ts: T0 }, 10 * sec), Infinity, 'no gt: never');
+    assert.equal(Chat.readyAt(null, 10 * sec), Infinity);
+  });
+  test('Chat.pauseMs: 2 s up to 6 s, longer for longer replies', () => {
+    assert.equal(Chat.pauseMs(''), 2000);
+    assert.ok(Chat.pauseMs('x'.repeat(10)) < Chat.pauseMs('x'.repeat(30)));
+    assert.equal(Chat.pauseMs('x'.repeat(500)), 6000);
+  });
+  test('Chat.canReply: one reply per 20 s per friend unless mentioned (boundary)', () => {
+    assert.equal(Chat.canReply(undefined, T0, false), true);
+    assert.equal(Chat.canReply(T0, T0 + 19999, false), false);
+    assert.equal(Chat.canReply(T0, T0 + 20000, false), true);
+    assert.equal(Chat.canReply(T0, T0 + 20001, false), true);
+    assert.equal(Chat.canReply(T0, T0 + 1, true), true, '@mentioned: always');
+  });
+  test('Chat.matchTopics: mentions, questions, greetings, teams, players and keywords', () => {
+    assert.deepEqual(topics('@TV-Tom what a play?'), ['mention:TV-Tom', 'question']);
+    assert.ok(topics('hey tom').includes('mention:TV-Tom') && topics('hey tom').includes('greet'), 'a plain first name counts');
+    assert.ok(topics('Lise, did you see that').includes('mention:Laggy-Lise'));
+    assert.deepEqual(topics('Titans are cooking'), ['team:TEN']);
+    assert.deepEqual(topics('JAX defense is bad'), ['team:JAX']);
+    assert.deepEqual(topics('Allen is great'), ['player:Allen']);
+    assert.deepEqual(topics('TOUCHDOWN!!'), ['td']);
+    assert.ok(topics('was that a flag? refs!').includes('flag') && topics('was that a flag? refs!').includes('refs') && topics('was that a flag? refs!').includes('question') === false, 'a question must end the message');
+    assert.deepEqual(topics('picked off'), ['pick']);
+    assert.deepEqual(topics('nice punt'), ['punt']);
+    assert.deepEqual(topics('bye all'), ['bye']);
+    assert.deepEqual(topics('haha'), ['lol']);
+    assert.deepEqual(topics('what is the score?'), ['question']);
+    assert.deepEqual(topics('the weather is nice'), [], 'nothing to react to');
+    assert.deepEqual(topics('tent'), [], 'a name inside another word does not count');
+    assert.deepEqual(topics(''), []);
+  });
+  test('Chat.playerNames: surnames from play text', () => {
+    assert.deepEqual(plain(Chat.playerNames(['J.Allen pass to C.Kirk for 12 yards', 'K. Walker III rush', null])), ['Allen', 'Kirk', 'Walker']);
+  });
+  test('Chat.chooseLine: never repeats a line until the group is used up, then none', () => {
+    const used = {}, list = ['a', 'b', 'c'], got = [];
+    for (let i = 0; i < 3; i++) got.push(Chat.chooseLine(list, used, 1));
+    assert.deepEqual(plain(got.slice().sort()), ['a', 'b', 'c']);
+    assert.equal(Chat.chooseLine(list, used, 1), null);
+    assert.equal(Chat.chooseLine(['a', 'b'], {}, 0, k => k === 'b'), 'b', 'a line that cannot be filled is skipped');
+  });
+  test('Chat.replyFor: in character, fills the placeholders, never repeats a line within a game', () => {
+    const used = { tom: {}, lise: {} }, base = k => ({ key: k, me: 'Mads', fav: 'TEN', play: 'that 3rd & 7 play', used: used[k], seed: 0 });
+    assert.ok(/TEN/.test(Chat.replyFor(['team:TEN'], base('tom'))), 'backs their team');
+    assert.ok(/JAX/.test(Chat.replyFor(['team:JAX'], base('lise'))), 'jabs at the other team');
+    const seen = new Set(); let line;
+    while ((line = Chat.replyFor(['td'], base('tom')))) { assert.ok(!seen.has(line), 'repeat: ' + line); seen.add(line); }
+    assert.ok(seen.size >= 3, 'several templates per trigger');
+    assert.equal(Chat.replyFor([], base('lise')), null);
+    assert.equal(Chat.replyFor(['question'], Object.assign(base('lise'), { play: '' })) !== null, true, 'works with no play known (pregame)');
+    const noPlay = []; const u2 = {}; let l2; while ((l2 = Chat.replyFor(['question', 'mention:TV-Tom'], { key: 'tom', me: 'M', play: '', used: u2, seed: 0 }))) noPlay.push(l2);
+    assert.ok(noPlay.every(x => !/\{|that .* play/.test(x)), 'no {play} line without a play');
+  });
+  test('Chat.templates: every line only uses placeholders that exist', () => {
+    for (const k of Object.keys(Chat.templates)) for (const g of Object.keys(Chat.templates[k])) for (const t of Chat.templates[k][g])
+      assert.ok(!(t.replace(/\{(me|team|player|play|other)\}/g, '').match(/[{}]/)), k + '.' + g + ': ' + t);
+    assert.ok(Object.keys(Chat.templates.tom).join() === Object.keys(Chat.templates.lise).join(), 'both friends cover the same triggers');
+  });
 }
 
 /* ---------- pregame league ranks (pregame.js, spec scoreboard-and-game-list) ---------- */
