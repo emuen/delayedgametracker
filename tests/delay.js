@@ -383,6 +383,17 @@ function screenChecks(fixtures) {
     ok('Chat: a message that arrives late with an older game moment goes at the bottom, not into the history', await pg.evaluate(n => {
       ChatUI.debug.conn().say(0, 'ZZOLD marker', n - 200000); ChatUI.refresh(); const t = document.getElementById('chatLog').textContent;
       return t.indexOf('ZZOLD') > t.indexOf('ZZNEW') && t.indexOf('ZZNEW') > t.indexOf('ZZOWN'); }, t2));
+    /* Other games' alerts in the chat come out exactly when the ticker's would: not before the delay. */
+    const t3 = await pnow();
+    await pg.evaluate(async fx => {
+      setDelay(45); S.dongMode = 'sound'; window.mainHot = () => 0; DG.flash = {}; DG.queue = []; DG.pending = [];
+      const g = fx.game, sp = allPlays(g).filter(p => p.scoringPlay).pop();
+      DG.queue = [{ j: g, p: sp, gid: 'chatalert', seenAt: Date.now() - 10000 }]; dongTick();
+    }, FX.find(f => f.type === 'pass_td'));
+    ok('Chat alert: 10 s after the other game scored (45 s delay) there is no alert line and no banner', await pg.evaluate(() => !document.querySelector('#chatLog .ca') && !document.getElementById('chatBanner').classList.contains('on')));
+    await pg.evaluate(t => { __at(t); dongTick(); }, t3 + 36000);
+    ok('Chat alert: it appears with the ticker\'s chime, once the delay has passed (line and banner)', await pg.evaluate(() => !!document.querySelector('#chatLog .ca') && document.getElementById('chatBanner').classList.contains('on') && !!DG.flash.chatalert));
+    await pg.evaluate(t => { __at(t); DG.flash = {}; DG.queue = []; DG.pending = []; }, t3);
     await pg.evaluate(() => { setDelay(45); ChatUI.close(); });
     ok('Chat: closing the panel while a message waits keeps it out of the page', await pg.evaluate(n => { ChatUI.debug.conn().say(0, 'ZZLATE marker', Date.now() - 10000); ChatUI.refresh(); return __text().indexOf('ZZLATE') < 0 && $('chatDot').hidden; }, t2));
   });

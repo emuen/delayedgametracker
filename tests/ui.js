@@ -257,12 +257,18 @@ const SCAN = async () => {
       c.say(0, 'Did you see that run?', old); c.say(1, '@Mads that flag was brutal, no way that was holding', old + 1000); c.say(0, 'x'.repeat(120) + ' a very long message that has to wrap over several lines on a narrow phone', old + 2000);
       document.getElementById('chatInput').value = 'Totally agree'; document.getElementById('chatForm').requestSubmit();
       await new Promise(f => setTimeout(f, 5600)); ChatUI.refresh();   /* the friends join after a few seconds: small grey lines */
+      ChatUI.alert('uiA', { kind: 'TD', who: 'Bills', line: 'BUF 21–14 MIA', col: { bg: '#00338d', ink: '#fff' } });
       document.getElementById('chatHereBtn').click();
     }));
     if (scheme === 'light') flags['light · chat behaviour'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id);
       const panel = q('chatPanel').getBoundingClientRect(), bar = document.querySelector('.bar').getBoundingClientRect(), card = document.querySelector('#drives .dcard'), cr = card && card.getBoundingClientRect(), inp = q('chatInput').getBoundingClientRect();
       if (panel.top < bar.bottom - 1) out.push('chat: the panel covers the scoreboard (panel top ' + Math.round(panel.top) + ', scoreboard bottom ' + Math.round(bar.bottom) + ')');
-      if (!cr || cr.height < 40 || cr.bottom > panel.top + 1) out.push('chat: the drive card is not pinned between the scoreboard and the chat');
+      if (!cr || cr.height < 40 || cr.bottom > panel.top + 1) out.push('chat: the drive card is not pinned above the chat');
+      if (document.querySelector('.bar').offsetParent) out.push('chat: the scoreboard bar still takes space in the split');
+      { const mn = document.querySelector('#gameView > main'), im = card.querySelector('.dc-c img').getBoundingClientRect();
+        if (cr.left < -0.5 || cr.right > innerWidth + 0.5) out.push('chat: the drive card is cut off sideways (' + Math.round(cr.left) + '..' + Math.round(cr.right) + ')');
+        if (mn.scrollHeight > mn.clientHeight + 1) out.push('chat: the drive card is clipped at the bottom (' + mn.scrollHeight + ' vs ' + mn.clientHeight + ')');
+        if (im.width < 150) out.push('chat: the chart is too small (' + Math.round(im.width) + ' px)'); }
       if (document.querySelector('.tabs').offsetParent || document.querySelector('#drives details.drive') && document.querySelector('#drives details.drive').offsetParent) out.push('chat: the drive list or tabs still show in the split');
       if (inp.bottom > innerHeight + 1 || inp.top < panel.top) out.push('chat: the box is not at the bottom of the screen');
       if (document.documentElement.scrollHeight > innerHeight + 1 && getComputedStyle(document.body).overflow !== 'hidden') out.push('chat: the page behind can scroll');
@@ -285,6 +291,27 @@ const SCAN = async () => {
       q('chatInput').value = 'hi @'; q('chatInput').dispatchEvent(new Event('input')); if (q('chatSug').hidden) out.push('chat: typing @ shows no name suggestions');
       q('chatInput').value = ''; q('chatInput').dispatchEvent(new Event('input'));
       return out; });
+    if (scheme === 'light') flags['light · chat alert behaviour'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id), wait = ms => new Promise(f => setTimeout(f, ms));
+      const line = q('chatLog').querySelector('.ca'); if (!line) return ['chat alert: no alert line in the chat'];
+      const orig = window.dockOpen; window.dockOpen = gid => { dongMsg('Game ' + gid, 'opened'); };
+      q('chatLog').scrollTop = 20; const keep = q('chatLog').scrollTop;
+      line.click(); await wait(450);
+      if (q('dongView').hidden) out.push('chat alert: tapping the line did not open the game view');
+      if (!q('chatPanel').hidden) out.push('chat alert: the chat did not step aside in the phone split');
+      dongClose(); await wait(450);
+      if (q('chatPanel').hidden) out.push('chat alert: the chat did not come back after the sheet closed');
+      if (Math.abs(q('chatLog').scrollTop - keep) > 2) out.push('chat alert: the chat lost its scroll position (' + keep + ' to ' + q('chatLog').scrollTop + ')');
+      window.dockOpen = orig; return out; });
+    /* Short viewport (keyboard up): the chart scales down, the box stays visible. */
+    await pg.setViewportSize({ width: 390, height: 430 }); await B.settle(pg);
+    await snap('chat keyboard', () => pg.evaluate(() => { document.getElementById('chatInput').focus(); }));
+    if (scheme === 'light') flags['light · chat keyboard behaviour'] = await pg.evaluate(() => { const out = [], q = id => document.getElementById(id), card = document.querySelector('#drives .dcard').getBoundingClientRect(), mn = document.querySelector('#gameView > main'), inp = q('chatInput').getBoundingClientRect(), pn = q('chatPanel').getBoundingClientRect();
+      if (inp.bottom > innerHeight + 1 || inp.height < 40) out.push('chat keyboard: the box is off screen');
+      if (card.height < 60 || card.bottom > pn.top + 1) out.push('chat keyboard: the drive card is gone or overlaps the chat (' + Math.round(card.height) + ' px)');
+      if (mn.scrollHeight > mn.clientHeight + 1) out.push('chat keyboard: the drive card is clipped (' + mn.scrollHeight + ' vs ' + mn.clientHeight + ')');
+      if (pn.height < 140) out.push('chat keyboard: the chat is too short (' + Math.round(pn.height) + ' px)');
+      return out; });
+    await pg.setViewportSize({ width: 390, height: 844 }); await B.settle(pg);
     /* Wide: the chat is a column on the right, the game view next to it stays usable (tabs, drives). */
     await pg.setViewportSize({ width: 1100, height: 800 }); await B.settle(pg);
     await snap('chat wide', () => pg.evaluate(() => { document.getElementById('chatLog').scrollTop = 1e6; }));
@@ -293,6 +320,14 @@ const SCAN = async () => {
       if (main.right > p.left + 1 || main.width < 420) out.push('chat wide: the game view is squeezed or under the chat (' + Math.round(main.width) + ' px)');
       if (!document.querySelector('.tabs').offsetParent || !document.querySelector('#drives details.drive').offsetParent) out.push('chat wide: the tabs or the drive list are hidden');
       return out; });
+    if (scheme === 'light') flags['light · chat wide alert'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id), wait = ms => new Promise(f => setTimeout(f, ms));
+      ChatUI.alert('uiB', { kind: 'FG', who: 'Dolphins', line: 'BUF 21–17 MIA', col: { bg: '#008e97', ink: '#fff' } });
+      const orig = window.dockOpen; window.dockOpen = gid => { dongMsg('Game ' + gid, 'opened'); };
+      q('chatBanner').click(); await wait(450);
+      if (q('dongView').hidden) out.push('chat alert wide: tapping the banner did not open the game view');
+      if (q('chatPanel').hidden) out.push('chat alert wide: the chat closed (it should stay)');
+      if (q('dongView').getBoundingClientRect().right > q('chatPanel').getBoundingClientRect().left + 1) out.push('chat alert wide: the sheet covers the chat column');
+      dongClose(); await wait(450); window.dockOpen = orig; return out; });
     await pg.setViewportSize({ width: 390, height: 844 });
     await pg.evaluate(() => ChatUI.close());
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));

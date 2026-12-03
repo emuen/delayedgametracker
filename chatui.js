@@ -9,10 +9,11 @@
 "use strict";
 var CHATUI_TICK_MS = 500;       /* the panel checks what has become due this often */
 var CHATUI_NEAR_BOTTOM_PX = 48; /* closer than this to the end of the list counts as "at the bottom" */
+var CHATUI_BANNER_MS = 4000;     /* the alert banner stays this long */
 var CHATUI_NAME_KEY = "db_name";
 
 var ChatUI = (function () {
-  var genN = 0, C = null, st = null, timer = null, panelOpen = false, welcomeShown = false, welcomeDismissed = false;
+  var reopenLater = false, bannerTimer = null, genN = 0, C = null, st = null, timer = null, panelOpen = false, welcomeShown = false, welcomeDismissed = false;
   function fresh() {
     return { id: null, connecting: false, failed: "", msgs: [], byId: {}, events: [], evById: {}, present: {}, meta: {}, shown: {}, sysK: {}, sysShown: {},
       count: 0, unread: 0, sentAt: 0, joinedAt: 0, ended: false, swept: false, pill: false, gen: 0 };
@@ -72,7 +73,7 @@ var ChatUI = (function () {
   /* Leaving the game (or switching games): leave the channel and forget everything. */
   function reset() {
     disconnect(); clearInterval(timer); timer = null;
-    st = fresh(); st.gen = ++genN; st.id = S.pick;
+    st = fresh(); st.gen = ++genN; st.id = S.pick; reopenLater = false; clearTimeout(bannerTimer); var bn = el("chatBanner"); if (bn) bn.classList.remove("on");
     var log = el("chatLog"); if (log) log.innerHTML = "";
     close(); dot(); drawHere();
   }
@@ -175,18 +176,26 @@ var ChatUI = (function () {
     else { r.removeProperty("--vvh"); r.removeProperty("--vvt"); }
   }
   if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
-  function open() {
-    panelOpen = true; st.id = S.pick; st.unread = 0; st.pill = false;
-    el("chatPanel").hidden = false; document.body.classList.add("chatopen"); el("chatBtn").setAttribute("aria-expanded", "true"); fit();
+  /* The drive card moves to (or from) its pinned place: it glides there instead of jumping (the chat slides by CSS). */
+  function glide(change) {
+    var c = document.querySelector("#drives .dcard"), r0 = c && c.getBoundingClientRect();
+    change();
+    var r1 = c && c.getBoundingClientRect();
+    if (!c || !c.animate || !r1.width || window.matchMedia("(prefers-reduced-motion:reduce)").matches || !splitLayout()) return;
+    c.animate([{ transform: "translateY(" + (r0.top - r1.top) + "px)" }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  function open(keep) {
+    reopenLater = false; panelOpen = true; st.id = S.pick; st.unread = 0; st.pill = false;
+    glide(function () { el("chatPanel").hidden = false; document.body.classList.add("chatopen"); }); el("chatBtn").setAttribute("aria-expanded", "true"); fit();
     drawGate(); dot(); ensure();
-    var log = el("chatLog"); log.scrollTop = log.scrollHeight; drawPill();
+    var log = el("chatLog"); if (keep !== true) log.scrollTop = log.scrollHeight; drawPill();
     if (!myName()) el("chatNameIn").focus();
     /* The panel checks the clock too (it may open before kickoff and the chat opens while it is showing). */
     if (!timer) timer = setInterval(tick, CHATUI_TICK_MS);
   }
   function close() {
     if (!panelOpen) return;
-    panelOpen = false; el("chatPanel").hidden = true; document.body.classList.remove("chatopen"); el("chatBtn").setAttribute("aria-expanded", "false"); fit();
+    panelOpen = false; glide(function () { el("chatPanel").hidden = true; document.body.classList.remove("chatopen"); }); el("chatBtn").setAttribute("aria-expanded", "false"); fit();
     el("chatSug").hidden = true; el("chatSug").innerHTML = "";
     var b = el("chatBtn"); if (b && S.view === "game") b.focus();
   }
@@ -194,10 +203,36 @@ var ChatUI = (function () {
   /* A sheet opening (settings, team card, week, ticker view) while the chat is split under the game: the chat closes. */
   if (window.MutationObserver) {
     var mo = new MutationObserver(function () {
-      if (panelOpen && splitLayout() && document.querySelector(".sheet:not([hidden]):not(#nameSheet), .dongview:not([hidden])")) close();
+      var sheetUp = !!document.querySelector(".sheet:not([hidden]):not(#nameSheet), .dongview:not([hidden])");
+      if (panelOpen && splitLayout() && sheetUp) { close(); reopenLater = true; }
+      else if (reopenLater && !sheetUp && S.view === "game") { reopenLater = false; open(true); }
     });
     document.querySelectorAll(".sheet, .dongview").forEach(function (n) { mo.observe(n, { attributes: true, attributeFilter: ["hidden"] }); });
   }
+
+  /* ---------- other games' alerts ----------
+     scoreShow (alerts.js) calls this at the moment the ticker would flash a score and chime: after the delay, after the
+     hold for a play under way, and only for games and settings the ticker itself honours. Local, never sent. */
+  function alertLine(gid, b) {
+    return '<button type="button" class="ca" data-gid="' + esc(gid) + '" style="--tc:' + (b.col ? b.col.bg : "var(--fg)") + '"><span>🏈 ' + esc(b.kind) + " " + esc(b.who) + " · " + esc(b.line) + "</span></button>";
+  }
+  function banner(gid, b) {
+    var n = el("chatBanner"); if (!n) return;
+    n.dataset.gid = gid; n.style.setProperty("--tc", b.col ? b.col.bg : "var(--fg)");
+    n.firstChild.textContent = "🏈 " + b.kind + " " + b.who + " · " + b.line;
+    n.classList.add("on"); clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { n.classList.remove("on"); }, CHATUI_BANNER_MS);
+  }
+  function alertNow(gid, b) {
+    var log = el("chatLog"); if (!panelOpen || !C || !log || log.hidden) return;
+    var stick = atBottom(log);
+    log.insertAdjacentHTML("beforeend", alertLine(gid, b));
+    if (stick) log.scrollTop = log.scrollHeight;
+    if (S.dongMode === "sound") banner(gid, b);
+  }
+  /* Tapping a line or the banner does what tapping the game in the ticker does (alerts.js dockOpen). In the phone split the
+     chat steps aside for that sheet and comes back when it closes (see the observer below). */
+  function tapAlert(gid) { if (gid && typeof dockOpen === "function") dockOpen(gid); }
 
   /* ---------- names ---------- */
   function setName(raw, errEl) {
@@ -257,6 +292,8 @@ var ChatUI = (function () {
   el("chatHereBtn").onclick = function () {
     var box = el("chatHere"), b = el("chatHereBtn"); box.hidden = !box.hidden; b.setAttribute("aria-expanded", String(!box.hidden)); drawHere();
   };
+  el("chatLog").addEventListener("click", function (e) { var b = e.target.closest(".ca"); if (b) tapAlert(b.dataset.gid); });
+  el("chatBanner").onclick = function () { el("chatBanner").classList.remove("on"); tapAlert(el("chatBanner").dataset.gid); };
   el("chatForm").onsubmit = function (e) { e.preventDefault(); submit(); };
   el("chatInput").addEventListener("input", sugDraw);
   el("chatSug").addEventListener("click", function (e) {
@@ -276,7 +313,7 @@ var ChatUI = (function () {
   setTimeout(function () { welcome(false); }, 400);
 
   return {
-    open: open, close: close, reset: reset, closeTop: closeTop, welcome: welcome, refresh: refresh,
+    alert: alertNow, open: open, close: close, reset: reset, closeTop: closeTop, welcome: welcome, refresh: refresh,
     /* for the checks */
     debug: { conn: function () { return C; }, state: function () { return { connected: !!C, rendered: st.count, unread: st.unread, phase: phase(), panel: panelOpen }; } }
   };

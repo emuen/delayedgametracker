@@ -455,6 +455,7 @@ function scoreShow(items){
     if(window.Players){var S2=it._story||(it._story=scoreStory(it)),T=teamsOf(it.j);   /* faces for the chip's replay, before it's tapped */
       Players.preload(S2.stars.map(function(x){return x.n}),[T.away,T.home].filter(Boolean).map(function(t){return t.ab}))}
     var b=itemInfo(it); DG.flash[it.gid]={until:now+FLASH_MS,kind:b.kind,side:b.side,detail:b.detail}; DG.scrollTo=it.gid;
+    try{if(typeof ChatUI!=="undefined")ChatUI.alert(it.gid,b)}catch(e){}   /* with the chat open the alert also goes into the chat (chatui.js) */
   });
   if(!any)return; dongChime(); DG.dockHtml=""; dockRender();
 }
