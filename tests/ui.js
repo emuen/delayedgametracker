@@ -66,6 +66,17 @@ function pregame(sum, c, liveEv) {
   sum.fpi = { teams: c.competitors.map((t, k) => ({ team: { id: t.team.id, abbreviation: t.team.abbreviation }, categories: [{ name: 'projections', values: k ? [12.006, 4.979, 6.8, null, 44.4, 99.8, 63.4, 18.7, 8.8, 34.5] : [10.388, 6.592, 3.2, null, 0.3, 62.5, 41.7, 10.1, 5.3, 20.0] }] })) };
 }
 
+/* ESPN's league team stats table (byteam) for 32 teams, the pregame game's two teams with their pregame numbers. */
+function leagueTable(M) {
+  const pre = Object.values(M.sums).find(s => s.fpi), ids = pre.boxscore.teams.map(t => String(t.team.id)), num = (k, n) => +pre.boxscore.teams[k].statistics.find(s => s.name === n).displayValue;
+  const row = (id, k) => ({ team: { id }, categories: [
+    { name: 'passing', splitId: '0', values: k < 0 ? [330, 220, 21] : [num(k, 'yardsPerGame'), num(k, 'passingYardsPerGame'), num(k, 'totalPointsPerGame')] },
+    { name: 'passing', splitId: '900', values: k < 0 ? [330, 220, 21] : [num(k, 'yardsPerGameAllowed'), 200, num(k, 'totalPointsPerGameAllowed')] },
+    { name: 'rushing', splitId: '0', values: [k < 0 ? 110 : num(k, 'rushingYardsPerGame')] }] });
+  const teams = ids.map((id, k) => row(id, k)); for (let i = 1; teams.length < 32; i++) if (!ids.includes(String(900 + i))) teams.push(row(String(900 + i), -1));
+  return { categories: [{ name: 'passing', names: ['yardsPerGame', 'netPassingYardsPerGame', 'totalPointsPerGame'] }, { name: 'rushing', names: ['rushingYardsPerGame'] }], teams };
+}
+
 /* A team's season as ESPN's team schedule sends it: two finished games (one long ago, one just now, whose
    result must wait), one live, one to come. */
 function teamSchedule(id) {
@@ -147,6 +158,7 @@ const SCAN = async () => {
   for (const scheme of ['light', 'dark']) {
     const pg = await B.open(b, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true, three: 'real', fonts: 'allow', errors,
       espn: u => { const ts = u.match(/teams\/(\d+)\/schedule/); if (ts) return teamSchedule(ts[1]);
+        if (/statistics\/byteam/.test(u)) return leagueTable(M);
         if (/powerindex/.test(u)) return Object.values(M.sums).find(s => s.fpi).fpi; const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
       init: fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); },
       initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
@@ -382,6 +394,8 @@ const SCAN = async () => {
       if (rows.some(r => !r.children[1].textContent.trim() || r.children[1].textContent.trim() === '–')) out.push('pregame: a standings row has no team name');
       if (!document.querySelector('.tabs') || document.querySelector('.tabs').offsetParent) out.push('pregame: the Drives/Stats tabs should be hidden');
       if (!/Season per game/.test(tx)) out.push('pregame: season per game missing');
+      if (d.querySelector('.cvals .rk')) out.push('pregame: league ranks show while a game is under way');
+      if (!/League ranks show once/.test(tx)) out.push('pregame: the held-back league ranks note is missing');
       if (!document.getElementById('info').offsetParent) out.push('pregame: game info missing');
       if (rows.filter(r => r.hasAttribute('data-team')).length !== rows.length) out.push('pregame: standings rows should open the team card');
       return out; });

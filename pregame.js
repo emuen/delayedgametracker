@@ -1,7 +1,8 @@
 /* Delay Booth · The pregame view (one page before kickoff, no Drives/Stats tabs): each team's season so far.
    - Matchup: record, place in the division, ESPN's chances to make the playoffs and win the division.
    - Key players: ESPN's season leaders for each team (passing, rushing, receiving, sacks, tackles).
-   - Season per game: ESPN's pregame box score, side by side (stats.js teamCmp).
+   - Season per game: ESPN's pregame box score, side by side (stats.js teamCmp), with each team's rank
+     among the 32 teams under every number (from ESPN's league team stats table, ranked here).
    - Division standings for both teams' divisions. Team badges and standings rows open the team card.
    Everything here is from before this game, so it can't spoil it. Other teams in the standings can be
    playing (or have just played) while the user waits, so their records only show once their game is
@@ -20,6 +21,18 @@ var Pregame=(function(){
   var FPI_W=0, FPI_DIV=4, FPI_PO=5;
   var CATS=[["passingYards","Passing"],["rushingYards","Rushing"],["receivingYards","Receiving"],["sacks","Sacks"],["totalTackles","Tackles"]];
   var fpi={at:0,data:null,busy:false}, board={at:0,ev:null,busy:false,key:""};
+  /* League ranks: ESPN's team stats table for all 32 teams (own numbers and what they allowed). */
+  var PRE_RANK_URL="https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=40";
+  var PRE_RANK_MS=3*3600*1000;   /* the table changes only when games are played */
+  var PRE_RANK_KEEP="db_ranks";  /* last table read while no game was under way (localStorage, per week) */
+  /* Where each pregame stat sits in that table, in order of preference; the column whose values match
+     both teams' pregame numbers is used, so a column ESPN renames or redefines shows no rank rather
+     than a wrong one. "...Allowed" stats come from the opponent side of the same column. */
+  var RANK_SRC={totalPointsPerGame:[["passing","totalPointsPerGame"]],
+    yardsPerGame:[["passing","yardsPerGame"],["passing","netYardsPerGame"]],
+    passingYardsPerGame:[["passing","netPassingYardsPerGame"],["passing","passingYardsPerGame"]],
+    rushingYardsPerGame:[["rushing","rushingYardsPerGame"]]};
+  var rk={at:0,data:null,busy:false};
 
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
@@ -103,8 +116,69 @@ var Pregame=(function(){
     return !!finalOk(e)&&pref(ab)!=="x";
   }
 
+  /* ESPN's league table into columns: {"own:passing.totalPointsPerGame": {teamId: value}, "opp:...": ...}.
+     null unless (nearly) all 32 teams are in it. Pure. */
+  function rankTable(d){
+    var defs={}, out={}, n=0;
+    ((d&&d.categories)||[]).forEach(function(c){if(c&&c.name&&c.names)defs[c.name]=c.names});
+    ((d&&d.teams)||[]).forEach(function(t){
+      var id=String(((t&&t.team)||{}).id||""); if(!id)return; n++;
+      ((t&&t.categories)||[]).forEach(function(c){
+        var names=c.names||defs[c.name]; if(!names||!c.values)return;
+        var side=String(c.splitId)==="900"||/^opponent/i.test(c.displayName||"")?"opp":"own";
+        names.forEach(function(nm,i){var k=side+":"+c.name+"."+nm, v=c.values[i];
+          if(typeof v!=="number"||!isFinite(v))return; out[k]=out[k]||{}; if(!(id in out[k]))out[k][id]=v});
+      });
+    });
+    return n>=30?out:null;
+  }
+  /* A team's place in a column, as shown: "1st", "T-4th" (shared). Higher is better, or lower when
+     lowerBetter (allowed stats). Values compare at one decimal, as ESPN shows them. Pure. */
+  function rankTx(col,id,lowerBetter){
+    var me=Math.round(col[id]*10), better=0, tied=false;
+    Object.keys(col).forEach(function(k){if(k===String(id))return;var v=Math.round(col[k]*10);
+      if(lowerBetter?v<me:v>me)better++;else if(v===me)tied=true});
+    var n=better+1, m=n%100, suf=m>10&&m<14?"th":(["th","st","nd","rd"][n%10]||"th");
+    return (tied?"T-":"")+n+suf;
+  }
+  /* Ranks for the pregame box score: {statName: {teamId: "4th"}}. A stat gets ranks only when a
+     column in the table matches both teams' shown numbers. Pure. */
+  function ranksOf(tab,box){
+    var teams=((box&&box.teams)||[]).map(function(t){return {id:String((t.team||{}).id),st:t.statistics||[]}});
+    if(!tab||teams.length<2)return {};
+    var out={};
+    teams[0].st.forEach(function(s){
+      var nm=s.name||"", allowed=/Allowed$/.test(nm), src=RANK_SRC[nm.replace(/Allowed$/,"")]; if(!src)return;
+      var shown=teams.map(function(t){var x=t.st.filter(function(y){return y.name===nm})[0];return x?parseFloat(x.displayValue):NaN});
+      src.some(function(c){
+        var col=tab[(allowed?"opp:":"own:")+c[0]+"."+c[1]]; if(!col)return false;
+        if(!teams.every(function(t,i){return typeof col[t.id]==="number"&&Math.abs(col[t.id]-shown[i])<0.051}))return false;
+        out[nm]={}; teams.forEach(function(t){out[nm][t.id]=rankTx(col,t.id,allowed)}); return true;
+      });
+    });
+    return out;
+  }
+  /* May league ranks show? Other teams' numbers move them, so: only while every team playing this
+     week may show its record (recordShows); not while who is playing is unknown. Pure. */
+  function ranksShow(events,finalOk,pref){
+    if(!events)return false;
+    return events.every(function(e){return (((e.competitions||[])[0]||{}).competitors||[]).every(function(c){
+      return recordShows((c.team||{}).abbreviation,events,finalOk,pref)})});
+  }
+
   /* ---------- fetching ---------- */
   function report(why,e){if(typeof Monitor!=="undefined")Monitor.problem("pregame-odds",{why:why},e)}
+  function reportRanks(why,e){if(typeof Monitor!=="undefined")Monitor.problem("pregame-ranks",{why:why},e)}
+  /* The ranks table to use now: the fresh one while ranks may show (kept for later this week), else the
+     one kept from earlier this week, else none. */
+  function rankTab(safe){
+    var key=board.key, tab=safe&&rk.data?rankTable(rk.data):null;
+    try{
+      if(tab&&key)localStorage.setItem(PRE_RANK_KEEP,JSON.stringify({key:key,tab:tab}));
+      if(!tab&&key){var k=JSON.parse(localStorage.getItem(PRE_RANK_KEEP)||"null");if(k&&k.key===key)tab=k.tab}
+    }catch(e){}
+    return tab;
+  }
   function redraw(){if(S.view==="game"&&S.state==="pre"){S.keys.drives=null;render()}}
   function need(j){
     var now=Date.now();
@@ -114,6 +188,12 @@ var Pregame=(function(){
         var T=teamsOf(j);if(T.home&&!oddsOf(d,T.home.id))report("shape")},
         function(e){fpi.at=Date.now();report("fetch",e)})
       .then(function(){fpi.busy=false;redraw()});
+    }
+    if(!rk.busy&&now-rk.at>(rk.data?PRE_RANK_MS:PRE_RETRY_MS)){
+      rk.busy=true;
+      getJSON(PRE_RANK_URL).then(function(d){rk.data=d;rk.at=Date.now();if(!rankTable(d))reportRanks("shape")},
+        function(e){rk.at=Date.now();reportRanks("fetch",e)})
+      .then(function(){rk.busy=false;redraw()});
     }
     var h=(j&&j.header)||{}, se=h.season||{}, wk=(h.week!=null?h.week:(h.competitions&&h.competitions[0]||{}).week);
     var key=se.year&&se.type&&wk?"?dates="+se.year+"&seasontype="+se.type+"&week="+wk:"";
@@ -167,7 +247,12 @@ var Pregame=(function(){
     out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+tap(T.away.ab)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+tap(T.home.ab)+'>'+esc(T.home.ab)+'</span></div>'+
       rows.filter(function(r){return r[1]||r[2]}).map(function(r){return '<div class="crow"><div class="cvals"><b>'+esc(r[1]||"–")+'</b><span>'+esc(r[0])+'</span><i>'+esc(r[2]||"–")+'</i></div></div>'}).join("")+
       (oa||oh?'<div class="pg-src">Chances: ESPN Football Power Index</div>':'')+'</div>');
-    if(j.boxscore&&typeof teamCmp==="function")out.push(teamCmp(j.boxscore,T,TC,true));
+    if(j.boxscore&&typeof teamCmp==="function"){
+      var tab=rankTab(ranksShow(board.ev,finalOk,teamPref)), ranks=ranksOf(tab,j.boxscore);
+      var note=Object.keys(ranks).length?"Small numbers: rank among the 32 teams":
+        tab||!rk.data?"":board.ev?"League ranks show once the games under way match your delay.":"";
+      out.push(teamCmp(j.boxscore,T,TC,true,ranks,note));
+    }
     [[T.away,ca],[T.home,ch]].forEach(function(x){
       var L=leadersOf(j,x[0].id); if(!L.length)return;
       out.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
@@ -177,5 +262,6 @@ var Pregame=(function(){
     out.push(divs.join(""));
     return out.join("");
   }
-  return {html:html,leadersOf:leadersOf,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx};
+  return {html:html,leadersOf:leadersOf,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,
+    rankTable:rankTable,rankTx:rankTx,ranksOf:ranksOf,ranksShow:ranksShow};
 })();

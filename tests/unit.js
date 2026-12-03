@@ -473,3 +473,64 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(Chat.lineText({ type: 'rename', name: 'Madsen', old: 'Mads' }), 'Mads is now Madsen');
   });
 }
+
+/* ---------- pregame league ranks (pregame.js, spec scoreboard-and-game-list) ---------- */
+{
+  const ctx = { console, Date, Math, JSON, localStorage: { getItem() { return null; }, setItem() {} } };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DIR, 'pregame.js'), 'utf8') + '\nthis.Pregame=Pregame;', ctx, { filename: 'pregame.js' });
+  const P = ctx.Pregame;
+  /* ESPN's league table: 32 teams, own and opponent sides; team i scores 30-i a game and allows 10+i. */
+  const DEFS = [{ name: 'passing', names: ['yardsPerGame', 'netPassingYardsPerGame', 'totalPointsPerGame'] }, { name: 'rushing', names: ['rushingYards', 'rushingYardsPerGame'] }];
+  const table = (n = 32, tweak = {}) => ({ categories: DEFS, teams: Array.from({ length: n }, (_, i) => ({ team: { id: String(i + 1) }, categories: [
+    { name: 'passing', splitId: '0', displayName: 'Own Passing', values: [300 + i, 200 + i, tweak[i + 1] != null ? tweak[i + 1] : 30 - i] },
+    { name: 'passing', splitId: '900', displayName: 'Opponent Passing', values: [250 + i, 180 + i, 10 + i] },
+    { name: 'rushing', splitId: '0', displayName: 'Own Rushing', values: [1000, 100 + i] }] })) });
+  const box = (a, h) => ({ teams: [{ team: { id: '1' }, statistics: a }, { team: { id: '5' }, statistics: h }] });
+  const st = (name, v) => ({ name, label: name, displayValue: String(v) });
+
+  test('Pregame.rankTable: reads both sides, needs (nearly) all 32 teams', () => {
+    const t = P.rankTable(table());
+    assert.equal(t['own:passing.totalPointsPerGame']['1'], 30);
+    assert.equal(t['opp:passing.totalPointsPerGame']['5'], 14);
+    assert.equal(P.rankTable(table(29)), null, 'too few teams');
+    assert.ok(P.rankTable(table(30)));
+    assert.equal(P.rankTable(null), null); assert.equal(P.rankTable({}), null);
+  });
+  test('Pregame.rankTx: higher is better, lower for allowed stats, ties shared, ordinals', () => {
+    const col = { a: 30, b: 28, c: 28, d: 10 };
+    assert.equal(P.rankTx(col, 'a', false), '1st');
+    assert.equal(P.rankTx(col, 'b', false), 'T-2nd');
+    assert.equal(P.rankTx(col, 'd', false), '4th');
+    assert.equal(P.rankTx(col, 'd', true), '1st');
+    assert.equal(P.rankTx({ a: 25.04, b: 25.01 }, 'a', false), 'T-1st', 'equal at one decimal');
+    const many = {}; for (let i = 0; i < 32; i++) many['t' + i] = 100 - i;
+    assert.deepEqual(['t0', 't1', 't2', 't3', 't10', 't11', 't12', 't20', 't21', 't22', 't31'].map(k => P.rankTx(many, k, false)),
+      ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '32nd']);
+  });
+  test('Pregame.ranksOf: ranks a stat only when a column matches both teams\' numbers', () => {
+    const t = P.rankTable(table());
+    const r = plain(P.ranksOf(t, box([st('totalPointsPerGame', '30.0'), st('totalPointsPerGameAllowed', '10.0'), st('passingYardsPerGame', '200.0'), st('rushingYardsPerGame', '100.0'), st('yardsPerGame', '300.0')],
+      [st('totalPointsPerGame', '26.0'), st('totalPointsPerGameAllowed', '14.0'), st('passingYardsPerGame', '204.0'), st('rushingYardsPerGame', '104.0'), st('yardsPerGame', '304.0')])));
+    assert.deepEqual(r.totalPointsPerGame, { 1: '1st', 5: '5th' });
+    assert.deepEqual(r.totalPointsPerGameAllowed, { 1: '1st', 5: '5th' }, 'fewest allowed is 1st');
+    assert.deepEqual(r.passingYardsPerGame, { 1: '32nd', 5: '28th' }, 'net passing column matched');
+    assert.deepEqual(r.rushingYardsPerGame, { 1: '32nd', 5: '28th' });
+    assert.deepEqual(r.yardsPerGame, { 1: '32nd', 5: '28th' });
+    const off = plain(P.ranksOf(t, box([st('totalPointsPerGame', '31.0')], [st('totalPointsPerGame', '26.0')])));
+    assert.deepEqual(off, {}, 'numbers that don\'t match the table get no rank');
+    assert.deepEqual(plain(P.ranksOf(t, box([st('turnovers', '1')], [st('turnovers', '2')]))), {}, 'unknown stat');
+    assert.deepEqual(plain(P.ranksOf(null, box([st('totalPointsPerGame', '30')], [st('totalPointsPerGame', '26')]))), {}, 'no table');
+    assert.deepEqual(plain(P.ranksOf(t, { teams: [] })), {});
+  });
+  test('Pregame.ranksShow: only when every team playing this week may show its record', () => {
+    const ev = (st, ab1, ab2, extra) => Object.assign({ id: ab1, date: '2026-11-29T18:00:00Z', competitions: [{ status: { type: { state: st } }, competitors: [{ team: { abbreviation: ab1 } }, { team: { abbreviation: ab2 } }] }] }, extra);
+    const ok = () => true, no = () => false, pref = () => '';
+    assert.equal(P.ranksShow(null, ok, pref), false, 'who is playing not known yet');
+    assert.equal(P.ranksShow([], ok, pref), true);
+    assert.equal(P.ranksShow([ev('pre', 'KC', 'LAR'), ev('post', 'SF', 'SEA')], ok, pref), true);
+    assert.equal(P.ranksShow([ev('pre', 'KC', 'LAR'), ev('in', 'SF', 'SEA')], ok, pref), false, 'a game under way');
+    assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], no, pref), false, 'ended less than a delay ago');
+    assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], ok, ab => ab === 'SEA' ? 'x' : ''), false, 'a No spoilers team played');
+  });
+}

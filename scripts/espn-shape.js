@@ -43,6 +43,20 @@ function checkFpi(f) {
   res.push(['teams[].categories[projections] chances in place', vals.length >= 30 && good / vals.length >= 0.9, good + '/' + vals.length]);
   return res;
 }
+/* ESPN's league team stats table (pregame league ranks, pregame.js): all teams, own and opponent sides,
+   and the columns the pregame per-game stats are ranked by. */
+const RANKS_URL = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=40';
+function checkRanks(d) {
+  const res = check(d, [['teams[].team.id', 1], ['teams[].categories[].values', 1], ['categories[].names', 1]]);
+  const n = (d.teams || []).length;
+  res.push(['teams: (nearly) all 32', n >= 30, String(n)]);
+  const names = Object.fromEntries((d.categories || []).map(c => [c.name, c.names || []]));
+  [['passing', 'totalPointsPerGame'], ['passing', 'yardsPerGame'], ['passing', 'netPassingYardsPerGame'], ['rushing', 'rushingYardsPerGame']]
+    .forEach(([c, nm]) => res.push(['categories ' + c + '.' + nm, (names[c] || []).includes(nm), '']));
+  const opp = (d.teams || []).filter(t => (t.categories || []).some(c => String(c.splitId) === '900' || /^opponent/i.test(c.displayName || ''))).length;
+  res.push(['teams[].categories opponent side', n > 0 && opp / n >= 0.9, opp + '/' + n]);
+  return res;
+}
 /* Values at a path; a list in the middle of a path ([]) contributes one value per item. */
 function valuesAt(obj, path) {
   let cur = [obj];
@@ -86,6 +100,8 @@ async function main() {
     if (pre) check(await get(API + '/summary?event=' + pre.id), PREGAME).forEach(r => res.push(['pregame ' + pre.id + ' ' + r[0], r[1], r[2]]));
     try { checkFpi(await get(FPI_URL)).forEach(r => res.push(['fpi ' + r[0], r[1], r[2]])); }
     catch (e) { res.push(['fpi could be read', false, e.message]); }
+    try { checkRanks(await get(RANKS_URL)).forEach(r => res.push(['league ranks ' + r[0], r[1], r[2]])); }
+    catch (e) { res.push(['league ranks could be read', false, e.message]); }
   }
   if (gameId) checkSummary(await get(API + '/summary?event=' + gameId)).forEach(r => res.push(['summary ' + gameId + ' ' + r[0], r[1], r[2]]));
   else res.push(['a game to check the summary on', true, 'none this week yet']);
@@ -96,4 +112,4 @@ async function main() {
   process.exitCode = fail ? 1 : 0;
 }
 if (require.main === module) main().catch(e => { console.log('  FAIL  ESPN could not be read: ' + e.message + '\nlive='); process.exitCode = 1; });
-module.exports = { valuesAt, check, checkBoard, checkSummary, checkFpi, BOARD, SUMMARY, PREGAME };
+module.exports = { valuesAt, check, checkBoard, checkSummary, checkFpi, checkRanks, BOARD, SUMMARY, PREGAME };
