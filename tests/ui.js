@@ -52,7 +52,8 @@ function pregame(sum, c, liveEv) {
   sum.leaders = c.competitors.map(t => ({ team: t.team, leaders: lines.map((l, i) => { const id = ofTeam(t.team.abbreviation)[i] || '9' + i;
     return { name: l[0], displayName: l[0], leaders: [{ value: 1, displayValue: l[3], summary: l[3], mainStat: { value: l[2], label: l[1] },
       athlete: { id, displayName: 'Christian McCaffrey-Longname ' + i, shortName: 'C. McCaffrey' + i, jersey: String(10 + i), position: { abbreviation: ['QB', 'RB', 'WR', 'DE', 'LB'][i] } } }] }; }) }));
-  const entry = (tm, w, l) => ({ team: tm.displayName, id: String(tm.id), stats: [{ name: 'wins', value: w }, { name: 'losses', value: l }, { name: 'overall', summary: w + '-' + l, displayValue: w + '-' + l }] });
+  /* ESPN's standings rows carry the id and only the city as "team". */
+  const entry = (tm, w, l) => ({ team: tm.location || String(tm.displayName).split(' ').slice(0, -1).join(' '), id: String(tm.id), stats: [{ name: 'wins', value: w }, { name: 'losses', value: l }, { name: 'overall', summary: w + '-' + l, displayValue: w + '-' + l }] });
   const away = c.competitors.find(t => t.homeAway === 'away').team, home = c.competitors.find(t => t.homeAway === 'home').team;
   const fill = [{ displayName: 'New York Jets', id: 20, abbreviation: 'NYJ' }, { displayName: 'Miami Dolphins', id: 15, abbreviation: 'MIA' }, { displayName: 'Buffalo Bills', id: 2, abbreviation: 'BUF' }]
     .filter(f => ![away, home, rival].some(t => t.abbreviation === f.abbreviation));
@@ -63,6 +64,17 @@ function pregame(sum, c, liveEv) {
     ['rushingYardsPerGame', 'Yards Rushing', '128.7', '103.5'], ['totalPointsPerGameAllowed', 'Points Allowed Per Game', '16.0', '21.4'], ['yardsPerGameAllowed', 'Yards Allowed', '309.7', '330.2']];
   sum.boxscore = { teams: c.competitors.map((t, k) => ({ team: t.team, statistics: st.map(s => ({ name: s[0], label: s[1], displayValue: s[2 + k] })) })), players: [] };
   sum.fpi = { teams: c.competitors.map((t, k) => ({ team: { id: t.team.id, abbreviation: t.team.abbreviation }, categories: [{ name: 'projections', values: k ? [12.006, 4.979, 6.8, null, 44.4, 99.8, 63.4, 18.7, 8.8, 34.5] : [10.388, 6.592, 3.2, null, 0.3, 62.5, 41.7, 10.1, 5.3, 20.0] }] })) };
+}
+
+/* A team's season as ESPN's team schedule sends it: two finished games (one long ago, one just now, whose
+   result must wait), one live, one to come. */
+function teamSchedule(id) {
+  const ids = Object.fromEntries([...fs.readFileSync(path.join(DIR, '..', 'teamcard.js'), 'utf8').match(/IDS=\{([^}]+)\}/)[1].matchAll(/(\w+):(\d+)/g)].map(m => [m[2], m[1]]));
+  const tm = { id, abbreviation: ids[id], displayName: 'Team' }, op = n => ({ id: String(n), abbreviation: ['SF', 'SEA', 'ARI', 'KC'][n % 4], displayName: 'Opp' });
+  const ev = (wk, days, state, a, b) => ({ id: '9' + wk, date: new Date(Date.now() + days * 864e5).toISOString(), week: { number: wk, text: 'Week ' + wk },
+    competitions: [{ status: { type: { state } }, competitors: [{ homeAway: 'home', team: Object.assign({}, tm, { abbreviation: tm.abbreviation }), score: a == null ? undefined : { value: a, displayValue: String(a) } },
+      { homeAway: 'away', team: op(wk), score: b == null ? undefined : { value: b, displayValue: String(b) } }] }] });
+  return { events: [ev(1, -60, 'post', 27, 7), ev(2, -0.05, 'post', 30, 3), ev(3, 0, 'in'), ev(4, 7, 'pre')] };
 }
 
 /* Flags for what is on screen right now (runs in the page). */
@@ -134,7 +146,8 @@ const SCAN = async () => {
   const shots = [], flags = {}, errors = [];
   for (const scheme of ['light', 'dark']) {
     const pg = await B.open(b, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true, three: 'real', fonts: 'allow', errors,
-      espn: u => { if (/powerindex/.test(u)) return Object.values(M.sums).find(s => s.fpi).fpi; const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
+      espn: u => { const ts = u.match(/teams\/(\d+)\/schedule/); if (ts) return teamSchedule(ts[1]);
+        if (/powerindex/.test(u)) return Object.values(M.sums).find(s => s.fpi).fpi; const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
       init: fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); },
       initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
     await pg.addInitScript('window.__FLAGS = ' + FLAGS.toString());
@@ -239,15 +252,33 @@ const SCAN = async () => {
     const preId = Object.keys(M.sums).find(k => M.sums[k].fpi);
     await pg.goto(B.pageUrl(SUB, '#g-' + preId));
     await pg.waitForFunction(() => document.querySelector('#drives .pg-match') && /playoffs/i.test(document.querySelector('#drives .pg-match').textContent) && !/Checking/.test(document.getElementById('drives').textContent), null, { timeout: 30000 });
-    await snap('pregame', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabDrives').click(); }));
+    await snap('pregame', () => pg.evaluate(() => scrollTo(0, 0)));
     if (scheme === 'light') flags['light · pregame behaviour'] = await pg.evaluate(() => { const out = [], d = document.getElementById('drives'), tx = d.textContent;
       if (d.querySelectorAll('.pg-keys').length !== 2) out.push('pregame: expected key players for both teams');
       if (!/63%|62%/.test(tx)) out.push('pregame: playoff chance missing');
       const rows = [...d.querySelectorAll('.pg-st tr')], live = rows.filter(r => r.querySelector('.pend'));
       if (!live.length) out.push('pregame: the rival playing now should have its record held back');
       if (rows.some(r => /10-1/.test(r.textContent))) out.push('pregame: a live team\'s record shows');
+      if (rows.some(r => !r.children[1].textContent.trim() || r.children[1].textContent.trim() === '–')) out.push('pregame: a standings row has no team name');
+      if (!document.querySelector('.tabs') || document.querySelector('.tabs').offsetParent) out.push('pregame: the Drives/Stats tabs should be hidden');
+      if (!/Season per game/.test(tx)) out.push('pregame: season per game missing');
+      if (!document.getElementById('info').offsetParent) out.push('pregame: game info missing');
+      if (rows.filter(r => r.hasAttribute('data-team')).length !== rows.length) out.push('pregame: standings rows should open the team card');
       return out; });
-    await snap('pregame stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); document.getElementById('segTeam').click(); }));
+    /* Team card: tap a team; results wait for the delay; not inside another sheet. */
+    await snap('team card', async () => { await pg.evaluate(() => document.getElementById('awayAb').click());
+      await pg.waitForFunction(() => !document.getElementById('tcSheet').hidden && /Week|vs|@/.test(document.getElementById('tcBody').textContent) && document.querySelector('#tcBody .tc-ros'), null, { timeout: 15000 }); });
+    if (scheme === 'light') flags['light · team card behaviour'] = await pg.evaluate(() => { const out = [], b = document.getElementById('tcBody'), res = [...b.querySelectorAll('.tc-sch td.res')].map(t => t.textContent);
+      if (res[0] !== 'W 27-7') out.push('team card: an old result should show (' + res[0] + ')');
+      if (res[1] !== 'Played') out.push('team card: a game that just ended should wait ("' + res[1] + '")');
+      if (res[2] !== 'Live') out.push('team card: a live game should say Live ("' + res[2] + '")');
+      document.getElementById('tcDone').click();
+      if (!document.getElementById('tcSheet').hidden) out.push('team card: Done does not close it');
+      document.getElementById('openSettings2') && document.getElementById('openSettings2').click();
+      const inSheet = document.createElement('span'); inSheet.setAttribute('data-team', 'LAR'); document.getElementById('sheet').querySelector('.in').appendChild(inSheet); inSheet.click(); inSheet.remove();
+      if (!document.getElementById('tcSheet').hidden) out.push('team card: opened on top of another sheet');
+      closeTopSheet(true);
+      return out; });
     await pg.close();
   }
   /* One contact sheet: light row on top, dark below. */

@@ -1,7 +1,8 @@
-/* Delay Booth · The pregame view (Drives tab before kickoff): each team's season so far.
+/* Delay Booth · The pregame view (one page before kickoff, no Drives/Stats tabs): each team's season so far.
    - Matchup: record, place in the division, ESPN's chances to make the playoffs and win the division.
    - Key players: ESPN's season leaders for each team (passing, rushing, receiving, sacks, tackles).
-   - Division standings for both teams' divisions.
+   - Season per game: ESPN's pregame box score, side by side (stats.js teamCmp).
+   - Division standings for both teams' divisions. Team badges and standings rows open the team card.
    Everything here is from before this game, so it can't spoil it. Other teams in the standings can be
    playing (or have just played) while the user waits, so their records only show once their game is
    over and ended at least one delay ago, and never for a "No spoilers" team that has played this week.
@@ -57,7 +58,8 @@ var Pregame=(function(){
     var groups=(((j&&j.standings)||{}).groups)||[];
     for(var g=0;g<groups.length;g++){
       var ent=(((groups[g]||{}).standings)||{}).entries||[];
-      var rows=ent.map(function(e){var tm=e.team, id=String(e.id||(tm&&tm.id)||"");return {id:id,ab:abOf(tm),rec:recOf(e),me:id===String(teamId)}});
+      /* ESPN's rows carry the team id and only the city ("Kansas City"): the code comes from the id. */
+      var rows=ent.map(function(e){var tm=e.team, id=String(e.id||(tm&&tm.id)||"");return {id:id,ab:(typeof TeamCard!=="undefined"&&TeamCard.abOf(id))||abOf(tm),rec:recOf(e),me:id===String(teamId)}});
       if(rows.some(function(r){return r.me})){
         var title=String(groups[g].header||groups[g].divisionHeader||"").replace(/^\d{4}(-\d{2})?\s*/,"").replace(/\s*Standings$/i,"");
         /* Best record first; ties keep ESPN's order (its tiebreakers). */
@@ -126,6 +128,7 @@ var Pregame=(function(){
 
   /* ---------- drawing ---------- */
   function sty(c){return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
+  function tap(ab){return typeof TeamCard!=="undefined"?TeamCard.attr(ab):""}
   function face(p,c){
     if(!window.Players)return "";
     var r=Players.byId(p.id)||{name:p.name,pos:p.pos,num:p.num};
@@ -149,7 +152,7 @@ var Pregame=(function(){
       if(!safe){hidden[s.title]=1;rs.sort(function(a,b){return nm(a.r.ab)<nm(b.r.ab)?-1:1})}
       return '<div class="card pg-div"><h3>'+esc(s.title||"Division")+'</h3><table class="pg-st">'+rs.map(function(x,i){
         var mine=playing.indexOf(x.r.ab)>=0;
-        return '<tr'+(mine?' class="me"':'')+'><td>'+(safe?i+1:"")+'</td><td>'+esc(nm(x.r.ab))+'</td><td>'+(x.show?esc(x.r.rec):'<span class="pend" aria-label="Shows once their game matches your delay">–</span>')+'</td></tr>'}).join("")+'</table>'+
+        return '<tr'+(mine?' class="me"':'')+tap(x.r.ab)+'><td>'+(safe?i+1:"")+'</td><td>'+esc(nm(x.r.ab)||x.r.ab||"–")+'</td><td>'+(x.show?esc(x.r.rec):'<span class="pend" aria-label="Shows once their game matches your delay">–</span>')+'</td></tr>'}).join("")+'</table>'+
         (safe?'':'<div class="pg-src">'+(board.ev?"Some teams are playing: their records and the order show once their games match your delay.":"Checking who is playing…")+'</div>')+'</div>';
     });
     function place(s,id){return s&&!hidden[s.title]?placeOf(s,id):""}
@@ -160,10 +163,11 @@ var Pregame=(function(){
       ["Division",place(sa,T.away.id),place(sh,T.home.id)]];
     if(oa||oh){rows.push(["Make playoffs",pctTx(oa&&oa.playoff),pctTx(oh&&oh.playoff)]);rows.push(["Win division",pctTx(oa&&oa.div),pctTx(oh&&oh.div)])}
     var out=[];
-    out.push('<p class="pg-hint">Kickoff soon. Start DAZN at kickoff, then match the first play with the delay buttons above.</p>');
-    out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+'>'+esc(T.home.ab)+'</span></div>'+
+    out.push('<p class="pg-hint">Kickoff soon. Start DAZN at kickoff, then match the first play with the delay buttons above. Tap a team for its schedule and roster.</p>');
+    out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+tap(T.away.ab)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+tap(T.home.ab)+'>'+esc(T.home.ab)+'</span></div>'+
       rows.filter(function(r){return r[1]||r[2]}).map(function(r){return '<div class="crow"><div class="cvals"><b>'+esc(r[1]||"–")+'</b><span>'+esc(r[0])+'</span><i>'+esc(r[2]||"–")+'</i></div></div>'}).join("")+
       (oa||oh?'<div class="pg-src">Chances: ESPN Football Power Index</div>':'')+'</div>');
+    if(j.boxscore&&typeof teamCmp==="function")out.push(teamCmp(j.boxscore,T,TC,true));
     [[T.away,ca],[T.home,ch]].forEach(function(x){
       var L=leadersOf(j,x[0].id); if(!L.length)return;
       out.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){

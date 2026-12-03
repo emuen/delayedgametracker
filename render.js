@@ -35,6 +35,7 @@ function render(){
   var over=S.state==="post"&&allShown&&Delay.finalSafe(S.pick);
   var L=viewCache("drive",j,shownKey,function(){return latestDrive(j,T,V)});
   $("awayAb").textContent=T.away?T.away.ab:"AWAY"; $("homeAb").textContent=T.home?T.home.ab:"HOME";
+  teamTap($("awayAb"),T.away&&T.away.ab); teamTap($("homeAb"),T.home&&T.home.ab);
   var TCh=badgeColors(j,T);
   ["away","home"].forEach(function(k){
     var el=$(k+"Ab"), c=T[k]&&TCh[T[k].id], edge=!!(c&&c.edge);
@@ -100,6 +101,12 @@ function viewCache(name,j,key,make){
 }
 function isDark(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)}
 /* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
+/* Makes a team badge open the team card (teamcard.js): the same data-team attributes TeamCard.attr writes. */
+function teamTap(el,ab){
+  if(!el||typeof TeamCard==="undefined")return;
+  if(ab&&TeamCard.idOf(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",(NAMES[ab]||ab)+": schedule and roster")}
+  else{el.removeAttribute("data-team");el.removeAttribute("role");el.removeAttribute("tabindex");el.removeAttribute("aria-label")}
+}
 function badgeColors(j,T){return viewCache("badges",j,isDark(),function(){return teamColors(j,T,true)})}
 
 function renderDrives(j,T,V,L){
@@ -132,7 +139,10 @@ function renderDrives(j,T,V,L){
     html.push({q:q,h:'<details class="drive'+(sc?" sc":"")+'" data-k="'+esc(d.id)+'"'+style+(open?" open":"")+'><summary><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":""):" live")+'">'+esc(res)+'</span></summary><ol class="plays">'+items+'</ol></details>'});
   });
   var box=$("drives");
-  if(!html.length&&S.state==="pre"&&window.Pregame){var pg=Pregame.html(j,T);if(pg){box.innerHTML=pg;return}}
+  /* Before kickoff: one page (no Drives/Stats tabs), the game info below it. */
+  var pg=!html.length&&S.state==="pre"&&window.Pregame?Pregame.html(j,T):"";
+  box.closest("main").classList.toggle("pregame",!!pg);
+  if(pg){box.innerHTML=pg;return}
   if(!html.length){box.innerHTML='<div class="empty">'+(S.state==="pre"?"Kickoff soon. Start DAZN at kickoff, then match the first play using the delay buttons above.":"Holding plays back by "+fmtDelay(S.delay)+". The first one shows up when your stream reaches it.")+'</div>';return}
   var list=[], lastQ=null;
   html.reverse().forEach(function(x){if(x.q!==lastQ&&x.q){list.push('<h4 class="qhead">'+esc(qLabel(x.q))+'</h4>');lastQ=x.q}list.push(x.h)});

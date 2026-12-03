@@ -428,9 +428,10 @@ function sheet(open){$("sheet").hidden=!open;$("scrim").hidden=!open;if(!open){$
 $("openSettings").onclick=function(){sheet(true)};
 $("openSettings2").onclick=function(){sheet(true)};
 $("sheetDone").onclick=function(){sheet(false)};
-/* Closes the sheet on top: the week picker, Teams, Your teams, then Settings. The scrim (tapped
+/* Closes the sheet on top: the team card, the week picker, Teams, Your teams, then Settings. The scrim (tapped
    outside a sheet) always closes Settings last; Escape only if it is open. */
 function closeTopSheet(fromScrim){
+  if(typeof TeamCard!=="undefined"&&TeamCard.close())return;
   if(!$("weekSheet").hidden)weeksOpen(false);
   else if(!$("teamSheet").hidden)teamsOpen(false);
   else if(!$("favSheet").hidden)favsOpen(false);

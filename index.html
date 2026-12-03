@@ -196,6 +196,27 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .info dd{margin:0;min-width:0;overflow-wrap:anywhere}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* team card sheet (teamcard.js) and team taps */
+[data-team]{cursor:pointer}
+.tc-h{margin:6px 0 0;font:700 13px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tc-g{margin:10px 0 2px;font:700 12px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tc-wait{color:var(--muted);font-size:14px;padding:8px 0}
+.tc-sch td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+.tc-sch tr:last-child td{border-bottom:0}
+.tc-sch td.wk{width:1.8em;color:var(--muted);font:600 14px var(--display)}
+.tc-sch td b{font-weight:600;margin-right:8px}
+.tc-sch td small{color:var(--muted);font-size:12px}
+.tc-sch td.res{text-align:right;font:600 15px var(--display);letter-spacing:.03em;white-space:nowrap}
+.tc-sch td.res.l{color:var(--muted)}
+.tc-ros{list-style:none;margin:0;padding:0}
+.tc-ros li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tc-ros li:last-child{border-bottom:0}
+.tc-ros b{font-weight:500;font-size:14px}
+.tc-ros span{font:600 13px var(--display);letter-spacing:.06em;color:var(--muted)}
+.pg-st tr[data-team] td{padding-top:11px;padding-bottom:11px}
+/* pregame: one page, no tabs; game info stays at the bottom */
+.wrap.pregame .tabs,.wrap.pregame #stats .seg,.wrap.pregame #statsBody{display:none}
+.wrap.pregame #drives[hidden],.wrap.pregame #stats[hidden]{display:block!important}
 /* pregame view */
 .pg-hint{margin:2px 2px 12px;font-size:13px;color:var(--muted)}
 .pg-src{font-size:11px;color:var(--muted);margin-top:8px;text-align:center}
@@ -437,6 +458,10 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   <p class="tlegend"><span>Tap the teams you follow most. Their games are pinned on top of the game list and starred.</span></p>
   <div id="favList"></div>
 </div></div>
+<div class="sheet top2" id="tcSheet" hidden role="dialog" aria-modal="true" aria-labelledby="tcTitle"><div class="in">
+  <div class="sheethead"><h2 id="tcTitle">Team</h2><button id="tcDone">Done</button></div>
+  <div id="tcBody"></div>
+</div></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="in">
   <div class="sheethead"><h2 id="sheetTitle">Settings</h2><button id="sheetDone">Done</button></div>
   <div class="sect">
@@ -480,15 +505,16 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="core.js?v=6rmwepg"></script>
 <script src="delay.js?v=1w"></script>
 <script src="feed.js?v=13rsmwe"></script>
-<script src="render.js?v=7pgrswpg"></script>
+<script src="render.js?v=7pgrswpgt"></script>
 <script src="playtext.js?v=2wx"></script>
 <script src="chartspec.js?v=10pgrtumw"></script>
 <script src="drivecard.js?v=3rm"></script>
-<script src="stats.js?v=2rmwpg"></script>
-<script src="games.js?v=20rsw"></script>
-<script src="pregame.js?v=1"></script>
+<script src="stats.js?v=2rmwpgt"></script>
+<script src="games.js?v=20rswt"></script>
+<script src="teamcard.js?v=1"></script>
+<script src="pregame.js?v=2"></script>
 <script src="live.js?v=3rm"></script>
-<script src="players.js?v=2sgrmwe"></script>
+<script src="players.js?v=2sgrmwet"></script>
 <script src="alerts.js?v=19prsmwx"></script>
 <script src="main.js?v=10grmwe"></script>
 </body>
