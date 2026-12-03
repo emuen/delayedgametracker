@@ -203,7 +203,7 @@ var ChatUI = (function () {
   /* A sheet opening (settings, team card, week, ticker view) while the chat is split under the game: the chat closes. */
   if (window.MutationObserver) {
     var mo = new MutationObserver(function () {
-      var sheetUp = !!document.querySelector(".sheet:not([hidden]):not(#nameSheet), .dongview:not([hidden])");
+      var sheetUp = !!document.querySelector(".sheet:not([hidden]):not(#nameSheet):not(#chatPanel), .dongview:not([hidden])");
       if (panelOpen && splitLayout() && sheetUp) { close(); reopenLater = true; }
       else if (reopenLater && !sheetUp && S.view === "game") { reopenLater = false; open(true); }
     });
@@ -213,22 +213,24 @@ var ChatUI = (function () {
   /* ---------- other games' alerts ----------
      scoreShow (alerts.js) calls this at the moment the ticker would flash a score and chime: after the delay, after the
      hold for a play under way, and only for games and settings the ticker itself honours. Local, never sent. */
-  function alertLine(gid, b) {
-    return '<button type="button" class="ca" data-gid="' + esc(gid) + '" style="--tc:' + (b.col ? b.col.bg : "var(--fg)") + '"><span>🏈 ' + esc(b.kind) + " " + esc(b.who) + " · " + esc(b.line) + "</span></button>";
+  /* The team colour as the header badges use it (own colour, with a light edge when it is dark): c = {bg, edge}. */
+  function alertLine(gid, b, c) {
+    return '<button type="button" class="ca' + (c && c.edge ? " edge" : "") + '" data-gid="' + esc(gid) + '" style="--tc:' + (c ? c.bg : "var(--fg)") + '"><span>🏈 ' + esc(b.kind) + " " + esc(b.who) + " · " + esc(b.line) + "</span></button>";
   }
-  function banner(gid, b) {
+  function banner(gid, b, c) {
     var n = el("chatBanner"); if (!n) return;
-    n.dataset.gid = gid; n.style.setProperty("--tc", b.col ? b.col.bg : "var(--fg)");
+    n.dataset.gid = gid; n.style.setProperty("--tc", c ? c.bg : "var(--fg)"); n.classList.toggle("edge", !!(c && c.edge));
     n.firstChild.textContent = "🏈 " + b.kind + " " + b.who + " · " + b.line;
     n.classList.add("on"); clearTimeout(bannerTimer);
     bannerTimer = setTimeout(function () { n.classList.remove("on"); }, CHATUI_BANNER_MS);
   }
-  function alertNow(gid, b) {
+  function alertNow(gid, b, c) {
+    c = c || b.col;
     var log = el("chatLog"); if (!panelOpen || !C || !log || log.hidden) return;
     var stick = atBottom(log);
-    log.insertAdjacentHTML("beforeend", alertLine(gid, b));
+    log.insertAdjacentHTML("beforeend", alertLine(gid, b, c));
     if (stick) log.scrollTop = log.scrollHeight;
-    if (S.dongMode === "sound") banner(gid, b);
+    if (S.dongMode === "sound") banner(gid, b, c);
   }
   /* Tapping a line or the banner does what tapping the game in the ticker does (alerts.js dockOpen). In the phone split the
      chat steps aside for that sheet and comes back when it closes (see the observer below). */
@@ -258,7 +260,7 @@ var ChatUI = (function () {
   /* Escape or a tap outside: the welcome sheet, then the chat panel. Returns true if it closed something. */
   function closeTop(fromScrim) {
     if (!el("nameSheet").hidden) { welcomeClose(false); return true; }
-    if (!fromScrim && panelOpen && !document.querySelector(".sheet:not([hidden]), .dongview:not([hidden])")) { close(); return true; }
+    if (!fromScrim && panelOpen && !document.querySelector(".sheet:not([hidden]):not(#chatPanel), .dongview:not([hidden])")) { close(); return true; }
     return false;
   }
 

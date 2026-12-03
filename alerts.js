@@ -349,7 +349,7 @@ function dongGame(){
     li.appendChild(bt); ul.appendChild(li);
   });
   ul.hidden=false;
-  $("dvTitle").textContent=g.title; $("dvSub").textContent=g.sub; $("dvClose").textContent="Close";
+  $("dvTitle").textContent=g.title; $("dvSub").textContent=g.sub; dvBtn(false);
   $("dongView").hidden=false;
 }
 /* The "dong": a two-tone chime made by the page itself. */
@@ -455,7 +455,7 @@ function scoreShow(items){
     if(window.Players){var S2=it._story||(it._story=scoreStory(it)),T=teamsOf(it.j);   /* faces for the chip's replay, before it's tapped */
       Players.preload(S2.stars.map(function(x){return x.n}),[T.away,T.home].filter(Boolean).map(function(t){return t.ab}))}
     var b=itemInfo(it); DG.flash[it.gid]={until:now+FLASH_MS,kind:b.kind,side:b.side,detail:b.detail}; DG.scrollTo=it.gid;
-    try{if(typeof ChatUI!=="undefined")ChatUI.alert(it.gid,b)}catch(e){}   /* with the chat open the alert also goes into the chat (chatui.js) */
+    try{if(typeof ChatUI!=="undefined")ChatUI.alert(it.gid,b,(function(){var sc=scorerOf(it.j,it.p);return sc&&teamColors(it.j,teamsOf(it.j),true)[sc.id]})())}catch(e){}   /* with the chat open the alert also goes into the chat (chatui.js) */
   });
   if(!any)return; dongChime(); DG.dockHtml=""; dockRender();
 }
@@ -481,11 +481,11 @@ function dongMsg(title,msg,gid,sub){
   DG.cur=null; DG.fromList=false; DG.msgFor=gid||null;
   $("dvChart").innerHTML=""; $("dvHint").hidden=true;
   $("dvList").innerHTML='<li class="msg">'+esc(msg)+'</li>'; $("dvList").hidden=false;
-  $("dvTitle").textContent=title; $("dvSub").textContent=sub||"At your delay"; $("dvClose").textContent="Close";
+  $("dvTitle").textContent=title; $("dvSub").textContent=sub||"At your delay"; dvBtn(false);
   $("dongView").hidden=false;
 }
 function dongOpen(item,fromList){
-  item.watched=true; DG.fromList=!!fromList&&!!DG.game; $("dvList").hidden=true; $("dvClose").textContent=DG.fromList?"Back":"Close";
+  item.watched=true; DG.fromList=!!fromList&&!!DG.game; $("dvList").hidden=true; dvBtn(DG.fromList);
   var j=item.j,p=item.p,T=teamsOf(j),plays=allPlays(j),k=plays.indexOf(p);if(k<0)return;
   var ids={};for(var q=0;q<=k;q++)ids[plays[q].id]=1;
   var keep=S.chartDrive;S.chartDrive=null;
@@ -502,7 +502,9 @@ function dongOpen(item,fromList){
   var holder=$("dvChart");holder.innerHTML=DriveCard.html(L,url);DG.msgFor=null;$("dongView").hidden=false;$("dvHint").hidden=true;DG.cur=item;$("dvStory").innerHTML=storyHTML(item);$("dvStory").hidden=false;
   DG.view=DriveCard.bind(holder.querySelector(".dcard"),spec);
 }
+function dvBtn(back){var b=$("dvClose");b.textContent=back?"‹":"✕";b.setAttribute("aria-label",back?"Back":"Close")}
 function dongClose(){DG.cur=null;DG.msgFor=null;if(DG.view){try{DG.view.stop()}catch(e){}DG.view=null}$("dvChart").innerHTML="";$("dvList").hidden=true;$("dvStory").hidden=true;$("dongView").hidden=true;DG.fromList=false;DG.game=null}
+$("dongView")._dismiss=function(){dongClose()};
 $("dvClose").onclick=function(){if(DG.fromList)dongGame();else dongClose()};
 $("dongView").addEventListener("click",function(e){if(e.target===this)dongClose()});
 /* The page behind can't scroll while a replay, the settings, teams or week sheet is open (every sheet opens the scrim). */

@@ -173,6 +173,24 @@ const SCAN = async () => {
         S.favs = keep; save('db_favs', S.favs); LS.html = ''; renderList(); return out; });
       flags['light · your teams behaviour'] = r;
     }
+    /* One sheet component: every sheet has the grab handle and ✕ top left, and swipe-down closes it. */
+    if (scheme === 'light') flags['light · sheets behave the same'] = await pg.evaluate(async () => { const out = [], wait = ms => new Promise(f => setTimeout(f, ms));
+      const sheets = [['sheet', () => sheet(true)], ['weekSheet', () => weeksOpen(true)], ['teamSheet', () => teamsOpen(true)], ['favSheet', () => favsOpen(true)], ['nameSheet', () => ChatUI.welcome(true)], ['dongView', () => dongMsg('Test', 'Hello')]];
+      for (const [id, open] of sheets) {
+        open(); await wait(450); const el = document.getElementById(id), x = el.querySelector('.sx'), g = el.querySelector('.grip');
+        if (el.hidden) { out.push(id + ': did not open'); continue; }
+        if (!x) { out.push(id + ': no ✕ button'); continue; }
+        const r = x.getBoundingClientRect(), head = el.querySelector('.sheethead,.dvh').getBoundingClientRect();
+        if (r.left - head.left > 20 || r.width < 43 || r.height < 43) out.push(id + ': ✕ is not top left and 44 px');
+        if (!g || !g.getBoundingClientRect().width) out.push(id + ': no grab handle');
+        const ev = (t, y) => g.dispatchEvent(new PointerEvent(t, { clientY: y, pointerId: 5, bubbles: true }));
+        ev('pointerdown', 300); for (let i = 1; i <= 4; i++) { ev('pointermove', 300 + 15 * i); await wait(40); } ev('pointerup', 360); await wait(450);
+        if (el.hidden || el.style.transform) out.push(id + ': a short drag closed it or left it displaced');
+        ev('pointerdown', 300); for (let i = 1; i <= 4; i++) { ev('pointermove', 300 + 150 * i); await wait(40); } ev('pointerup', 900); await wait(450);
+        if (!el.hidden) out.push(id + ': swipe down did not close it');
+        el.hidden = true; document.getElementById('scrim').hidden = true; await wait(350);
+      }
+      return out; });
     await snap('week picker', () => pg.click('#wkSel'));
     await pg.keyboard.press('Escape');
     await snap('settings', () => pg.click('#openSettings2'));
@@ -282,7 +300,7 @@ const SCAN = async () => {
       if (q('chatHere').hidden || !/Tom|Lise/.test(q('chatHere').textContent)) out.push('chat: the people here are not listed inline');
       if (!q('chatLog').querySelector('.cm.hit')) out.push('chat: a message mentioning you is not highlighted');
       if (!q('chatLog').querySelector('.cs')) out.push('chat: no join line');
-      if ([...document.querySelectorAll('.sheet')].some(e => !e.hidden)) out.push('chat: a sheet is open on top of the chat');
+      if ([...document.querySelectorAll('.sheet:not(#chatPanel)')].some(e => !e.hidden)) out.push('chat: a sheet is open on top of the chat');
       /* scrolled up: a new due message gives the pill, not a jump; a held one gives nothing */
       const log = q('chatLog'); log.style.maxHeight = '60px'; log.scrollTop = 0; const c = ChatUI.debug.conn(), t = Date.now(), top0 = log.scrollTop;
       c.say(0, 'ZZhold held message', t - 10000); ChatUI.refresh(); if (!q('chatNew').hidden) out.push('chat: a message that is not due shows the new-messages pill');
@@ -302,6 +320,25 @@ const SCAN = async () => {
       if (q('chatPanel').hidden) out.push('chat alert: the chat did not come back after the sheet closed');
       if (Math.abs(q('chatLog').scrollTop - keep) > 2) out.push('chat alert: the chat lost its scroll position (' + keep + ' to ' + q('chatLog').scrollTop + ')');
       window.dockOpen = orig; return out; });
+    if (scheme === 'light') flags['light · chat header and drag'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id), wait = ms => new Promise(f => setTimeout(f, ms));
+      const x = q('chatClose').getBoundingClientRect(), h = q('chatHereBtn').getBoundingClientRect(), hd = document.querySelector('#chatPanel .sheethead').getBoundingClientRect(), gr = document.querySelector('#chatPanel .grip').getBoundingClientRect();
+      if (x.left > 30 || x.right > h.left) out.push('chat header: the close button is not at the top left');
+      if (!gr.width) out.push('chat header: no grab handle in the phone split');
+      ChatUI.alert('uiC', { kind: 'TD', who: 'Bills', line: 'BUF 28–14 MIA', col: null }, { bg: '#00338d', edge: true });
+      const bn = q('chatBanner').getBoundingClientRect(); if (bn.top < hd.bottom - 1) out.push('chat banner: it covers the chat header');
+      const ev = (t, y, ts) => document.querySelector('#chatPanel .grip').dispatchEvent(new PointerEvent(t, { clientY: y, pointerId: 7, bubbles: true, timeStamp: ts }));
+      const drag = async (dist, ms) => { ev('pointerdown', 500, 0); for (let i = 1; i <= 5; i++) { ev('pointermove', 500 + dist * i / 5, ms * i / 5); await wait(ms / 5); } ev("pointerup", 500 + dist, ms); };
+      await drag(20, 600); await wait(450);
+      if (q('chatPanel').hidden || q('chatPanel').style.transform) out.push('chat drag: a short slow drag did not snap back');
+      await drag(300, 300); await wait(450);
+      if (!q('chatPanel').hidden) out.push('chat drag: a long drag did not close the chat');
+      ChatUI.open(); await wait(450);
+      await drag(40, 40); await wait(450);
+      if (!q('chatPanel').hidden) out.push('chat drag: a fast flick did not close the chat');
+      ChatUI.open(); await wait(450);
+      const log = q('chatLog'); log.dispatchEvent(new PointerEvent('pointerdown', { clientY: 500, pointerId: 8, bubbles: true })); log.dispatchEvent(new PointerEvent('pointermove', { clientY: 900, pointerId: 8, bubbles: true }));
+      if (q('chatPanel').style.transform) out.push('chat drag: the message list started a drag');
+      return out; });
     /* Short viewport (keyboard up): the chart scales down, the box stays visible. */
     await pg.setViewportSize({ width: 390, height: 430 }); await B.settle(pg);
     await snap('chat keyboard', () => pg.evaluate(() => { document.getElementById('chatInput').focus(); }));

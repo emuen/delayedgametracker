@@ -160,3 +160,41 @@ function crewFor(j,T){
   });
   return m[0]||null;
 }
+
+/* ---------- sheets: one component ----------
+   Every .sheet (and the ticker view, .dongview) gets the same grab handle and swipe-down-to-close, whatever its content.
+   Its header is .sheethead (✕ top left, title, actions top right); the sheet's own ✕ does the closing (the ticker view
+   closes whole, even from a drawing). A drag starts only on the handle or the header, never on the content, so lists keep
+   scrolling. Past 30% of its height, or a fast flick, it closes with the usual slide; otherwise it snaps back. */
+var SHEET_DRAG_FRACTION=0.3, SHEET_FLICK_PX_PER_MS=0.6;
+document.querySelectorAll(".sheet,.dongview").forEach(function(sh){
+  var host=sh.classList.contains("dongview")?sh.firstElementChild:sh;
+  var g=document.createElement("div"); g.className="grip"; g.setAttribute("aria-hidden","true"); host.insertBefore(g,host.firstChild);
+  var d=null;
+  function dismiss(){if(typeof sh._dismiss==="function")sh._dismiss();else{var x=sh.querySelector(".sx");if(x)x.click()}}
+  function start(e){
+    if(sh.hidden||e.target.closest("button")||getComputedStyle(g).display==="none")return;
+    d={y:e.clientY,dy:0,id:e.pointerId,last:e.clientY,lt:e.timeStamp,v:0};
+    try{e.currentTarget.setPointerCapture(e.pointerId)}catch(x){}
+    sh.classList.add("drag");
+  }
+  function move(e){
+    if(!d||e.pointerId!==d.id)return;
+    d.dy=Math.max(0,e.clientY-d.y);
+    var dt=e.timeStamp-d.lt; if(dt>0)d.v=(e.clientY-d.last)/dt;
+    d.last=e.clientY; d.lt=e.timeStamp;
+    sh.style.transform="translateY("+d.dy+"px)";
+  }
+  function end(e){
+    if(!d||e.pointerId!==d.id)return;
+    var go=d.dy>sh.getBoundingClientRect().height*SHEET_DRAG_FRACTION||d.v>SHEET_FLICK_PX_PER_MS;
+    sh.classList.remove("drag"); d=null;
+    if(go)dismiss();
+    sh.style.transform="";
+  }
+  [g,sh.querySelector(".sheethead,.dvh")].forEach(function(h){
+    if(!h)return;
+    h.addEventListener("pointerdown",start); h.addEventListener("pointermove",move);
+    h.addEventListener("pointerup",end); h.addEventListener("pointercancel",end);
+  });
+});
