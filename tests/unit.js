@@ -351,20 +351,52 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(Chat.isDue(m(T0), T0, 0, me), true);
     assert.equal(Chat.isDue(m(T0 + 1), T0, 0, me), false);
   });
-  test('Chat.pick: lists due messages in game-moment order, holds the rest', () => {
+  test('Chat.pick: returns what has become due, in the order it reaches you, and holds the rest', () => {
     const list = [m(T0 + 50 * sec, 'x', 'c'), m(T0, 'x', 'a'), m(T0 + 20 * sec, 'x', 'b'), m(T0 + 200 * sec, 'x', 'late')];
     assert.deepEqual(plain(Chat.pick(list, T0 + D + 60 * sec, D, me, {}).map(x => x.id)), ['a', 'b', 'c']);
+  });
+  test('Chat.pick: a message is only returned once, at the bottom when it becomes due (never slotted into history)', () => {
+    const shown = {}, a = m(T0 + 30 * sec, 'x', 'a'), late = m(T0, 'x', 'late');   /* late: older game moment, arrives after a */
+    assert.deepEqual(plain(Chat.pick([a], T0 + 90 * sec, D, me, shown).map(x => x.id)), ['a']);
+    assert.deepEqual(plain(Chat.pick([a, late], T0 + 90 * sec, D, me, shown).map(x => x.id)), ['late'], 'older gt, but it is new: it goes below');
+    assert.deepEqual(plain(Chat.pick([a, late], T0 + 200 * sec, D, me, shown).map(x => x.id)), [], 'nothing twice');
+  });
+  test('Chat.pick: order = due order; ties by game moment, then ts, then id', () => {
+    const a = { id: 'a', uid: 'x', gt: T0 + 10 * sec, ts: 5 }, b = { id: 'b', uid: 'x', gt: T0 + 10 * sec, ts: 3 }, c = { id: 'c', uid: 'x', gt: T0 + 10 * sec, ts: 3 }, d = { id: 'd', uid: 'x', gt: T0 + 5 * sec, ts: 9 };
+    assert.deepEqual(plain(Chat.pick([a, b, c, d], T0 + 400 * sec, D, me, {}).map(x => x.id)), ['d', 'b', 'c', 'a']);
+  });
+  test('Chat.pick: your own message is returned at once, whatever its gt, and sorts by when you sent it', () => {
+    const own = { id: 'o', uid: me, gt: T0 + 1e6, ts: T0 + 5 * sec }, other = m(T0 - 10 * sec, 'x', 'p');   /* other due at T0 + 50 s */
+    assert.deepEqual(plain(Chat.pick([other, own], T0 + 5 * sec, D, me, {}).map(x => x.id)), ['o']);
+    assert.deepEqual(plain(Chat.pick([other, own], T0 + 70 * sec, D, me, {}).map(x => x.id)), ['o', 'p']);
   });
   test('Chat.pick: delay changed mid-game: shown messages stay shown, new ones follow the new delay', () => {
     const shown = {}, a = m(T0, 'x', 'a'), b = m(T0 + 20 * sec, 'x', 'b'), now = T0 + 70 * sec;
     assert.deepEqual(plain(Chat.pick([a, b], now, 30 * sec, me, shown).map(x => x.id)), ['a', 'b']);
-    assert.deepEqual(plain(Chat.pick([a, b], now, 90 * sec, me, shown).map(x => x.id)), ['a', 'b'], 'raised to 90 s: nothing un-shown');
+    assert.deepEqual(plain(Chat.pick([a, b], now, 90 * sec, me, shown).map(x => x.id)), [], 'raised to 90 s: nothing returned again, nothing taken away');
+    assert.ok(shown.a && shown.b);
     const c = m(T0 + 60 * sec, 'x', 'c');                         /* new one: due at gt + 90 s, not at gt + 30 s */
-    assert.deepEqual(plain(Chat.pick([a, b, c], now + 40 * sec, 90 * sec, me, shown).map(x => x.id)), ['a', 'b']);
-    assert.deepEqual(plain(Chat.pick([a, b, c], now + 90 * sec, 90 * sec, me, shown).map(x => x.id)), ['a', 'b', 'c']);
-    const fresh = plain(Chat.pick([a, b], now, 60 * sec, me, {}));       /* a page that never showed them follows the new delay */
-    assert.deepEqual(fresh.map(x => x.id), ['a']);
+    assert.deepEqual(plain(Chat.pick([a, b, c], now + 40 * sec, 90 * sec, me, shown).map(x => x.id)), []);
+    assert.deepEqual(plain(Chat.pick([a, b, c], now + 80 * sec, 90 * sec, me, shown).map(x => x.id)), ['c']);
+    assert.deepEqual(plain(Chat.pick([a, b], now, 60 * sec, me, {}).map(x => x.id)), ['a'], 'a page that never showed them follows the new delay');
     assert.deepEqual(plain(Chat.pick([a, b], now, 20 * sec, me, {}).map(x => x.id)), ['a', 'b'], 'lowered: more show');
+  });
+  test('Chat.needsTag: only when the sender was reacting to a play before the newest one you have seen', () => {
+    assert.equal(Chat.needsTag(T0 - 1, T0), true, 'before the snap');
+    assert.equal(Chat.needsTag(T0, T0), false, 'exactly at the snap: the same play');
+    assert.equal(Chat.needsTag(T0 + 1, T0), false, 'after the snap');
+    assert.equal(Chat.needsTag(T0 - 1, null), false, 'no plays (pregame)');
+    assert.equal(Chat.needsTag(undefined, T0), false, 'no game moment');
+    assert.equal(Chat.needsTag(NaN, T0), false);
+  });
+  test('Chat.playAt: the play the sender was watching at gt (the newest at or before it)', () => {
+    const pl = [{ t: T0, n: 1 }, { t: T0 + 30 * sec, n: 2 }, { t: T0 + 60 * sec, n: 3 }];
+    assert.equal(Chat.playAt(pl, T0 + 45 * sec).n, 2);
+    assert.equal(Chat.playAt(pl, T0 + 30 * sec).n, 2, 'exactly at a snap');
+    assert.equal(Chat.playAt(pl, T0 + 30 * sec - 1).n, 1);
+    assert.equal(Chat.playAt(pl, T0 - 1), null, 'before the first play');
+    assert.equal(Chat.playAt([], T0), null);
+    assert.equal(Chat.playAt(pl, undefined), null);
   });
   test('Chat.phase: before opening, open, and closed one hour after the end', () => {
     const op = T0, end = T0 + 3 * 3600e3, h = 3600e3;

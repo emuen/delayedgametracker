@@ -37,18 +37,35 @@ var Chat = (function () {
     if (myUid && msg.uid === myUid) return true;
     return isNum(msg.gt) && nowServer - delayMs >= msg.gt;
   }
-  /* The place of a message in the list: its game moment (your own without one: when it was written). */
-  function keyOf(m) { return isNum(m.gt) ? m.gt : isNum(m.ts) ? m.ts : 0; }
-  function byMoment(a, b) { return (a.k - b.k) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0); }
-  /* The messages that may show, in game-moment order. shown (id -> 1, kept by the caller) remembers what was
-     shown: raising the delay never takes a shown message away. */
+  /* When a message reaches this reader: your own when it was sent, others at gt plus the reader's delay. */
+  function dueTime(m, delayMs, myUid) {
+    if (myUid && m.uid === myUid) return isNum(m.ts) ? m.ts : isNum(m.gt) ? m.gt + delayMs : 0;
+    return dueAt(m.gt, delayMs);
+  }
+  function num0(x) { return isNum(x) ? x : 0; }
+  /* The list is in the order messages reach you: a message goes at the bottom at the moment it becomes due, never
+     slotted into what is already shown. Messages becoming due together: by game moment (gt), then by ts, then id. */
   function pick(msgs, nowServer, delayMs, myUid, shown) {
     var out = [];
     msgs.forEach(function (m) {
-      if (shown[m.id] || isDue(m, nowServer, delayMs, myUid)) { shown[m.id] = 1; out.push({ k: keyOf(m), id: m.id, m: m }); }
+      if (shown[m.id] || !isDue(m, nowServer, delayMs, myUid)) return;
+      shown[m.id] = 1; out.push(m);
     });
-    out.sort(byMoment);
-    return out.map(function (x) { return x.m; });
+    out.sort(function (a, b) {
+      return (dueTime(a, delayMs, myUid) - dueTime(b, delayMs, myUid)) || (num0(a.gt) - num0(b.gt)) || (num0(a.ts) - num0(b.ts)) ||
+        (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+    });
+    return out;
+  }
+  /* The message's sender was watching an earlier play than the newest one you have already seen: gt (live moment)
+     is before the live moment of your latest shown play (latestT). Same play, a later one, or no plays: no tag. */
+  function needsTag(gt, latestT) { return isNum(gt) && isNum(latestT) && gt < latestT; }
+  /* The play the sender was watching at gt: the newest of plays [{t, ...}] (oldest first, live moments) at or before gt. */
+  function playAt(plays, gt) {
+    var hit = null;
+    if (!isNum(gt)) return null;
+    for (var i = 0; i < plays.length; i++) { if (plays[i].t <= gt) hit = plays[i]; else break; }
+    return hit;
   }
 
   /* ---------- when the chat is open ---------- */
@@ -120,11 +137,11 @@ var Chat = (function () {
   }
 
   /* ---------- the demo backend ----------
-     Two pretend friends: TV-Tom (10 s behind live) and Late-Lise (90 s behind). They join, react to the plays the
+     Two pretend friends: TV-Tom (10 s behind live) and Laggy-Lise (18 s behind). They join, react to the plays the
      page receives (scoring, turnovers, sacks, flags, big gains) at the moment they would see them, chat now and then,
      and Lise leaves and comes back. Their messages are stamped with the same stampFor as everybody's, so they arrive
      in sync with your own delay. The page's clock (Date.now) is the server clock. */
-  var FRIENDS = [{ uid: "demo-tom", name: "TV-Tom", delay: 10000 }, { uid: "demo-lise", name: "Late-Lise", delay: 90000 }];
+  var FRIENDS = [{ uid: "demo-tom", name: "TV-Tom", delay: 10000 }, { uid: "demo-lise", name: "Laggy-Lise", delay: 18000 }];
   var DEMO_TALK = ["This game is something else", "Snacks are ready", "Anyone else's stream buffering?", "Our kicker is on fire tonight",
     "Pizza arrived, great timing", "I can't watch this defence", "That's a proper football game"];
   var DEMO_REACT_MAX_MS = 150000;   /* plays older than this when the page found them get no reaction */
@@ -151,7 +168,7 @@ var Chat = (function () {
     at(2000, function () { join(FRIENDS[0]); });
     at(5000, function () { join(FRIENDS[1]); });
     at(14000, function () { say(FRIENDS[0], "Ready for this one"); });
-    at(30000, function () { say(FRIENDS[1], "Hi from the late stream"); });
+    at(30000, function () { say(FRIENDS[1], "Hi, my stream is a bit laggy"); });
     at(300000, function () { leave(FRIENDS[1]); });
     at(420000, function () { join(FRIENDS[1]); });
     var nextTalk = t0 + 50000;
@@ -308,7 +325,7 @@ var Chat = (function () {
   function connect(eventId, me, o) { return o.demo || !CHAT_FIREBASE ? demoConnect(eventId, me) : fbConnect(eventId, me, o); }
   function live() { return !!CHAT_FIREBASE; }
 
-  return { stampFor: stampFor, dueAt: dueAt, isDue: isDue, keyOf: keyOf, pick: pick, opensAt: opensAt, phase: phase,
+  return { stampFor: stampFor, dueAt: dueAt, isDue: isDue, pick: pick, needsTag: needsTag, playAt: playAt, dueTime: dueTime, opensAt: opensAt, phase: phase,
     cleanName: cleanName, cleanText: cleanText, canSend: canSend, colorOf: colorOf, mentions: mentions, suggest: suggest,
     sysLines: sysLines, lineText: lineText, connect: connect, live: live, friends: FRIENDS };
 })();

@@ -380,6 +380,9 @@ function screenChecks(fixtures) {
     ok('Chat: after raising the delay a new message waits for the new delay', !(await see('ZZNEW')));
     await pg.evaluate(t => __at(t), t2 + 30000);
     ok('Chat: …and shows 30 s later', await see('ZZNEW'));
+    ok('Chat: a message that arrives late with an older game moment goes at the bottom, not into the history', await pg.evaluate(n => {
+      ChatUI.debug.conn().say(0, 'ZZOLD marker', n - 200000); ChatUI.refresh(); const t = document.getElementById('chatLog').textContent;
+      return t.indexOf('ZZOLD') > t.indexOf('ZZNEW') && t.indexOf('ZZNEW') > t.indexOf('ZZOWN'); }, t2));
     await pg.evaluate(() => { setDelay(45); ChatUI.close(); });
     ok('Chat: closing the panel while a message waits keeps it out of the page', await pg.evaluate(n => { ChatUI.debug.conn().say(0, 'ZZLATE marker', Date.now() - 10000); ChatUI.refresh(); return __text().indexOf('ZZLATE') < 0 && $('chatDot').hidden; }, t2));
   });

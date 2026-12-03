@@ -260,8 +260,19 @@ const SCAN = async () => {
       document.getElementById('chatHereBtn').click();
     }));
     if (scheme === 'light') flags['light · chat behaviour'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id);
-      const panel = q('chatPanel').getBoundingClientRect(), bar = document.querySelector('.bar').getBoundingClientRect();
+      const panel = q('chatPanel').getBoundingClientRect(), bar = document.querySelector('.bar').getBoundingClientRect(), card = document.querySelector('#drives .dcard'), cr = card && card.getBoundingClientRect(), inp = q('chatInput').getBoundingClientRect();
       if (panel.top < bar.bottom - 1) out.push('chat: the panel covers the scoreboard (panel top ' + Math.round(panel.top) + ', scoreboard bottom ' + Math.round(bar.bottom) + ')');
+      if (!cr || cr.height < 40 || cr.bottom > panel.top + 1) out.push('chat: the drive card is not pinned between the scoreboard and the chat');
+      if (document.querySelector('.tabs').offsetParent || document.querySelector('#drives details.drive') && document.querySelector('#drives details.drive').offsetParent) out.push('chat: the drive list or tabs still show in the split');
+      if (inp.bottom > innerHeight + 1 || inp.top < panel.top) out.push('chat: the box is not at the bottom of the screen');
+      if (document.documentElement.scrollHeight > innerHeight + 1 && getComputedStyle(document.body).overflow !== 'hidden') out.push('chat: the page behind can scroll');
+      { const ps = allPlays(S.sum), V = Delay.visible(ps, Date.now()), latest = Delay.receivedAt(ps[V.last]), c0 = ChatUI.debug.conn();
+        c0.say(0, 'ZZtag reacting to an earlier play', latest - 1); ChatUI.refresh();
+        const m = [...q('chatLog').querySelectorAll('.cm')].filter(e => /ZZtag/.test(e.textContent))[0];
+        if (!m) out.push('chat: a message due now did not show'); else if (!m.querySelector('.ct')) out.push('chat: a message about an earlier play has no play tag');
+        const same = c0.say(1, 'ZZnotag same play', latest + 1); ChatUI.refresh();
+        const m2 = [...q('chatLog').querySelectorAll('.cm')].filter(e => /ZZnotag/.test(e.textContent))[0];
+        if (m2 && m2.querySelector('.ct')) out.push('chat: a message about the newest play has a play tag'); }
       if (q('chatHere').hidden || !/Tom|Lise/.test(q('chatHere').textContent)) out.push('chat: the people here are not listed inline');
       if (!q('chatLog').querySelector('.cm.hit')) out.push('chat: a message mentioning you is not highlighted');
       if (!q('chatLog').querySelector('.cs')) out.push('chat: no join line');
@@ -274,6 +285,15 @@ const SCAN = async () => {
       q('chatInput').value = 'hi @'; q('chatInput').dispatchEvent(new Event('input')); if (q('chatSug').hidden) out.push('chat: typing @ shows no name suggestions');
       q('chatInput').value = ''; q('chatInput').dispatchEvent(new Event('input'));
       return out; });
+    /* Wide: the chat is a column on the right, the game view next to it stays usable (tabs, drives). */
+    await pg.setViewportSize({ width: 1100, height: 800 }); await B.settle(pg);
+    await snap('chat wide', () => pg.evaluate(() => { document.getElementById('chatLog').scrollTop = 1e6; }));
+    if (scheme === 'light') flags['light · chat wide behaviour'] = await pg.evaluate(() => { const out = [], q = id => document.getElementById(id), p = q('chatPanel').getBoundingClientRect(), main = document.querySelector('#gameView > main').getBoundingClientRect();
+      if (p.left < innerWidth - 345 || p.height < innerHeight - 2) out.push('chat wide: not a column on the right (left ' + Math.round(p.left) + ')');
+      if (main.right > p.left + 1 || main.width < 420) out.push('chat wide: the game view is squeezed or under the chat (' + Math.round(main.width) + ' px)');
+      if (!document.querySelector('.tabs').offsetParent || !document.querySelector('#drives details.drive').offsetParent) out.push('chat wide: the tabs or the drive list are hidden');
+      return out; });
+    await pg.setViewportSize({ width: 390, height: 844 });
     await pg.evaluate(() => ChatUI.close());
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
     /* Pregame view (spec scoreboard-and-game-list): matchup, key players, standings; season averages in the stats tab. */

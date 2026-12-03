@@ -1,6 +1,8 @@
 /* Delay Booth · GameDay chat, part 2: the panel, the welcome sheet and the settings name (rules and backends: chat.js).
-   The Chat button sits under the clock in the game view (pregame page too). It opens a panel over the lower part of the
-   screen with a clear catcher above it, so the scoreboard stays visible and nothing else can be opened on top of it.
+   The Chat button sits under the clock in the game view (pregame page too) and toggles the chat, which never covers the game:
+   on a phone the screen splits (scoreboard and the current drive card pinned on top, chat below with its box at the bottom);
+   on a wide screen (780 px and up) the chat is a column on the right and the game stays fully usable. A sheet opening in the
+   split layout closes the chat first (no sheets on top of the chat). Messages are listed in the order they reach you.
    Only messages that are due are ever put on the page: held ones live in memory and nothing about them shows (no count,
    no typing hint, no dot, no sound). Joins, leaves and name changes are not spoilers and show at once.
    Only ChatUI is global. */
@@ -13,7 +15,7 @@ var ChatUI = (function () {
   var genN = 0, C = null, st = null, timer = null, panelOpen = false, welcomeShown = false, welcomeDismissed = false;
   function fresh() {
     return { id: null, connecting: false, failed: "", msgs: [], byId: {}, events: [], evById: {}, present: {}, meta: {}, shown: {}, sysK: {}, sysShown: {},
-      rendered: [], unread: 0, sentAt: 0, joinedAt: 0, ended: false, swept: false, pill: false, gen: 0 };
+      count: 0, unread: 0, sentAt: 0, joinedAt: 0, ended: false, swept: false, pill: false, gen: 0 };
   }
   st = fresh();
   function el(id) { return document.getElementById(id); }
@@ -86,29 +88,45 @@ var ChatUI = (function () {
     if (it.sys) return '<div class="cs" data-id="' + esc(it.id) + '">' + esc(Chat.lineText(it.e)) + '</div>';
     var m = it.m, me = C && m.uid === C.uid, hit = !me && Chat.mentions(m.text, myName());
     var body = esc(m.text).replace(/(^|\s)(@[^\s@]{1,20})/g, '$1<span class="at">$2</span>');
-    return '<div class="cm' + (me ? " me" : "") + (hit ? " hit" : "") + '" data-id="' + esc(it.id) + '"><b class="cn" style="color:var(--chat-' + Chat.colorOf(m.uid) + ')">' + esc(m.name) + '</b> ' + body + '</div>';
+    return '<div class="cm' + (me ? " me" : "") + (hit ? " hit" : "") + '" data-id="' + esc(it.id) + '">' + (it.tag ? '<span class="ct">↩ ' + esc(it.tag) + '</span>' : '') + '<b class="cn" style="color:var(--chat-' + Chat.colorOf(m.uid) + ')">' + esc(m.name) + '</b> ' + body + '</div>';
   }
-  /* Works out what may show (only due messages, plus join/leave/rename lines), and adds the new lines. */
+  /* The plays already on this reader's screen, [{t: live moment, p}], oldest first (no timeouts, no official stops). */
+  function playsSeen(now) {
+    if (!S.sum) return [];
+    var ps = allPlays(S.sum), V = Delay.visible(ps, now), out = [];
+    for (var i = 0; i <= V.last; i++) if (!isNonPlay(ps[i])) out.push({ t: Delay.receivedAt(ps[i]), p: ps[i] });
+    return out;
+  }
+  /* "↩ 3rd & 7 · TEN 34": the situation the sender was reacting to, from the play on their screen at gt. */
+  function tagOf(hit) {
+    var s0 = (hit && hit.p.start) || {};
+    return [s0.down > 0 ? s0.shortDownDistanceText : "", s0.possessionText || ""].filter(Boolean).join(" · ");
+  }
+  /* Adds what has become due (and new join/leave lines) at the bottom. Only due messages ever reach the page. */
   function refresh() {
     var log = el("chatLog"); if (!log || !C) return;
     var ph = phase(), now = C.serverNow(), D = delayMs();
-    if (ph === "closed") { if (st.rendered.length) { log.innerHTML = ""; st.rendered = []; st.msgs = []; st.events = []; } if (C.deleteChannel && !st.deleted) { st.deleted = 1; C.deleteChannel(); } drawGate(); return; }
+    if (ph === "closed") { if (st.count) { log.innerHTML = ""; st.count = 0; st.msgs = []; st.events = []; } if (C.deleteChannel && !st.deleted) { st.deleted = 1; C.deleteChannel(); } drawGate(); return; }
     if (S.state === "post" && !st.ended && st.meta.endedAt == null && C.markEnded) { st.ended = true; C.markEnded(); }
     if (!st.swept && C.sweep) { st.swept = true; try { C.sweep((LS.data && LS.data.events || []).filter(function (e) { return evState(e) === "post"; }).map(function (e) { return e.id; })); } catch (e) {} }
-    var items = Chat.pick(st.msgs, now, D, C.uid, st.shown).map(function (m) { return { k: Chat.keyOf(m), id: m.id, m: m }; });
-    Chat.sysLines(st.events.filter(function (e) { return e.at >= st.joinedAt && e.uid !== C.uid; }), now).forEach(function (e) {
-      if (!st.sysShown[e.id]) { st.sysShown[e.id] = 1; st.sysK[e.id] = Chat.stampFor(now, D); }   /* appears at the moment you are at now */
-      items.push({ k: st.sysK[e.id], id: "s" + e.id, e: e, sys: 1 });
+    var fresh = Chat.pick(st.msgs, now, D, C.uid, st.shown), items = [], seen = null;
+    fresh.forEach(function (m) {
+      var tag = "";
+      if (m.uid !== C.uid) {
+        seen = seen || playsSeen(now);
+        if (seen.length && Chat.needsTag(m.gt, seen[seen.length - 1].t)) tag = tagOf(Chat.playAt(seen, m.gt));
+      }
+      items.push({ id: m.id, m: m, tag: tag });
     });
-    items.sort(function (a, b) { return (a.k - b.k) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
-    var r = st.rendered, same = r.length <= items.length && r.every(function (id, i) { return items[i].id === id; });
-    if (same && r.length === items.length) return;
-    var stick = atBottom(log), old = {}; r.forEach(function (id) { old[id] = 1; });
-    var added = items.filter(function (it) { return !old[it.id]; });
-    if (same) log.insertAdjacentHTML("beforeend", added.map(lineHtml).join(""));
-    else log.innerHTML = items.map(lineHtml).join("");
-    st.rendered = items.map(function (it) { return it.id; });
-    var news = added.filter(function (it) { return !it.sys && it.m.uid !== C.uid; }).length, mine = added.some(function (it) { return !it.sys && it.m.uid === C.uid; });
+    Chat.sysLines(st.events.filter(function (e) { return e.at >= st.joinedAt && e.uid !== C.uid; }), now).forEach(function (e) {
+      if (!st.sysShown[e.id]) { st.sysShown[e.id] = 1; items.push({ id: "s" + e.id, e: e, sys: 1 }); }
+    });
+    if (!items.length) return;
+    var stick = atBottom(log);
+    log.insertAdjacentHTML("beforeend", items.map(lineHtml).join(""));
+    st.count += items.length;
+    while (log.children.length > CHAT_KEEP_MSGS * 2) log.removeChild(log.firstChild);
+    var news = items.filter(function (it) { return !it.sys && it.m.uid !== C.uid; }).length, mine = items.some(function (it) { return !it.sys && it.m.uid === C.uid; });
     if (panelOpen) {
       if (stick || mine) { log.scrollTop = log.scrollHeight; st.pill = false; }
       else if (news) st.pill = true;
@@ -148,19 +166,37 @@ var ChatUI = (function () {
     el("chatDemo").hidden = (Chat.live() && !SIM) || !!st.failed;
     if (!live) { el("chatHere").hidden = true; el("chatHereBtn").setAttribute("aria-expanded", "false"); }
   }
+  /* The layout is CSS (index.html): body.chatopen gives the phone split or the wide column. These only keep the
+     visible screen size (the keyboard shrinks it) so the split fits what you can see. */
+  var vv = window.visualViewport;
+  function fit() {
+    var r = document.documentElement.style;
+    if (vv && panelOpen) { r.setProperty("--vvh", vv.height + "px"); r.setProperty("--vvt", vv.offsetTop + "px"); }
+    else { r.removeProperty("--vvh"); r.removeProperty("--vvt"); }
+  }
+  if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
   function open() {
     panelOpen = true; st.id = S.pick; st.unread = 0; st.pill = false;
-    el("chatPanel").hidden = false; el("chatCatch").hidden = false;
+    el("chatPanel").hidden = false; document.body.classList.add("chatopen"); el("chatBtn").setAttribute("aria-expanded", "true"); fit();
     drawGate(); dot(); ensure();
     var log = el("chatLog"); log.scrollTop = log.scrollHeight; drawPill();
-    var f = !myName() ? el("chatNameIn") : el("chatForm").hidden ? el("chatClose") : el("chatInput"); if (f) f.focus();
+    if (!myName()) el("chatNameIn").focus();
     /* The panel checks the clock too (it may open before kickoff and the chat opens while it is showing). */
     if (!timer) timer = setInterval(tick, CHATUI_TICK_MS);
   }
   function close() {
     if (!panelOpen) return;
-    panelOpen = false; el("chatPanel").hidden = true; el("chatCatch").hidden = true; el("chatSug").hidden = true; el("chatSug").innerHTML = "";
+    panelOpen = false; el("chatPanel").hidden = true; document.body.classList.remove("chatopen"); el("chatBtn").setAttribute("aria-expanded", "false"); fit();
+    el("chatSug").hidden = true; el("chatSug").innerHTML = "";
     var b = el("chatBtn"); if (b && S.view === "game") b.focus();
+  }
+  function splitLayout() { return !window.matchMedia("(min-width:780px)").matches; }
+  /* A sheet opening (settings, team card, week, ticker view) while the chat is split under the game: the chat closes. */
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(function () {
+      if (panelOpen && splitLayout() && document.querySelector(".sheet:not([hidden]):not(#nameSheet), .dongview:not([hidden])")) close();
+    });
+    document.querySelectorAll(".sheet, .dongview").forEach(function (n) { mo.observe(n, { attributes: true, attributeFilter: ["hidden"] }); });
   }
 
   /* ---------- names ---------- */
@@ -187,7 +223,7 @@ var ChatUI = (function () {
   /* Escape or a tap outside: the welcome sheet, then the chat panel. Returns true if it closed something. */
   function closeTop(fromScrim) {
     if (!el("nameSheet").hidden) { welcomeClose(false); return true; }
-    if (!fromScrim && panelOpen) { close(); return true; }
+    if (!fromScrim && panelOpen && !document.querySelector(".sheet:not([hidden]), .dongview:not([hidden])")) { close(); return true; }
     return false;
   }
 
@@ -214,9 +250,8 @@ var ChatUI = (function () {
   }
 
   /* ---------- wiring ---------- */
-  el("chatBtn").onclick = open;
+  el("chatBtn").onclick = function () { if (panelOpen) close(); else open(); };
   el("chatClose").onclick = close;
-  el("chatCatch").onclick = close;
   el("chatNew").onclick = function () { var log = el("chatLog"); log.scrollTop = log.scrollHeight; st.pill = false; drawPill(); };
   el("chatLog").addEventListener("scroll", function () { var log = el("chatLog"); if (atBottom(log)) { st.pill = false; drawPill(); } });
   el("chatHereBtn").onclick = function () {
@@ -243,6 +278,6 @@ var ChatUI = (function () {
   return {
     open: open, close: close, reset: reset, closeTop: closeTop, welcome: welcome, refresh: refresh,
     /* for the checks */
-    debug: { conn: function () { return C; }, state: function () { return { connected: !!C, rendered: st.rendered.length, unread: st.unread, phase: phase(), panel: panelOpen }; } }
+    debug: { conn: function () { return C; }, state: function () { return { connected: !!C, rendered: st.count, unread: st.unread, phase: phase(), panel: panelOpen }; } }
   };
 })();
