@@ -21,6 +21,7 @@ var CHAT_KEEP_AFTER_MS = 60 * 60000;      /* and is deleted this long after the 
 var CHAT_FLAP_MS = 30000;            /* a leave followed by a join within this long shows nothing */
 var CHAT_KEEP_MSGS = 300;            /* messages kept per channel on a phone */
 var CHAT_PALETTE = 8;                /* name colours: --chat-0 .. --chat-7 in index.html */
+var CHAT_DEMO_GAP_MS = 20000;        /* demo friends: at most one reply this often each, unless @mentioned */
 var CHAT_FRESH_FINAL_MS = 5 * 3600000;    /* a finished game kicked off less than this ago may still have its last hour of chat */
 
 var Chat = (function () {
@@ -136,12 +137,119 @@ var Chat = (function () {
     return e.type === "join" ? e.name + " joined the chat" : e.type === "leave" ? e.name + " left the chat" : (e.old || "Someone") + " is now " + e.name;
   }
 
+  /* ---------- the demo friends' replies (rule-based; nothing leaves the page) ----------
+     A friend reads a message once their own stream reaches its game moment (gt + their delay; at once for a friend
+     with less delay than the sender), then takes a human pause. They only mention plays their own stream has shown. */
+  /* When a friend can read a message: its game moment on their stream, never before it was sent. Never without a gt. */
+  function readyAt(msg, friendDelay) {
+    if (!msg || !isNum(msg.gt)) return Infinity;
+    return Math.max(dueAt(msg.gt, friendDelay), isNum(msg.ts) ? msg.ts : 0);
+  }
+  /* Typing and thinking time for a reply: 2 s, up to 6 s for long ones. */
+  function pauseMs(line) { return 2000 + Math.min(4000, String(line || "").length * 80); }
+  /* One reply per friend per gap, unless they were @mentioned. */
+  function canReply(lastAt, nowServer, mentioned) { return !!mentioned || !isNum(lastAt) || lastAt <= 0 || nowServer - lastAt >= CHAT_DEMO_GAP_MS; }
+  function esc2(x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function hasWord(text, w) { return !!w && new RegExp("(^|[^\\p{L}\\p{N}])" + esc2(w) + "($|[^\\p{L}\\p{N}])", "iu").test(text); }
+  var KEYWORDS = [["greet", /\b(hi|hello|hey|yo|sup|hiya|howdy)\b/i], ["bye", /\b(bye|cya|see ya|gtg|goodnight|night all|later all)\b/i], ["lol", /\b(lol|haha+|hehe+|lmao)\b/i],
+    ["td", /\b(td|touchdown)\b/i], ["pick", /\b(interception|intercept|picked|pick six|pick)\b/i], ["flag", /\b(flag|penalty|holding|offside)\b/i],
+    ["punt", /\b(punt|punts)\b/i], ["sack", /\b(sack|sacked)\b/i], ["fg", /\b(fg|field goal|kicker)\b/i], ["refs", /\b(refs?|referees?)\b/i]];
+  /* What a message is about: mentions of the friends first, then team and player names, keywords, a question.
+     ctx: {friends: [names], teams: [{ab, nm, loc}], players: [surnames]}. Returns strings like "mention:TV-Tom", "team:TEN", "td", "question". */
+  function matchTopics(text, ctx) {
+    var t = String(text || ""), out = [];
+    (ctx.friends || []).forEach(function (n) {
+      var short = n.indexOf("-") > 0 ? n.slice(n.indexOf("-") + 1) : n;
+      if (mentions(t, n) || hasWord(t, n) || hasWord(t, short)) out.push("mention:" + n);
+    });
+    (ctx.teams || []).forEach(function (tm) {
+      if ((tm.ab && tm.ab.length > 1 && hasWord(t, tm.ab)) || hasWord(t, tm.nm) || hasWord(t, tm.loc)) out.push("team:" + tm.ab);
+    });
+    (ctx.players || []).forEach(function (n) { if (n.length > 2 && hasWord(t, n)) out.push("player:" + n); });
+    KEYWORDS.forEach(function (k) { if (k[1].test(t)) out.push(k[0]); });
+    if (/\?\s*$/.test(t)) out.push("question");
+    return out;
+  }
+  /* Surnames in play text ("J.Allen", "K. Walker III"), for the player trigger. */
+  function playerNames(texts) {
+    var seen = {}, out = [];
+    texts.forEach(function (x) { String(x || "").replace(/\b[A-Z]\.\s?([A-Z][A-Za-z'\-]{2,})/g, function (_, n) { if (!seen[n]) { seen[n] = 1; out.push(n); } return ""; }); });
+    return out;
+  }
+  /* The next template of a group that has not been used in this game (rotating start); marks it used. null when all are. */
+  function chooseLine(list, used, seed, can) {
+    for (var k = 0; k < list.length; k++) {
+      var i = (seed + k) % list.length, key = list[i];
+      if (used[key] || (can && !can(key))) continue;
+      used[key] = 1; return key;
+    }
+    return null;
+  }
+  /* {me} your name, {team} the team you mentioned, {player} the player, {play} what the friend's stream just showed. */
+  var TPL = {
+    tom: {
+      greet: ["Heyyy {me}! 👋", "Yo {me}!! Ready? 🏈", "Hey hey 🙌", "Sup {me} 😄"],
+      bye: ["Later {me}! 👋", "Catch ya 🏈", "Bye!! 🙌"],
+      mention: ["Yeah?? 😄", "I'm here, I'm here 🙋", "{me} what's up?", "Hold on, watching {play} 👀"],
+      question: ["Hmm good question 🤔", "No idea!! 😅", "Yes!! Obviously 🙌", "Ha, I was just thinking that", "Dunno, {play} confused me 🤷"],
+      td: ["TOUCHDOWN!! 🔥🔥", "Six!! 🙌", "Get in!! 🏈🔥", "Cannot sit still 😤"],
+      pick: ["PICKED!! 😱", "Turnover!! 🔥", "He threw that straight to them 😂"],
+      flag: ["FLAG!! 🚩", "Oh come ON 🚩😤", "Was that really a foul?? 🚩"],
+      punt: ["Punt time 😴", "Boring punt 🥱", "Pin them deep!! 🏈"],
+      sack: ["SACKED!! 💥", "Boom 💥💥", "Right on top of him 😬"],
+      fg: ["Kick it!! 🥅", "Three points, I'll take it 🙌", "Don't miss!! 😬"],
+      refs: ["Refs are blind 🙈", "The refs again?? 😤", "Ref ball today 🙄"],
+      lol: ["😂😂", "Haha right?? 😂", "lol 🤣"],
+      teamfav: ["{team} all day!! 🙌", "Yes!! {team}!! 🔥", "{team} 🏈🏈"],
+      teamopp: ["{team}?? 😂 no chance", "Not {team} again 🙄", "{team} are going down 😏"],
+      player: ["{player} is cooking!! 🔥", "{player}!! 🙌", "Love {player} 😄", "{player}, come on!! 😤"],
+      banter: ["{other} 😂 you can't be serious", "Hey {other}, you saw {play}? 👀", "{other} always the last to know 😜"]
+    },
+    lise: {
+      greet: ["Hi {me}.", "Oh, hello.", "Hey. Just got the stream going.", "Evening, {me}."],
+      bye: ["See you, {me}.", "Bye. I'll stay for the replays.", "Night."],
+      mention: ["Yes, I'm here.", "{me}? Hold on, just saw {play}.", "Reading. Slowly. My stream is behind.", "Hm?"],
+      question: ["Honestly? No idea.", "Good question. Ask me in 20 seconds.", "Probably. Just saw {play}.", "I'd say yes, but I'm behind."],
+      td: ["Just saw it. Fine, touchdown.", "Oh, so that was a touchdown. Nice.", "Wait, now I see it. Wow.", "Six. Sure."],
+      pick: ["Oh, that pick. Just got there.", "Well, that was a gift.", "Just saw it. Ouch."],
+      flag: ["There's the flag. Just saw it.", "I saw {play}, no idea what the flag is for.", "Of course there's a flag."],
+      punt: ["Punt. Finally a quiet moment.", "Just saw the punt. Riveting.", "Time for a snack."],
+      sack: ["Just saw the sack. Painful.", "He had all day. Not.", "Sacked. Classic."],
+      fg: ["Just saw the kick. Fine.", "Three points. Very exciting.", "Good, I guess."],
+      refs: ["The refs are consistent: consistently confusing.", "I stopped arguing with the refs.", "Flip a coin, same result."],
+      lol: ["Ha. Fair.", "Okay, that was funny.", "lol, yes."],
+      teamfav: ["{team}. Obviously.", "Mm, {team}. Good taste.", "{team} are fine. Mostly."],
+      teamopp: ["{team}? Bold.", "Not impressed by {team}.", "{team} will fade. Watch."],
+      player: ["{player}? Overrated. Mostly.", "{player} did fine, I suppose.", "I'll give {player} that one."],
+      banter: ["{other}, you're ahead of me again.", "Spoilers, {other}. Not really, I just saw {play}.", "{other}, calm down."]
+    }
+  };
+  /* The reply for a message with these topics, in character, or null. ctx: {key, me, fav (team abbreviation), play, used, seed, other}.
+     Only lines whose placeholders can be filled are used. */
+  function replyFor(topics, ctx) {
+    var groups = TPL[ctx.key], order = [];
+    topics.forEach(function (t) { if (/^player:/.test(t)) order.push(["player", t.slice(7)]); });
+    topics.forEach(function (t) { if (/^team:/.test(t)) order.push([t.slice(5) === ctx.fav ? "teamfav" : "teamopp", t.slice(5)]); });
+    ["greet", "bye", "td", "pick", "flag", "sack", "fg", "punt", "refs", "lol"].forEach(function (k) { if (topics.indexOf(k) >= 0) order.push([k, ""]); });
+    if (topics.indexOf("question") >= 0) order.push(["question", ""]);
+    if (topics.some(function (t) { return /^mention:/.test(t); })) order.push(["mention", ""]);
+    if (ctx.banter) order.unshift(["banter", ""]);
+    for (var g = 0; g < order.length; g++) {
+      var grp = groups[order[g][0]], arg = order[g][1];
+      var key = chooseLine(grp, ctx.used, ctx.seed || 0, function (tpl) {
+        return !(/\{play\}/.test(tpl) && !ctx.play) && !(/\{other\}/.test(tpl) && !ctx.other);
+      });
+      if (key) return key.replace(/\{me\}/g, ctx.me || "").replace(/\{team\}/g, arg).replace(/\{player\}/g, arg).replace(/\{play\}/g, ctx.play || "").replace(/\{other\}/g, ctx.other || "");
+    }
+    return null;
+  }
+
   /* ---------- the demo backend ----------
      Two pretend friends: TV-Tom (10 s behind live) and Laggy-Lise (18 s behind). They join, react to the plays the
      page receives (scoring, turnovers, sacks, flags, big gains) at the moment they would see them, chat now and then,
      and Lise leaves and comes back. Their messages are stamped with the same stampFor as everybody's, so they arrive
      in sync with your own delay. The page's clock (Date.now) is the server clock. */
-  var FRIENDS = [{ uid: "demo-tom", name: "TV-Tom", delay: 10000 }, { uid: "demo-lise", name: "Laggy-Lise", delay: 18000 }];
+  var FRIENDS = [{ uid: "demo-tom", name: "TV-Tom", delay: 10000, key: "tom" }, { uid: "demo-lise", name: "Laggy-Lise", delay: 18000, key: "lise" }];
   var DEMO_TALK = ["This game is something else", "Snacks are ready", "Anyone else's stream buffering?", "Our kicker is on fire tonight",
     "Pizza arrived, great timing", "I can't watch this defence", "That's a proper football game"];
   var DEMO_REACT_MAX_MS = 150000;   /* plays older than this when the page found them get no reaction */
@@ -157,7 +265,7 @@ var Chat = (function () {
   }
   function demoConnect(eventId, me) {
     var t0 = Date.now(), n = 0, hs = null, msgs = [], events = [], present = {}, meta = {}, plan = [], reacted = {}, lastSent = 0, myName = me.name, talk = 0;
-    var uid = "demo-me";
+    var uid = "demo-me", used = { tom: {}, lise: {} }, lastReply = {}, replyN = 0;
     function at(ms, fn) { plan.push({ at: t0 + ms, fn: fn }); }
     function ev(type, u, name, old) { var e = { id: "e" + (++n), type: type, uid: u, name: name, at: Date.now() }; if (old) e.old = old; events.push(e); if (hs) hs.event(e); }
     function pres() { if (hs) hs.presence(JSON.parse(JSON.stringify(present))); }
@@ -185,6 +293,44 @@ var Chat = (function () {
         });
       });
     }
+    /* What the friends know of this game (teams, who they back, names) and the play their own stream is showing. */
+    function gameCtx() {
+      var T = typeof teamsOf === "function" && typeof S !== "undefined" && S.sum ? teamsOf(S.sum) : {}, teams = [], texts = [];
+      [T.away, T.home].forEach(function (t) { if (t && t.ab) teams.push({ ab: t.ab, nm: t.nm || "", loc: t.loc || "" }); });
+      if (typeof allPlays === "function" && typeof S !== "undefined" && S.sum) allPlays(S.sum).forEach(function (p) { texts.push(p.text); });
+      return { friends: FRIENDS.map(function (f) { return f.name; }), teams: teams, players: playerNames(texts) };
+    }
+    function playSeenBy(f, atTime) {
+      if (typeof allPlays !== "function" || typeof S === "undefined" || !S.sum) return "";
+      var hit = null;
+      allPlays(S.sum).forEach(function (p) { if (S.seen[p.id] && !isNonPlay(p) && Delay.receivedAt(p) <= stampFor(atTime, f.delay)) hit = p; });
+      var s0 = hit && hit.start || {};
+      return hit ? (s0.down > 0 && s0.shortDownDistanceText ? "that " + s0.shortDownDistanceText + " play" : "that last play") : "";
+    }
+    /* A friend may answer a message: when their stream reaches it, plus a pause; every rule is checked again when they send. */
+    function consider(m, banter) {
+      var ctx = gameCtx(), topics = matchTopics(m.text, ctx), tm = ctx.teams;
+      FRIENDS.forEach(function (f, i) {
+        if (f.uid === m.uid || !present[f.uid]) return;
+        var other = FRIENDS[1 - i], mentioned = topics.indexOf("mention:" + f.name) >= 0, anyMention = topics.some(function (t) { return /^mention:/.test(t); });
+        var fav = tm.length ? tm[i % tm.length].ab : "";
+        var mine = topics.filter(function (t) { return !/^mention:/.test(t) || t === "mention:" + f.name; });
+        var team = topics.filter(function (t) { return /^team:/.test(t); })[0];
+        var speaks = mentioned || (!anyMention && topics.length && (team ? team.slice(5) === fav : (replyN + i) % 2 === 0) && Math.random() < 0.7) || (banter && Math.random() < 0.9);
+        if (!speaks || (banter && !mentioned && Math.random() > 0.25)) return;
+        if (topics.indexOf("question") >= 0 && !mentioned && Math.random() < 0.3) return;
+        var ready = readyAt(m, f.delay); if (!isFinite(ready)) return;
+        var now = Date.now(), pre = Math.max(ready, now);
+        var line = replyFor(mine, { key: f.key, me: myName, fav: fav, play: playSeenBy(f, pre), used: used[f.key], seed: replyN++, other: banter ? m.name : "", banter: banter });
+        if (!line) return;
+        var when = pre + pauseMs(line);
+        plan.push({ at: when, fn: function () {
+          if (!present[f.uid] || !canReply(lastReply[f.uid], Date.now(), mentioned)) return;
+          lastReply[f.uid] = Date.now(); say(f, line);
+          if (!banter && Math.random() < 0.25) consider(msgs[msgs.length - 1], true);
+        } });
+      });
+    }
     var c = {
       demo: true, uid: uid,
       serverNow: function () { return Date.now(); },
@@ -199,6 +345,7 @@ var Chat = (function () {
         lastSent = now;
         var m = { id: "m" + (++n), uid: uid, name: name, text: text, gt: gt, ts: now };
         msgs.push(m); if (hs) hs.msg(m);
+        consider(m, false);
         return Promise.resolve();
       },
       setName: function (name) { var old = myName; myName = name; present[uid] = { name: name }; if (old !== name) ev("rename", uid, name, old); pres(); },
@@ -327,5 +474,6 @@ var Chat = (function () {
 
   return { stampFor: stampFor, dueAt: dueAt, isDue: isDue, pick: pick, needsTag: needsTag, playAt: playAt, dueTime: dueTime, opensAt: opensAt, phase: phase,
     cleanName: cleanName, cleanText: cleanText, canSend: canSend, colorOf: colorOf, mentions: mentions, suggest: suggest,
-    sysLines: sysLines, lineText: lineText, connect: connect, live: live, friends: FRIENDS };
+    sysLines: sysLines, lineText: lineText, connect: connect, live: live, friends: FRIENDS,
+    readyAt: readyAt, pauseMs: pauseMs, canReply: canReply, matchTopics: matchTopics, playerNames: playerNames, chooseLine: chooseLine, replyFor: replyFor, templates: TPL };
 })();
