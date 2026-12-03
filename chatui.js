@@ -1,14 +1,15 @@
 /* Delay Booth · GameDay chat, part 2: the panel, the welcome sheet and the settings name (rules and backends: chat.js).
-   The Chat button sits under the clock in the game view (pregame page too) and toggles the chat, which never covers the game:
-   on a phone the screen splits (scoreboard and the current drive card pinned on top, chat below with its box at the bottom);
-   on a wide screen (780 px and up) the chat is a column on the right and the game stays fully usable. A sheet opening in the
-   split layout closes the chat first (no sheets on top of the chat). Messages are listed in the order they reach you.
+   The Chat button sits under the clock in the game view (pregame page too) and toggles the chat, which keeps the game in view:
+   on a phone it is a sheet like the others, nearly full height, with the current drive card at its top (still tappable and
+   swipeable) and the chat below with its box at the bottom; on a wide screen (780 px and up) the chat is a column on the
+   right and the game stays fully usable. A sheet opening over the phone chat closes the chat first (no sheets on top of sheets). Messages are listed in the order they reach you.
    Only messages that are due are ever put on the page: held ones live in memory and nothing about them shows (no count,
    no typing hint, no dot, no sound). Joins, leaves and name changes are not spoilers and show at once.
    Only ChatUI is global. */
 "use strict";
 var CHATUI_TICK_MS = 500;       /* the panel checks what has become due this often */
 var CHATUI_NEAR_BOTTOM_PX = 48; /* closer than this to the end of the list counts as "at the bottom" */
+var CHATUI_SHORT_PX = 560;      /* below this visible height (keyboard up) the chat sheet's drive card shows only its chart */
 var CHATUI_BANNER_MS = 4000;     /* the alert banner stays this long */
 var CHATUI_NAME_KEY = "db_name";
 
@@ -167,35 +168,38 @@ var ChatUI = (function () {
     el("chatDemo").hidden = (Chat.live() && !SIM) || !!st.failed;
     if (!live) { el("chatHere").hidden = true; el("chatHereBtn").setAttribute("aria-expanded", "false"); }
   }
-  /* The layout is CSS (index.html): body.chatopen gives the phone split or the wide column. These only keep the
-     visible screen size (the keyboard shrinks it) so the split fits what you can see. */
+  /* The layout is CSS (index.html): body.chatopen gives the phone sheet or the wide column. These only keep the
+     visible screen size (the keyboard shrinks it) so the phone sheet fits what you can see. */
   var vv = window.visualViewport;
   function fit() {
     var r = document.documentElement.style;
     if (vv && panelOpen) { r.setProperty("--vvh", vv.height + "px"); r.setProperty("--vvt", vv.offsetTop + "px"); }
     else { r.removeProperty("--vvh"); r.removeProperty("--vvt"); }
+    /* Little room (keyboard up): the card keeps only its chart (still tappable and swipeable) so the messages keep room. */
+    document.body.classList.toggle("chatshort", panelOpen && (vv ? vv.height : innerHeight) < CHATUI_SHORT_PX);
   }
   if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
-  /* The drive card moves to (or from) its pinned place: it glides there instead of jumping (the chat slides by CSS). */
-  function glide(change) {
-    var c = document.querySelector("#drives .dcard"), r0 = c && c.getBoundingClientRect();
-    change();
-    var r1 = c && c.getBoundingClientRect();
-    if (!c || !c.animate || !r1.width || window.matchMedia("(prefers-reduced-motion:reduce)").matches || !splitLayout()) return;
-    c.animate([{ transform: "translateY(" + (r0.top - r1.top) + "px)" }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+  /* On a phone the open chat sheet holds the current drive card (render.js puts it there); opening or closing moves it. */
+  var keptScroll = 0;   /* where the message list was when the chat stepped aside, for its return */
+  function hostsCard() { return panelOpen && splitLayout() && S.view === "game"; }
+  function moveCard() {
+    if (typeof endLive === "function" && S.live && S.live.attached) endLive();
+    if (S.view === "game" && typeof render === "function") { S.keys.drives = null; render(); }
   }
+  if (window.matchMedia) { var mq = window.matchMedia("(min-width:780px)"); if (mq.addEventListener) mq.addEventListener("change", function () { if (panelOpen) moveCard(); }); }
   function open(keep) {
     reopenLater = false; panelOpen = true; st.id = S.pick; st.unread = 0; st.pill = false;
-    glide(function () { el("chatPanel").hidden = false; document.body.classList.add("chatopen"); }); el("chatBtn").setAttribute("aria-expanded", "true"); fit();
+    el("chatPanel").hidden = false; document.body.classList.add("chatopen"); moveCard(); el("chatBtn").setAttribute("aria-expanded", "true"); fit();
     drawGate(); dot(); ensure();
-    var log = el("chatLog"); if (keep !== true) log.scrollTop = log.scrollHeight; drawPill();
+    var log = el("chatLog"); log.scrollTop = keep === true ? keptScroll : log.scrollHeight; drawPill();
     if (!myName()) el("chatNameIn").focus();
     /* The panel checks the clock too (it may open before kickoff and the chat opens while it is showing). */
     if (!timer) timer = setInterval(tick, CHATUI_TICK_MS);
   }
   function close() {
     if (!panelOpen) return;
-    panelOpen = false; glide(function () { el("chatPanel").hidden = true; document.body.classList.remove("chatopen"); }); el("chatBtn").setAttribute("aria-expanded", "false"); fit();
+    keptScroll = el("chatLog").scrollTop;
+    panelOpen = false; el("chatPanel").hidden = true; document.body.classList.remove("chatopen"); moveCard(); el("chatBtn").setAttribute("aria-expanded", "false"); fit();
     el("chatSug").hidden = true; el("chatSug").innerHTML = "";
     var b = el("chatBtn"); if (b && S.view === "game") b.focus();
   }
@@ -315,7 +319,7 @@ var ChatUI = (function () {
   setTimeout(function () { welcome(false); }, 400);
 
   return {
-    alert: alertNow, open: open, close: close, reset: reset, closeTop: closeTop, welcome: welcome, refresh: refresh,
+    alert: alertNow, open: open, hostsCard: hostsCard, close: close, reset: reset, closeTop: closeTop, welcome: welcome, refresh: refresh,
     /* for the checks */
     debug: { conn: function () { return C; }, state: function () { return { connected: !!C, rendered: st.count, unread: st.unread, phase: phase(), panel: panelOpen }; } }
   };

@@ -138,7 +138,8 @@ function renderDrives(j,T,V,L){
     }).join("");
     html.push({q:q,h:'<details class="drive'+(sc?" sc":"")+'" data-k="'+esc(d.id)+'"'+style+(open?" open":"")+'><summary><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":""):" live")+'">'+esc(res)+'</span></summary><ol class="plays">'+items+'</ol></details>'});
   });
-  var box=$("drives");
+  var box=$("drives"), cc=$("chatCard"), inChat=!!(cc&&window.ChatUI&&ChatUI.hostsCard());
+  if(cc)cc.innerHTML="";
   /* Before kickoff: one page (no Drives/Stats tabs), the game info below it. */
   var pg=!html.length&&S.state==="pre"&&window.Pregame?Pregame.html(j,T):"";
   box.closest("main").classList.toggle("pregame",!!pg);
@@ -146,8 +147,10 @@ function renderDrives(j,T,V,L){
   if(!html.length){box.innerHTML='<div class="empty">'+(S.state==="pre"?"Kickoff soon. Start DAZN at kickoff, then match the first play using the delay buttons above.":"Holding plays back by "+fmtDelay(S.delay)+". The first one shows up when your stream reaches it.")+'</div>';return}
   var list=[], lastQ=null;
   html.reverse().forEach(function(x){if(x.q!==lastQ&&x.q){list.push('<h4 class="qhead">'+esc(qLabel(x.q))+'</h4>');lastQ=x.q}list.push(x.h)});
-  box.innerHTML=(L?fieldChart(L):"")+list.join("");
-  var cardEl=box.querySelector(".dcard");
+  /* With the chat open on a phone, the current drive card sits at the top of the chat sheet (chatui.js). */
+  if(inChat){box.innerHTML=list.join("");cc.innerHTML=L?fieldChart(L):""}
+  else box.innerHTML=(L?fieldChart(L):"")+list.join("");
+  var cardEl=(inChat?cc:box).querySelector(".dcard");
   if(cardEl&&S.spec3d)DriveCard.bind(cardEl,S.spec3d,{onBusy:function(on,card){
     if(on){if(S.live)endLive();S.replay=card}
     else{if(S.replay===card)S.replay=null;S.keys.drives=null;render()}}});

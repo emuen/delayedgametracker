@@ -206,24 +206,22 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .info dd{margin:0;min-width:0;overflow-wrap:anywhere}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-/* GameDay chat (chatui.js): a panel over the lower part of the screen, a clear catcher above it so the scoreboard stays visible. */
+/* GameDay chat (chatui.js). */
 .chatbtn{position:relative;margin-top:6px;min-height:44px;padding:0 16px;border-radius:var(--rs);border:1.5px solid var(--fg);background:none;color:var(--fg);font:800 15px var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .chatdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--fg);margin-left:7px;vertical-align:middle}
 .chatpanel{max-height:none;overflow:hidden;background:var(--surface);overscroll-behavior:contain;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-/* Phone (under 780 px): the screen splits. Only the current drive card is pinned on top (it scales down when the keyboard
-   takes space), the chat takes everything below with its box at the bottom. The scoreboard and the simulator bar step aside. */
+/* Phone (under 780 px): the chat is a sheet over the game, nearly full height and sized to the visible screen (the keyboard
+   shrinks it), with the current drive card at its top (render.js puts the card there, chatcard) and the chat below. The page
+   behind stays where it is. */
 @media (max-width:779px){
   body.chatopen{overflow:hidden}
-  body.chatopen #gameView{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh);z-index:5;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
-  body.chatopen .bar{display:none}
-  body.chatopen #gameView>main{flex:0 1 auto;min-height:0;overflow:hidden;width:100%;padding:8px max(14px,env(safe-area-inset-left,0px)) 0}
-  body.chatopen #gameView>main.pregame{display:none}
-  body.chatopen .tabs,body.chatopen #stats{display:none!important}
-  body.chatopen #drives>:not(.dcard){display:none}
-  body.chatopen #drives .dcard{margin-bottom:0}
-  body.chatopen #drives .dc-c img{width:auto!important;max-width:100%;max-height:clamp(70px,calc(var(--vvh,100dvh) * .3),300px);margin:0 auto}
   body.chatopen .dock{display:none}
-  body.chatopen .chatpanel{position:relative;max-height:none;box-shadow:none;border-radius:0;flex:1 1 0;min-height:150px;border-top:1px solid var(--line);overflow:hidden}
+  body.chatopen .chatpanel{top:calc(var(--vvt,0px) + 10px + env(safe-area-inset-top,0px));bottom:auto;height:calc(var(--vvh,100dvh) - 10px - env(safe-area-inset-top,0px));max-height:none}
+  .chatcard:empty{display:none}
+  .chatcard .dcard{margin:0}
+  .chatcard .dc-c img{width:auto!important;max-width:100%;max-height:clamp(60px,calc(var(--vvh,100dvh) * .3 - 40px),300px);margin:0 auto}
+  .chatcard .dc-hint{display:none}
+  body.chatshort .chatcard .cap,body.chatshort .chatcard .dc-ctl,body.chatshort .chathere,body.chatshort .chatdemo{display:none!important}
 }
 /* Wide (780 px and up): the chat is a column on the right; the game view keeps its full width beside it and stays usable. */
 @media (min-width:780px){
@@ -234,6 +232,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   .chatpanel{position:fixed;left:auto;right:0;top:0;bottom:0;width:340px;max-height:none;z-index:21;border-left:1px solid var(--line);padding-top:calc(10px + env(safe-area-inset-top,0px))}
   body.chatopen .sheet:not(.chatpanel),body.chatopen .dongview,body.chatopen .scrim{right:340px}
   .chatpanel .grip{display:none}
+  .chatcard{display:none}
   body .chatpanel[hidden]{left:auto;right:0;top:0;bottom:0;width:340px;height:auto;transform:translateX(100%)}
 }
 /* ---- Sheets and panels: one slide transition for all of them (native-app feel). A closed one stays laid out but invisible
@@ -517,6 +516,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 </main>
 <section class="sheet chatpanel" id="chatPanel" hidden aria-labelledby="chatTitle"><div class="in">
   <div class="sheethead"><button class="sx" id="chatClose" aria-label="Close chat">✕</button><h2 id="chatTitle">GameDay</h2><button class="alt" id="chatHereBtn" aria-expanded="false" aria-controls="chatHere"><span>Here now · 0</span></button></div>
+  <div class="chatcard" id="chatCard"></div>
   <div class="chatdemo" id="chatDemo" hidden>Demo — chat isn't connected yet</div>
   <div class="chathere" id="chatHere" hidden></div>
   <div class="chatgate" id="chatGate"></div>
@@ -610,7 +610,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="core.js?v=7rmwepg"></script>
 <script src="delay.js?v=1w"></script>
 <script src="feed.js?v=13rsmwe"></script>
-<script src="render.js?v=7pgrswpgt"></script>
+<script src="render.js?v=7pgrswpgu"></script>
 <script src="playtext.js?v=2wx"></script>
 <script src="chartspec.js?v=10pgrtumw"></script>
 <script src="drivecard.js?v=3rm"></script>
@@ -622,7 +622,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="players.js?v=2sgrmwet"></script>
 <script src="alerts.js?v=22prsmwx"></script>
 <script src="chat.js?v=3"></script>
-<script src="chatui.js?v=8"></script>
+<script src="chatui.js?v=9"></script>
 <script src="main.js?v=10grmwe"></script>
 </body>
 </html>
