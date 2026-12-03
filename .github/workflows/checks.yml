@@ -34,11 +34,12 @@ jobs:
             if [ -f "$f" ]; then node --check "$f" || fail=1; fi
           done
           exit $fail
-      - name: Shared data files are readable (players.json, crews.json)
+      - name: Shared data files are readable (players.json, crews.json, ranks.json)
         if: always()
         run: |
           python3 -c "import json; d=json.load(open('players.json')); n=len(d['players']); print(n, 'players'); assert n >= 1700, 'players.json looks incomplete'"
           python3 -c "import json; json.load(open('crews.json')); print('crews.json ok')"
+          python3 -c "import json; d=json.load(open('ranks.json')); assert d['season']==0, 'ranks.json in the repo must stay the empty sample (season 0); the live one is on the data branch'; print('ranks.json ok')"
       - name: Unit check
         if: always()
         run: node tests/unit.js

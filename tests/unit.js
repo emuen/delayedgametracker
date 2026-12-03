@@ -604,3 +604,44 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], ok, ab => ab === 'SEA' ? 'x' : ''), false, 'a No spoilers team played');
   });
 }
+
+/* ---------- league ranks from before this week (scripts/ranks.js, pregame.js) ---------- */
+{
+  const R = require(path.join(__dirname, '..', 'scripts', 'ranks.js'));
+  const ctx = { console, Date, Math, JSON }; ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DIR, 'pregame.js'), 'utf8') + '\nthis.Pregame=Pregame;', ctx, { filename: 'pregame.js' });
+  const P = ctx.Pregame;
+  const board = (...states) => ({ season: { year: 2026, type: 2 }, week: { number: 13 }, events: states.map(s => ({ competitions: [{ status: { type: { state: s } } }] })) });
+  test('ranks.js weekOf: saves only between weeks', () => {
+    assert.deepEqual(R.weekOf(board('pre', 'pre')), { season: 2026, type: 2, week: 13 }, 'nothing started: before this week');
+    assert.deepEqual(R.weekOf(board('post', 'post')), { season: 2026, type: 2, week: 14 }, 'all over: before next week');
+    assert.equal(R.weekOf(board('post', 'pre')), null, 'Thursday game played, the rest to come');
+    assert.equal(R.weekOf(board('in', 'pre')), null, 'a game under way');
+    assert.equal(R.weekOf(board()), null, 'no games');
+    assert.equal(R.weekOf({}), null); assert.equal(R.weekOf(null), null);
+  });
+  const espn = n => ({ categories: [{ name: 'passing', names: ['totalPointsPerGame'] }, { name: 'rushing', names: ['rushingYardsPerGame'] }, { name: 'kicking', names: ['fieldGoalPct'] }],
+    teams: Array.from({ length: n }, (_, i) => ({ team: { id: i + 1 }, categories: [{ name: 'passing', splitId: '0', values: [20 + i] }, { name: 'passing', splitId: '900', values: [30 - i] }, { name: 'kicking', splitId: '0', values: [80] }] })) });
+  test('ranks.js cut: keeps passing and rushing, both sides, needs (nearly) all teams', () => {
+    const c = R.cut(espn(32));
+    assert.deepEqual(c.categories.map(x => x.name), ['passing', 'rushing']);
+    assert.equal(c.teams.length, 32); assert.equal(c.teams[0].team.id, '1');
+    assert.deepEqual(c.teams[0].categories.map(x => x.splitId), ['0', '900'], 'kicking dropped, opponent side kept');
+    assert.equal(R.cut(espn(29)), null); assert.equal(R.cut(null), null);
+    assert.equal(P.rankTable(c)['opp:passing.totalPointsPerGame']['3'], 28, 'the page reads the cut table');
+  });
+  const sum = (year, type, week) => ({ header: { season: { year, type }, week } });
+  test('Pregame.weekKey and preTable: the before-this-week table only for this game\'s week', () => {
+    assert.deepEqual(plain(P.weekKey(sum(2026, 2, 13))), { season: 2026, type: 2, week: 13 });
+    assert.deepEqual(plain(P.weekKey({ header: { season: { year: 2026, type: 2 }, competitions: [{ week: 4 }] } })), { season: 2026, type: 2, week: 4 });
+    assert.equal(P.weekKey({}), null);
+    const snap = { season: 2026, type: 2, week: 13, table: R.cut(espn(32)) };
+    assert.ok(P.preTable(snap, sum(2026, 2, 13)));
+    assert.equal(P.preTable(snap, sum(2026, 2, 14)), null, 'last week\'s snapshot');
+    assert.equal(P.preTable(snap, sum(2026, 3, 13)), null, 'other season type');
+    assert.equal(P.preTable(snap, sum(2025, 2, 13)), null, 'other season');
+    assert.equal(P.preTable({ season: 0, type: 0, week: 0, table: null }, sum(2026, 2, 13)), null, 'the repo\'s empty sample');
+    assert.equal(P.preTable(null, sum(2026, 2, 13)), null);
+    assert.equal(P.preTable(Object.assign({}, snap, { table: R.cut(espn(32)) && { categories: [], teams: [] } }), sum(2026, 2, 13)), null, 'empty table');
+  });
+}

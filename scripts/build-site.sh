@@ -8,12 +8,15 @@
 set -e
 . "$(dirname "$0")/shared.sh"
 out=$1 main=$2 beta=$3 lab=$4 data=$5
-DATA_FILES="players.json crews.json"   # written by the bots to the data branch
+DATA_FILES="players.json crews.json ranks.json"   # written by the bots to the data branch
+DATA_LATER="ranks.json"   # may not be on the data branch yet (its bot saves only between weeks): main's copy stays
 [ -n "$out" ] && [ -f "$main/index.html" ] || die "usage: build-site.sh OUT MAIN_DIR [BETA_DIR] [LAB_DIR]"
 rm -rf "$out" && mkdir -p "$out"
 cp "$main"/*.js "$main"/index.html "$out"/
 for n in $SHARED_FILES; do cp "$main/$n" "$out/"; done
-if [ -n "$data" ]; then for n in $DATA_FILES; do cp "$data/$n" "$out/" || die "data branch has no $n"; done; echo "live data from $data"; fi
+if [ -n "$data" ]; then for n in $DATA_FILES; do
+  if [ ! -f "$data/$n" ] && echo " $DATA_LATER " | grep -q " $n "; then echo "data branch has no $n yet: main's copy"; continue; fi
+  cp "$data/$n" "$out/" || die "data branch has no $n"; done; echo "live data from $data"; fi
 check_dir "$out"
 env_dir() {   # $1 source checkout, $2 folder name, $3 title prefix
   [ -n "$1" ] && [ -f "$1/index.html" ] || return 0

@@ -1,0 +1,38 @@
+name: Update league ranks
+on:
+  schedule:
+    - cron: "23 10 * * *"   # once a day, at a time with no NFL game on (scripts/ranks.js saves only between weeks)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/ranks.js, .github/workflows/ranks.yml]
+permissions:
+  contents: write
+  actions: write     # to start "Publish site" after saving
+concurrency: data-branch   # one bot at a time writes the data branch
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4          # main: the script
+      - uses: actions/checkout@v4          # the data branch: where the live ranks.json lives
+        with: { ref: data, path: data }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Update
+        run: |
+          [ -f data/ranks.json ] && cp data/ranks.json ranks.json || true   # the script reads and replaces this copy
+          node scripts/ranks.js ranks.json
+          cp ranks.json data/ranks.json
+      - name: Save to the data branch if changed, then publish
+        working-directory: data
+        run: |
+          git add ranks.json
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update league ranks (before this week)"
+          for i in 1 2 3; do git pull --rebase -q origin data && git push -q origin HEAD:data && break; sleep 5; done
+          gh workflow run pages.yml --ref main -R "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

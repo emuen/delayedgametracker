@@ -163,6 +163,9 @@ const SCAN = async () => {
       init: fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); },
       initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
     await pg.addInitScript('window.__FLAGS = ' + FLAGS.toString());
+    /* The league table from before this week (ranks.json from the data branch), for the pregame game's week. */
+    await pg.route(/\/ranks\.json/, r => { const h = Object.values(M.sums).find(s => s.fpi).header || {};
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify({ season: +h.season.year, type: +h.season.type, week: +(h.week != null ? h.week : h.competitions[0].week), table: leagueTable(M) }) }); });
     const snap = async (label, prep) => {
       if (prep) await prep(); await B.settle(pg);
       const f = path.join(OUT, 'ui-' + scheme + '-' + label + '.png'); await pg.screenshot({ path: f });
@@ -394,8 +397,8 @@ const SCAN = async () => {
       if (rows.some(r => !r.children[1].textContent.trim() || r.children[1].textContent.trim() === '–')) out.push('pregame: a standings row has no team name');
       if (!document.querySelector('.tabs') || document.querySelector('.tabs').offsetParent) out.push('pregame: the Drives/Stats tabs should be hidden');
       if (!/Season per game/.test(tx)) out.push('pregame: season per game missing');
-      if (d.querySelector('.cvals .rk')) out.push('pregame: league ranks show while a game is under way');
-      if (!/League ranks show once/.test(tx)) out.push('pregame: the held-back league ranks note is missing');
+      if (d.querySelectorAll('.cmp:not(.pg-match) .cvals .rk').length < 12) out.push('pregame: league ranks from before this week missing (a game is under way, so these should show)');
+      if (!/before this week's games/.test(tx)) out.push('pregame: the ranks should say they are from before this week\'s games');
       if (!document.getElementById('info').offsetParent) out.push('pregame: game info missing');
       if (rows.filter(r => r.hasAttribute('data-team')).length !== rows.length) out.push('pregame: standings rows should open the team card');
       return out; });
