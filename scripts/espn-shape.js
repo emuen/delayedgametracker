@@ -27,6 +27,22 @@ const SUMMARY = [
   ['drives.previous[].plays[].statYardage', 0.8], ['drives.previous[].plays[].start.yardsToEndzone', 0.8],
   ['drives.previous[].plays[].end.yardsToEndzone', 0.8], ['drives.previous[].plays[].start.downDistanceText', 0.5],
 ];
+/* Before kickoff (the pregame view, pregame.js): season leaders and division standings in the summary,
+   and ESPN's FPI chances (projections values: 0 wins, 4 win division %, 5 make playoffs %). */
+const PREGAME = [
+  ['leaders[].team.id', 1], ['leaders[].leaders[].name', 1], ['leaders[].leaders[].leaders[].athlete.id', 0.9],
+  ['leaders[].leaders[].leaders[].mainStat.value', 0.9], ['standings.groups[].standings.entries[].id', 1],
+  ['standings.groups[].standings.entries[].stats[].name', 1],
+];
+const FPI_URL = 'https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en';
+function checkFpi(f) {
+  const res = check(f, [['teams[].team.id', 1], ['teams[].categories[].name', 1]]);
+  const vals = (f.teams || []).map(t => ((t.categories || []).find(c => c.name === 'projections') || {}).values).filter(Boolean);
+  const pct = x => typeof x === 'number' && x >= 0 && x <= 100;
+  const good = vals.filter(v => pct(v[5]) && pct(v[4]) && v[4] <= v[5] + 0.5 && typeof v[0] === 'number' && v[0] >= 0 && v[0] <= 17.5).length;
+  res.push(['teams[].categories[projections] chances in place', vals.length >= 30 && good / vals.length >= 0.9, good + '/' + vals.length]);
+  return res;
+}
 /* Values at a path; a list in the middle of a path ([]) contributes one value per item. */
 function valuesAt(obj, path) {
   let cur = [obj];
@@ -66,6 +82,10 @@ async function main() {
     const pick = ev.find(e => st(e) === 'in') || ev.filter(e => st(e) === 'post').pop();
     live = (ev.find(e => st(e) === 'in') || {}).id || '';
     gameId = pick && pick.id;
+    const pre = ev.find(e => st(e) === 'pre');
+    if (pre) check(await get(API + '/summary?event=' + pre.id), PREGAME).forEach(r => res.push(['pregame ' + pre.id + ' ' + r[0], r[1], r[2]]));
+    try { checkFpi(await get(FPI_URL)).forEach(r => res.push(['fpi ' + r[0], r[1], r[2]])); }
+    catch (e) { res.push(['fpi could be read', false, e.message]); }
   }
   if (gameId) checkSummary(await get(API + '/summary?event=' + gameId)).forEach(r => res.push(['summary ' + gameId + ' ' + r[0], r[1], r[2]]));
   else res.push(['a game to check the summary on', true, 'none this week yet']);
@@ -76,4 +96,4 @@ async function main() {
   process.exitCode = fail ? 1 : 0;
 }
 if (require.main === module) main().catch(e => { console.log('  FAIL  ESPN could not be read: ' + e.message + '\nlive='); process.exitCode = 1; });
-module.exports = { valuesAt, check, checkBoard, checkSummary, BOARD, SUMMARY };
+module.exports = { valuesAt, check, checkBoard, checkSummary, checkFpi, BOARD, SUMMARY, PREGAME };

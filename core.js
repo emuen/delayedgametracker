@@ -122,7 +122,8 @@ function poll(){
     S.state=(((hdrComp(j).status||{}).type||{}).state)||"pre";
     /* Box scores for the stats tabs, kept with when they arrived; a box score that didn't change since
        the last one isn't kept again (the stats tab shows the same numbers either way). */
-    if(j.boxscore){
+    /* Before kickoff ESPN's box score holds season averages, not this game's stats: not kept (the stats tab shows them as season averages). */
+    if(j.boxscore&&S.state!=="pre"){
       var bk=JSON.stringify(j.boxscore), lastSnap=S.snaps[S.snaps.length-1];
       if(!lastSnap||lastSnap.key!==bk)S.snaps.push({t:now,box:j.boxscore,key:bk});
     }

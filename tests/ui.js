@@ -30,6 +30,7 @@ function mock() {
     events.push({ id: v.header.id, date: c.date, competitions: [c], status: c.status });
     const h = JSON.parse(JSON.stringify(v.header)); h.competitions[0].status = c.status;
     sums[v.header.id] = { header: h, drives: { previous: Object.values(v.drives).sort((a, b) => a.id - b.id) }, boxscore: { teams: [], players: [] }, gameInfo: { venue: { fullName: 'Stadium' } } };
+    if (c.status.type.state === 'pre') pregame(sums[v.header.id], c, events[0]);
   });
   const day = n => new Date(Date.UTC(2026, 8, 10) + n * 864e5).toISOString();
   const cal = [
@@ -38,6 +39,30 @@ function mock() {
     { value: '3', label: 'Postseason', entries: ['Wild Card', 'Divisional Round', 'Conference Championship', 'Super Bowl'].map((l, i) => ({ value: String(i + 1), label: l, startDate: day(126 + 7 * i) })) }];
   const scoring = JSON.parse(fs.readFileSync(path.join(DIR, 'fixtures.json'), 'utf8')).filter(x => /^(pass_td|run_td|fg_good)$/.test(x.type) && x.i === 0).map(x => x.game);
   return { scoring, sb: { season: { year: 2026, type: 2 }, week: { number: wk }, events, leagues: [{ calendar: cal }] }, sums, main: games[0].header.id, wk };
+}
+
+/* Before kickoff ESPN adds season leaders, the two divisions' standings and season averages (box score);
+   one rival in the division plays in a live game, so its record must wait. Shapes as ESPN sent them (Dec 2026). */
+function pregame(sum, c, liveEv) {
+  sum.drives = { previous: [] };
+  const roster = JSON.parse(fs.readFileSync(path.join(DIR, '..', 'players.json'), 'utf8')), R = roster.p || roster.players || roster;
+  const ids = Object.keys(R), ofTeam = ab => ids.filter(id => (R[id].team || R[id].t) === ab);
+  const rival = liveEv.competitions[0].competitors[0].team;
+  const lines = [['passingYards', 'YDS', '2,763', '264/395, 19 TD, 11 INT'], ['rushingYards', 'YDS', '812', '171 CAR, 4.7 AVG, 6 TD'], ['receivingYards', 'YDS', '1,024', '71 REC, 14.4 AVG, 7 TD'], ['sacks', 'SACK', '9.5', '9.5 SACK, 31 TOT'], ['totalTackles', 'TOT', '88', '88 TOT, 52 SOLO']];
+  sum.leaders = c.competitors.map(t => ({ team: t.team, leaders: lines.map((l, i) => { const id = ofTeam(t.team.abbreviation)[i] || '9' + i;
+    return { name: l[0], displayName: l[0], leaders: [{ value: 1, displayValue: l[3], summary: l[3], mainStat: { value: l[2], label: l[1] },
+      athlete: { id, displayName: 'Christian McCaffrey-Longname ' + i, shortName: 'C. McCaffrey' + i, jersey: String(10 + i), position: { abbreviation: ['QB', 'RB', 'WR', 'DE', 'LB'][i] } } }] }; }) }));
+  const entry = (tm, w, l) => ({ team: tm.displayName, id: String(tm.id), stats: [{ name: 'wins', value: w }, { name: 'losses', value: l }, { name: 'overall', summary: w + '-' + l, displayValue: w + '-' + l }] });
+  const away = c.competitors.find(t => t.homeAway === 'away').team, home = c.competitors.find(t => t.homeAway === 'home').team;
+  const fill = [{ displayName: 'New York Jets', id: 20, abbreviation: 'NYJ' }, { displayName: 'Miami Dolphins', id: 15, abbreviation: 'MIA' }, { displayName: 'Buffalo Bills', id: 2, abbreviation: 'BUF' }]
+    .filter(f => ![away, home, rival].some(t => t.abbreviation === f.abbreviation));
+  sum.standings = { groups: [
+    { header: '2026 NFC West Standings', standings: { entries: [entry(away, 7, 4), entry(rival, 10, 1), entry(fill[0], 3, 8)] } },
+    { header: '2026 AFC West Standings', standings: { entries: [entry(fill[1], 6, 5), entry(home, 8, 3)] } }] };
+  const st = [['totalPointsPerGame', 'Points Per Game', '25.6', '22.1'], ['yardsPerGame', 'Total Yards', '390.8', '344.0'], ['passingYardsPerGame', 'Yards Passing', '262.1', '240.5'],
+    ['rushingYardsPerGame', 'Yards Rushing', '128.7', '103.5'], ['totalPointsPerGameAllowed', 'Points Allowed Per Game', '16.0', '21.4'], ['yardsPerGameAllowed', 'Yards Allowed', '309.7', '330.2']];
+  sum.boxscore = { teams: c.competitors.map((t, k) => ({ team: t.team, statistics: st.map(s => ({ name: s[0], label: s[1], displayValue: s[2 + k] })) })), players: [] };
+  sum.fpi = { teams: c.competitors.map((t, k) => ({ team: { id: t.team.id, abbreviation: t.team.abbreviation }, categories: [{ name: 'projections', values: k ? [12.006, 4.979, 6.8, null, 44.4, 99.8, 63.4, 18.7, 8.8, 34.5] : [10.388, 6.592, 3.2, null, 0.3, 62.5, 41.7, 10.1, 5.3, 20.0] }] })) };
 }
 
 /* Flags for what is on screen right now (runs in the page). */
@@ -109,7 +134,7 @@ const SCAN = async () => {
   const shots = [], flags = {}, errors = [];
   for (const scheme of ['light', 'dark']) {
     const pg = await B.open(b, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true, three: 'real', fonts: 'allow', errors,
-      espn: u => { const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
+      espn: u => { if (/powerindex/.test(u)) return Object.values(M.sums).find(s => s.fpi).fpi; const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
       init: fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); },
       initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
     await pg.addInitScript('window.__FLAGS = ' + FLAGS.toString());
@@ -210,6 +235,19 @@ const SCAN = async () => {
       DG.game = { title: 'Scores', sub: 'Q3 8:42', items: items }; dongGame(); }, M.scoring));
     await pg.evaluate(() => dongClose());
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
+    /* Pregame view (spec scoreboard-and-game-list): matchup, key players, standings; season averages in the stats tab. */
+    const preId = Object.keys(M.sums).find(k => M.sums[k].fpi);
+    await pg.goto(B.pageUrl(SUB, '#g-' + preId));
+    await pg.waitForFunction(() => document.querySelector('#drives .pg-match') && /playoffs/i.test(document.querySelector('#drives .pg-match').textContent) && !/Checking/.test(document.getElementById('drives').textContent), null, { timeout: 30000 });
+    await snap('pregame', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabDrives').click(); }));
+    if (scheme === 'light') flags['light · pregame behaviour'] = await pg.evaluate(() => { const out = [], d = document.getElementById('drives'), tx = d.textContent;
+      if (d.querySelectorAll('.pg-keys').length !== 2) out.push('pregame: expected key players for both teams');
+      if (!/63%|62%/.test(tx)) out.push('pregame: playoff chance missing');
+      const rows = [...d.querySelectorAll('.pg-st tr')], live = rows.filter(r => r.querySelector('.pend'));
+      if (!live.length) out.push('pregame: the rival playing now should have its record held back');
+      if (rows.some(r => /10-1/.test(r.textContent))) out.push('pregame: a live team\'s record shows');
+      return out; });
+    await snap('pregame stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); document.getElementById('segTeam').click(); }));
     await pg.close();
   }
   /* One contact sheet: light row on top, dark below. */

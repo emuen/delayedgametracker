@@ -25,7 +25,7 @@ async function launch(o) { await serve(); return pw.chromium.launch(o && o.gl ? 
 
 /* o: viewport, deviceScaleFactor, colorScheme, hasTouch, init (function run before the page's scripts, with o.initArg),
    three: 'real' | 'stub' (default stub: the flat chart), fonts: 'allow' | 'block' (default block),
-   espn: function(url) -> body (string or object) for ESPN requests (default: an empty scoreboard),
+   espn: function(url) -> body (string or object) for ESPN requests, the FPI power index included (default: an empty scoreboard),
    errors: array that collects page errors (default: a new one, returned as pg.errors). */
 async function open(b, o) {
   o = o || {};
@@ -36,7 +36,7 @@ async function open(b, o) {
   if (o.init) await pg.addInitScript(o.init, o.initArg);
   const three = o.three === 'real' && fs.existsSync(THREE) ? fs.readFileSync(THREE, 'utf8') : 'window.THREE=undefined;';
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: three }));
-  await pg.route('https://site.api.espn.com/**', r => {
+  await pg.route(/^https:\/\/site(\.web)?\.api\.espn\.com\//, r => {
     const body = o.espn ? o.espn(r.request().url()) : EMPTY_SB;
     r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   });

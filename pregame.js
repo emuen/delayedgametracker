@@ -1,0 +1,177 @@
+/* Delay Booth · The pregame view (Drives tab before kickoff): each team's season so far.
+   - Matchup: record, place in the division, ESPN's chances to make the playoffs and win the division.
+   - Key players: ESPN's season leaders for each team (passing, rushing, receiving, sacks, tackles).
+   - Division standings for both teams' divisions.
+   Everything here is from before this game, so it can't spoil it. Other teams in the standings can be
+   playing (or have just played) while the user waits, so their records only show once their game is
+   over and ended at least one delay ago, and never for a "No spoilers" team that has played this week.
+   Sources: the game's summary (leaders, standings), this week's scoreboard (who is playing), and
+   ESPN's FPI power index (chances). The last two are fetched here; if either fails, that part is
+   left out (the records wait, the chances don't show). */
+"use strict";
+var Pregame=(function(){
+  var PRE_FPI_URL="https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en";
+  var PRE_FPI_MS=6*3600*1000;    /* FPI changes once a week or so */
+  var PRE_BOARD_MS=2*60*1000;    /* who is playing: read again this often */
+  var PRE_RETRY_MS=60*1000;      /* after a failed read, wait this long */
+  /* FPI "projections" values, by position (matched against ESPN's FPI page, Dec 2026):
+     0 projected wins, 1 projected losses, 4 win division %, 5 make playoffs %. */
+  var FPI_W=0, FPI_DIV=4, FPI_PO=5;
+  var CATS=[["passingYards","Passing"],["rushingYards","Rushing"],["receivingYards","Receiving"],["sacks","Sacks"],["totalTackles","Tackles"]];
+  var fpi={at:0,data:null,busy:false}, board={at:0,ev:null,busy:false,key:""};
+
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+  /* ---------- reading ESPN (pure) ---------- */
+  /* A team's season leaders: [{cat, id, name, pos, num, stat, label, line}] in CATS order. */
+  function leadersOf(j,teamId){
+    var t=((j&&j.leaders)||[]).filter(function(x){return String(((x.team||{}).id))===String(teamId)})[0];
+    if(!t)return [];
+    var out=[];
+    CATS.forEach(function(c){
+      var cat=(t.leaders||[]).filter(function(x){return x.name===c[0]})[0], l=cat&&(cat.leaders||[])[0], a=l&&l.athlete;
+      if(!a)return;
+      var ms=l.mainStat||{};
+      out.push({cat:c[1],id:String(a.id||""),name:a.displayName||a.fullName||a.shortName||"",short:a.shortName||a.displayName||"",
+        pos:((a.position||{}).abbreviation)||"",num:a.jersey||"",stat:ms.value!=null?String(ms.value):String(l.value==null?"":l.value),
+        label:ms.label||"",line:l.summary||""});
+    });
+    return out;
+  }
+  var ABS=null;   /* full team name -> abbreviation (from games.js NAMES) */
+  function abOf(tm){
+    if(tm&&tm.abbreviation)return tm.abbreviation;
+    if(!ABS){ABS={};Object.keys(window.NAMES||{}).forEach(function(k){ABS[NAMES[k]]=k})}
+    var n=typeof tm==="string"?tm:(tm&&(tm.displayName||tm.name))||"";
+    return ABS[n]||"";
+  }
+  function recOf(e){
+    var st=e.stats||[], o=st.filter(function(s){return /^overall$/i.test(s.name||s.type||"")})[0];
+    if(o&&(o.summary||o.displayValue))return o.summary||o.displayValue;
+    function n(k){var s=st.filter(function(x){return x.name===k})[0];return s?Math.round(+s.value||0):null}
+    var w=n("wins"),l=n("losses"),t=n("ties");
+    return w==null||l==null?"":w+"-"+l+(t?"-"+t:"");
+  }
+  /* The division a team is in, from the summary's standings: {title, rows:[{id, ab, rec, me}]}, ESPN's order. */
+  function standingOf(j,teamId){
+    var groups=(((j&&j.standings)||{}).groups)||[];
+    for(var g=0;g<groups.length;g++){
+      var ent=(((groups[g]||{}).standings)||{}).entries||[];
+      var rows=ent.map(function(e){var tm=e.team, id=String(e.id||(tm&&tm.id)||"");return {id:id,ab:abOf(tm),rec:recOf(e),me:id===String(teamId)}});
+      if(rows.some(function(r){return r.me})){
+        var title=String(groups[g].header||groups[g].divisionHeader||"").replace(/^\d{4}(-\d{2})?\s*/,"").replace(/\s*Standings$/i,"");
+        /* Best record first; ties keep ESPN's order (its tiebreakers). */
+        rows.forEach(function(r,i){var n=String(r.rec).split("-").map(Number), g=(n[0]||0)+(n[1]||0)+(n[2]||0);r.pct=g?((n[0]||0)+(n[2]||0)/2)/g:0;r.i=i});
+        rows.sort(function(a,b){return b.pct-a.pct||a.i-b.i});
+        return {title:title,rows:rows};
+      }
+    }
+    return null;
+  }
+  /* "2nd" (the division's name is on its table below) */
+  function placeOf(s,teamId){
+    if(!s)return "";
+    var i=s.rows.map(function(r){return r.id}).indexOf(String(teamId)); if(i<0)return "";
+    var n=i+1, suf=n===1?"st":n===2?"nd":n===3?"rd":"th";
+    return n+suf;
+  }
+  /* ESPN FPI chances for a team: {playoff, div} (percent), or null when missing or not sensible. */
+  function oddsOf(data,teamId){
+    var t=((data&&data.teams)||[]).filter(function(x){return String(((x.team||{}).id))===String(teamId)})[0];
+    var c=t&&(t.categories||[]).filter(function(x){return x.name==="projections"})[0], v=c&&c.values;
+    if(!v)return null;
+    var po=v[FPI_PO], dv=v[FPI_DIV], w=v[FPI_W];
+    function pct(x){return typeof x==="number"&&x>=0&&x<=100}
+    /* Guard against ESPN reordering the columns: chances in range, winning the division never likelier
+       than making the playoffs, projected wins within a season. */
+    if(!pct(po)||!pct(dv)||dv>po+0.5||typeof w!=="number"||w<0||w>17.5)return null;
+    return {playoff:po,div:dv};
+  }
+  function pctTx(x){return x==null?"–":x>0&&x<1?"<1%":x<100&&x>99?">99%":Math.round(x)+"%"}
+  /* May a team's record in the standings show? Its game this week (in events): not started, or over,
+     ended at least one delay ago (finalOk) and the team isn't "No spoilers" (pref "x"). No game this
+     week (bye): yes. Who is playing not known yet (events null): no. Pure. */
+  function recordShows(ab,events,finalOk,pref){
+    if(!events)return false;
+    var e=events.filter(function(x){return (((x.competitions||[])[0]||{}).competitors||[]).some(function(c){return ((c.team||{}).abbreviation)===ab})})[0];
+    if(!e)return true;
+    var st=((((e.competitions||[])[0]||{}).status||e.status||{}).type||{}).state||"pre";
+    if(st==="pre")return true;
+    if(st==="in")return false;
+    return !!finalOk(e)&&pref(ab)!=="x";
+  }
+
+  /* ---------- fetching ---------- */
+  function report(why,e){if(typeof Monitor!=="undefined")Monitor.problem("pregame-odds",{why:why},e)}
+  function redraw(){if(S.view==="game"&&S.state==="pre"){S.keys.drives=null;render()}}
+  function need(j){
+    var now=Date.now();
+    if(!fpi.busy&&(fpi.data?now-fpi.at>PRE_FPI_MS:now-fpi.at>PRE_RETRY_MS)){
+      fpi.busy=true;
+      getJSON(PRE_FPI_URL).then(function(d){fpi.data=d;fpi.at=Date.now();
+        var T=teamsOf(j);if(T.home&&!oddsOf(d,T.home.id))report("shape")},
+        function(e){fpi.at=Date.now();report("fetch",e)})
+      .then(function(){fpi.busy=false;redraw()});
+    }
+    var h=(j&&j.header)||{}, se=h.season||{}, wk=(h.week!=null?h.week:(h.competitions&&h.competitions[0]||{}).week);
+    var key=se.year&&se.type&&wk?"?dates="+se.year+"&seasontype="+se.type+"&week="+wk:"";
+    if(key!==board.key){board.key=key;board.ev=null;board.at=0}
+    if(!board.busy&&now-board.at>(board.ev?PRE_BOARD_MS:PRE_RETRY_MS)){
+      board.busy=true;
+      getJSON(API+"/scoreboard"+key).then(function(sb){if(board.key===key){board.ev=sb.events||[];board.at=Date.now()}},
+        function(){board.at=Date.now()})
+      .then(function(){board.busy=false;redraw()});
+    }
+  }
+
+  /* ---------- drawing ---------- */
+  function sty(c){return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
+  function face(p,c){
+    if(!window.Players)return "";
+    var r=Players.byId(p.id)||{name:p.name,pos:p.pos,num:p.num};
+    return Players.face(r,{size:44,num:p.num,bg:c&&c.bg,ink:c&&c.ink});
+  }
+  function html(j,T){
+    if(!T.away||!T.home)return "";
+    need(j);
+    var TC=badgeColors(j,T), ca=TC[T.away.id], ch=TC[T.home.id];
+    var sa=standingOf(j,T.away.id), sh=standingOf(j,T.home.id);
+    var oa=oddsOf(fpi.data,T.away.id), oh=oddsOf(fpi.data,T.home.id);
+    /* Division tables. A rival whose record can't show yet could also give its result away through the
+       order and places, so then the table is alphabetical, without places, and the matchup leaves out
+       the division place. */
+    var now=Date.now(), playing=[T.away.ab,T.home.ab], hidden={};
+    function finalOk(e){return Delay.finalSafe(e.id)||now-Date.parse(e.date)>LONG_AGO}
+    function nm(ab){return (window.NAMES&&NAMES[ab])||ab}
+    var divs=[sa,sh&&(!sa||sh.title!==sa.title)?sh:null].filter(Boolean).map(function(s){
+      var shows=s.rows.map(function(r){return playing.indexOf(r.ab)>=0||recordShows(r.ab,board.ev,finalOk,teamPref)});
+      var safe=shows.every(Boolean), rs=s.rows.map(function(r,i){return {r:r,show:shows[i]}});
+      if(!safe){hidden[s.title]=1;rs.sort(function(a,b){return nm(a.r.ab)<nm(b.r.ab)?-1:1})}
+      return '<div class="card pg-div"><h3>'+esc(s.title||"Division")+'</h3><table class="pg-st">'+rs.map(function(x,i){
+        var mine=playing.indexOf(x.r.ab)>=0;
+        return '<tr'+(mine?' class="me"':'')+'><td>'+(safe?i+1:"")+'</td><td>'+esc(nm(x.r.ab))+'</td><td>'+(x.show?esc(x.r.rec):'<span class="pend" aria-label="Shows once their game matches your delay">–</span>')+'</td></tr>'}).join("")+'</table>'+
+        (safe?'':'<div class="pg-src">'+(board.ev?"Some teams are playing: their records and the order show once their games match your delay.":"Checking who is playing…")+'</div>')+'</div>';
+    });
+    function place(s,id){return s&&!hidden[s.title]?placeOf(s,id):""}
+    function myRec(s,id){var r=s&&s.rows.filter(function(x){return x.me})[0];return r?r.rec:""}
+    var awayComp=(hdrComp(j).competitors||[]).filter(function(c){return c.homeAway==="away"})[0], homeComp=(hdrComp(j).competitors||[]).filter(function(c){return c.homeAway==="home"})[0];
+    function hdrRec(c){var r=((c&&c.record)||[]).filter(function(x){return x.type==="total"})[0]||((c&&c.record)||[])[0];return r?(r.summary||r.displayValue||""):""}
+    var rows=[["Record",myRec(sa,T.away.id)||hdrRec(awayComp),myRec(sh,T.home.id)||hdrRec(homeComp)],
+      ["Division",place(sa,T.away.id),place(sh,T.home.id)]];
+    if(oa||oh){rows.push(["Make playoffs",pctTx(oa&&oa.playoff),pctTx(oh&&oh.playoff)]);rows.push(["Win division",pctTx(oa&&oa.div),pctTx(oh&&oh.div)])}
+    var out=[];
+    out.push('<p class="pg-hint">Kickoff soon. Start DAZN at kickoff, then match the first play with the delay buttons above.</p>');
+    out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+'>'+esc(T.home.ab)+'</span></div>'+
+      rows.filter(function(r){return r[1]||r[2]}).map(function(r){return '<div class="crow"><div class="cvals"><b>'+esc(r[1]||"–")+'</b><span>'+esc(r[0])+'</span><i>'+esc(r[2]||"–")+'</i></div></div>'}).join("")+
+      (oa||oh?'<div class="pg-src">Chances: ESPN Football Power Index</div>':'')+'</div>');
+    [[T.away,ca],[T.home,ch]].forEach(function(x){
+      var L=leadersOf(j,x[0].id); if(!L.length)return;
+      out.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
+        return '<li>'+face(p,x[1])+'<div class="pg-who"><small>'+esc(p.cat)+'</small><b>'+esc(p.short)+'</b><span>'+esc([p.pos,p.line].filter(Boolean).join(" · "))+'</span></div>'+
+          '<div class="pg-num"><b>'+esc(p.stat)+'</b><small>'+esc(p.label)+'</small></div></li>'}).join("")+'</ul></div>');
+    });
+    out.push(divs.join(""));
+    return out.join("");
+  }
+  return {html:html,leadersOf:leadersOf,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx};
+})();

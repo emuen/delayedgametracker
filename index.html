@@ -196,6 +196,26 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .info dd{margin:0;min-width:0;overflow-wrap:anywhere}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* pregame view */
+.pg-hint{margin:2px 2px 12px;font-size:13px;color:var(--muted)}
+.pg-src{font-size:11px;color:var(--muted);margin-top:8px;text-align:center}
+.pg-pl{list-style:none;margin:0;padding:0}
+.pg-pl li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 0 12px;border-top:1px solid var(--line)}
+.pg-pl li:first-child{border-top:0}
+.pg-who{min-width:0;display:flex;flex-direction:column;gap:1px}
+.pg-who small{font:700 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pg-who b{font-weight:600;font-size:15px}
+.pg-who span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.pg-num{text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.pg-num b{font:800 22px/1 var(--display);font-variant-numeric:tabular-nums}
+.pg-num small{font:700 11px var(--display);letter-spacing:.1em;color:var(--muted)}
+.pg-st td{padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.pg-st tr:last-child td{border-bottom:0}
+.pg-st td:first-child{width:1.6em;color:var(--muted);font:600 14px var(--display)}
+.pg-st td:last-child{text-align:right;font:600 16px var(--display)}
+.pg-st tr.me td{font-weight:700;color:var(--fg)}
+.pg-st tr.me td:first-child{color:var(--fg)}
+.pg-div{padding-bottom:8px}
 /* game list */
 .lhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:calc(14px + env(safe-area-inset-top,0px))}
 .lhead h1{margin:0;font:900 26px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
@@ -457,15 +477,16 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="monitor.js?v=3"></script>
 <script src="drivecore.js?v=18portume"></script>
 <script src="chart2d.js?v=18grm"></script>
-<script src="core.js?v=6rmwe"></script>
+<script src="core.js?v=6rmwepg"></script>
 <script src="delay.js?v=1w"></script>
 <script src="feed.js?v=13rsmwe"></script>
-<script src="render.js?v=7pgrsw"></script>
+<script src="render.js?v=7pgrswpg"></script>
 <script src="playtext.js?v=2wx"></script>
 <script src="chartspec.js?v=10pgrtumw"></script>
 <script src="drivecard.js?v=3rm"></script>
-<script src="stats.js?v=2rmw"></script>
+<script src="stats.js?v=2rmwpg"></script>
 <script src="games.js?v=20rsw"></script>
+<script src="pregame.js?v=1"></script>
 <script src="live.js?v=3rm"></script>
 <script src="players.js?v=2sgrmwe"></script>
 <script src="alerts.js?v=19prsmwx"></script>
