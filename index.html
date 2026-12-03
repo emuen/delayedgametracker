@@ -17,6 +17,7 @@
   --los:#1f63d1; --ltg:#d9a400;
   --display:"Big Shoulders Display","Arial Narrow",system-ui,sans-serif;
   --body:"Work Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --chat-0:#1f63d1; --chat-1:#1d6b3f; --chat-2:#7a4fb5; --chat-3:#0e7490; --chat-4:#a21caf; --chat-5:#be185d; --chat-6:#4d6a00; --chat-7:#5b5fc7;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -24,6 +25,7 @@
   --accent:#e9bc34; --accent-ink:#161616; --score:#6fc59a; --warn:#ee6352;
   --field:#26332c; --ez:#2e3d34; --yard:#4f6658; --kick:#9aa3ad; --ret:#b79be8;
   --los:#6ea8ff; --ltg:#ffd23f; --plate:transparent; --plate-ink:#eef1f4; --plate-border:2px solid #eef1f4;
+  --chat-0:#6ea8ff; --chat-1:#6fc59a; --chat-2:#b79be8; --chat-3:#5fd0e8; --chat-4:#e08ae8; --chat-5:#f08ab4; --chat-6:#b5d26a; --chat-7:#9aa5ff;
   --r:14px; --rs:8px; color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -196,6 +198,47 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .info dd{margin:0;min-width:0;overflow-wrap:anywhere}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* GameDay chat (chatui.js): a panel over the lower part of the screen, a clear catcher above it so the scoreboard stays visible. */
+.chatbtn{position:relative;margin-top:6px;min-height:44px;padding:0 16px;border-radius:var(--rs);border:1.5px solid var(--fg);background:none;color:var(--fg);font:800 15px var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.chatdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--fg);margin-left:7px;vertical-align:middle}
+.chatcatch{position:fixed;inset:0;z-index:20;touch-action:none;background:transparent}
+.chatpanel{position:fixed;left:0;right:0;bottom:0;z-index:21;height:max(300px,min(58vh,calc(100vh - 250px)));background:var(--surface);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);overscroll-behavior:contain;
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.chatpanel .in{max-width:640px;height:100%;margin:0 auto;display:flex;flex-direction:column;gap:6px;min-height:0}
+.chathead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chathead h2{margin:0;font:700 20px var(--display);letter-spacing:.04em}
+.chathead .btns{display:flex;gap:8px}.chathead .btns button{white-space:nowrap}
+.chathead .btns button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer}
+.chathead .btns button.alt{background:none;color:var(--fg);border-color:var(--line)}
+.chatdemo{font-size:12px;color:var(--muted);border:1px dashed var(--accent);border-radius:var(--rs);padding:4px 10px}
+.chathere{display:flex;flex-wrap:wrap;gap:2px 14px;padding:6px 0;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.chathere[hidden]{display:none}
+.chatgate{padding:22px 12px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r);overflow-wrap:anywhere}
+.chatgate small{display:block;margin-top:4px;font-size:12px}
+.chatwrap{position:relative;flex:1;min-height:0;display:flex}
+.chatlog{flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 0}
+.cm{padding:4px 0;font-size:15px;overflow-wrap:anywhere}
+.cm .cn{font-weight:700}
+.cm.me .cn::after{content:" (you)";font-weight:500;color:var(--muted);font-size:12px}
+.cm.hit{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:inset 3px 0 var(--fg);padding-left:8px;border-radius:var(--rs)}
+.cm .at{font-weight:700}
+.cs{padding:3px 0;font-size:12px;color:var(--muted)}
+.chatnew{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chatnew[hidden]{display:none}
+.chatsug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chatsug[hidden]{display:none}
+.chatsug .chip{flex:none;font-size:14px;font-weight:600}
+.chatform{display:flex;gap:8px}
+.chatform input{flex:1;min-width:0}
+.chatform button{flex:none;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer}
+.chatform[hidden],.chatlog[hidden],.chatgate[hidden],.chatdemo[hidden],.chathint[hidden]{display:none}
+.chathint{margin:0;font-size:12px;color:var(--muted)}
+.nameform{display:grid;gap:8px}
+.nameform[hidden]{display:none}
+.nameform .row{display:flex;gap:8px}
+.nameform input{flex:1}
+.nameform button{flex:none;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer}
+.nameerr{margin:0;font-size:12px;color:var(--muted);min-height:1em}
 /* team card sheet (teamcard.js) and team taps */
 [data-team]{cursor:pointer}
 .tc-h{margin:6px 0 0;font:700 13px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
@@ -401,7 +444,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   <div class="simbar" id="simbar" hidden></div>
   <div class="score" id="scoreRow">
     <div class="tm" id="awayBox"><span class="ab" id="awayAb">AWAY</span><span class="tol" id="awayTol" aria-label="Timeouts left"></span><span class="pts" id="awayPts">–</span></div>
-    <div class="mid"><div id="mid">Loading<small>&nbsp;</small></div></div>
+    <div class="mid"><div id="mid">Loading<small>&nbsp;</small></div><button class="chatbtn" id="chatBtn" aria-haspopup="dialog">Chat<i class="chatdot" id="chatDot" hidden></i></button></div>
     <div class="tm" id="homeBox"><span class="ab" id="homeAb">HOME</span><span class="tol" id="homeTol" aria-label="Timeouts left"></span><span class="pts" id="homePts">–</span></div>
   </div>
   <div class="statusrow" id="statusrow">
@@ -443,6 +486,23 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   <div id="dvStory" class="dvstory" hidden></div>
 </div></div>
 <div class="scrim" id="scrim" hidden></div>
+<div class="chatcatch" id="chatCatch" hidden></div>
+<section class="chatpanel" id="chatPanel" hidden role="dialog" aria-labelledby="chatTitle"><div class="in">
+  <div class="chathead"><h2 id="chatTitle">GameDay</h2><div class="btns"><button class="alt" id="chatHereBtn" aria-expanded="false" aria-controls="chatHere"><span>Here now · 0</span></button><button id="chatClose">Close</button></div></div>
+  <div class="chatdemo" id="chatDemo" hidden>Demo — chat isn't connected yet</div>
+  <div class="chathere" id="chatHere" hidden></div>
+  <div class="chatgate" id="chatGate"></div>
+  <form class="nameform" id="chatNameForm" hidden><div class="row"><input id="chatNameIn" maxlength="20" autocomplete="nickname" autocapitalize="words" placeholder="Your name" aria-label="Your name"><button type="submit">Join</button></div><p class="nameerr" id="chatNameErr"></p></form>
+  <div class="chatwrap"><div class="chatlog" id="chatLog" role="log" aria-label="Chat messages" hidden></div><button class="chatnew" id="chatNew" hidden>New messages ↓</button></div>
+  <div class="chatsug" id="chatSug" hidden></div>
+  <p class="chathint" id="chatHint" hidden></p>
+  <form class="chatform" id="chatForm" hidden><input id="chatInput" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button type="submit">Send</button></form>
+</div></section>
+<div class="sheet top2" id="nameSheet" hidden role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="in">
+  <div class="sheethead"><h2 id="welcomeTitle">Welcome</h2><button id="welcomeLater">Not now</button></div>
+  <p class="help">What should your friends call you in the GameDay chat? You can change it later in Settings.</p>
+  <form class="nameform" id="welcomeForm"><div class="row"><input id="welcomeIn" maxlength="20" autocomplete="nickname" autocapitalize="words" placeholder="Your name" aria-label="Your name"><button type="submit">Save</button></div><p class="nameerr" id="welcomeErr"></p></form>
+</div></div>
 <div class="sheet" id="weekSheet" hidden role="dialog" aria-modal="true" aria-labelledby="weekTitle"><div class="in">
   <div class="sheethead"><h2 id="weekTitle">Week</h2><button id="weekDone">Done</button></div>
   <div id="weekList"></div>
@@ -495,6 +555,10 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
     <div class="opt"><div><b>Next play heads-up</b><small>During a live game, how long before the next snap the info box switches to the next down and distance.</small></div><select id="lead" aria-label="Next play heads-up"><option value="3">3 s</option><option value="5">5 s</option><option value="8">8 s</option><option value="10">10 s</option></select></div>
   </div>
   <div class="sect">
+    <h3>GameDay chat</h3>
+    <form class="nameform" id="setNameForm"><div class="row"><input id="setName" maxlength="20" autocomplete="nickname" autocapitalize="words" placeholder="Your name" aria-label="Chat name"><button type="submit">Save</button></div><p class="nameerr" id="setNameErr">Your name in the game chat, 2 to 20 letters.</p></form>
+  </div>
+  <div class="sect">
     <label class="opt"><div><b>Keep screen on</b><small id="wakeNote">Stops your phone from locking while this page is open.</small></div><button class="switch" id="wake" role="switch" aria-checked="false" aria-label="Keep screen on"></button></label>
   </div>
 </div></div>
@@ -510,12 +574,14 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="chartspec.js?v=10pgrtumw"></script>
 <script src="drivecard.js?v=3rm"></script>
 <script src="stats.js?v=2rmwpgt"></script>
-<script src="games.js?v=20rswt"></script>
+<script src="games.js?v=21rswt"></script>
 <script src="teamcard.js?v=1"></script>
 <script src="pregame.js?v=2"></script>
 <script src="live.js?v=3rm"></script>
 <script src="players.js?v=2sgrmwet"></script>
 <script src="alerts.js?v=19prsmwx"></script>
+<script src="chat.js?v=1"></script>
+<script src="chatui.js?v=2"></script>
 <script src="main.js?v=10grmwe"></script>
 </body>
 </html>

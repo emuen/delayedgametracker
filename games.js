@@ -392,12 +392,12 @@ function route(){
     S.view="game"; clearTimeout(LS.timer);
     $("listView").hidden=true; $("gameView").hidden=false;
     $("back").setAttribute("href","#"+listHash);
-    if(S.pick!==m[1]){if(S.replay)stopReplay();if(S.live)endLive();S.pick=m[1];S.statTab="team";S.sum=null;S.keys={};tab("drives");dongReset()}   /* switching games: the old game's animation ends */
+    if(S.pick!==m[1]){if(S.replay)stopReplay();if(S.live)endLive();S.pick=m[1];S.statTab="team";S.sum=null;S.keys={};tab("drives");dongReset();ChatUI.reset()}   /* switching games: the old game's animation ends */
     if(SIM)simBar();
     window.scrollTo(0,0); render(); poll(); dongPollLive();
     return;
   }
-  S.view="list"; clearTimeout(timer); if(S.replay)stopReplay(); if(S.live)endLive(); dongReset(); dongClose(); dockRender();
+  S.view="list"; clearTimeout(timer); if(S.replay)stopReplay(); if(S.live)endLive(); dongReset(); dongClose(); dockRender(); ChatUI.reset();
   $("gameView").hidden=true; $("listView").hidden=false;
   listHash=h;
   if(LS.hist&&!lsFresh(LS.hist))LS.hist=[];
@@ -431,6 +431,7 @@ $("sheetDone").onclick=function(){sheet(false)};
 /* Closes the sheet on top: the team card, the week picker, Teams, Your teams, then Settings. The scrim (tapped
    outside a sheet) always closes Settings last; Escape only if it is open. */
 function closeTopSheet(fromScrim){
+  if(ChatUI.closeTop(fromScrim))return;
   if(typeof TeamCard!=="undefined"&&TeamCard.close())return;
   if(!$("weekSheet").hidden)weeksOpen(false);
   else if(!$("teamSheet").hidden)teamsOpen(false);

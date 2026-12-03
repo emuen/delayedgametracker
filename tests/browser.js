@@ -34,6 +34,8 @@ async function open(b, o) {
   pg.errors = errors;
   pg.on('pageerror', e => errors.push(String(e.message).split('\n')[0]));
   if (o.init) await pg.addInitScript(o.init, o.initArg);
+  /* A chat name is already set, so the first-visit welcome sheet doesn't cover the page (o.noName: leave it out). */
+  if (!o.noName) await pg.addInitScript(() => { try { if (!localStorage.getItem('db_name')) localStorage.setItem('db_name', '"Tester"'); } catch (e) {} });
   const three = o.three === 'real' && fs.existsSync(THREE) ? fs.readFileSync(THREE, 'utf8') : 'window.THREE=undefined;';
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: three }));
   await pg.route(/^https:\/\/site(\.web)?\.api\.espn\.com\//, r => {

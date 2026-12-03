@@ -19,7 +19,7 @@ function page(state) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['feed.js', 'delay.js', 'playtext.js']) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['feed.js', 'delay.js', 'playtext.js', 'chat.js']) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 const sec = 1000, T0 = Date.parse('2026-11-29T18:00:00Z');
@@ -304,3 +304,140 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
   assert.equal(wc(shape.checkSummary({ drives: { previous: [] } }))[1], true, 'no plays yet: not judged');
   assert.equal(shape.checkBoard({ events: [] }).every(r => r[1]), true, 'no games this week: not judged');
 });
+
+/* ---------- GameDay chat (chat.js): the delay rule for messages ---------- */
+{
+  const { Chat } = page({});
+  const D = 60 * sec, me = 'u-me', m = (gt, uid = 'u-friend', id = 'm' + gt) => ({ id, uid, name: 'Tom', text: 'hi', gt });
+
+  test('Chat.stampFor: the live moment the sender sees is server time minus their delay', () => {
+    assert.equal(Chat.stampFor(T0, 10 * sec), T0 - 10 * sec);
+    assert.equal(Chat.stampFor(T0, 0), T0, 'delay 0: the live moment is now');
+  });
+  test('Chat.dueAt: gt plus the reader\'s delay; never for a message without a usable gt', () => {
+    assert.equal(Chat.dueAt(T0, D), T0 + D);
+    assert.equal(Chat.dueAt(undefined, D), Infinity);
+    assert.equal(Chat.dueAt(NaN, D), Infinity);
+    assert.equal(Chat.dueAt('5', D), Infinity);
+  });
+  test('Chat.isDue: normal case, a held message and a due one', () => {
+    const msg = m(T0);
+    assert.equal(Chat.isDue(msg, T0 + 30 * sec, D, me), false, 'sent at gt, reader needs a full delay');
+    assert.equal(Chat.isDue(msg, T0 + 70 * sec, D, me), true);
+  });
+  test('Chat.isDue: exactly at the boundary, and 1 ms either side', () => {
+    const msg = m(T0);
+    assert.equal(Chat.isDue(msg, T0 + D - 1, D, me), false);
+    assert.equal(Chat.isDue(msg, T0 + D, D, me), true);
+    assert.equal(Chat.isDue(msg, T0 + D + 1, D, me), true);
+  });
+  test('Chat.isDue: a reader ahead of the sender (smaller delay) sees it at once', () => {
+    const sent = T0, gt = Chat.stampFor(sent, 90 * sec);        /* sender 90 s behind live */
+    assert.equal(Chat.isDue({ uid: 'x', gt }, sent, 60 * sec, me), true);
+    const tom = Chat.stampFor(sent, 10 * sec);                  /* sender only 10 s behind: reader (60 s) waits 50 s */
+    assert.equal(Chat.isDue({ uid: 'x', gt: tom }, sent + 49 * sec, 60 * sec, me), false);
+    assert.equal(Chat.isDue({ uid: 'x', gt: tom }, sent + 50 * sec, 60 * sec, me), true);
+  });
+  test('Chat.isDue: your own message shows at once, even with no gt', () => {
+    assert.equal(Chat.isDue(m(T0 + 1e6, me), T0, D, me), true);
+    assert.equal(Chat.isDue({ uid: me, text: 'x' }, T0, D, me), true);
+  });
+  test('Chat.isDue: a message from someone else with no gt (or an empty message) never shows', () => {
+    assert.equal(Chat.isDue({ uid: 'x', text: 'x' }, T0 + 1e9, D, me), false);
+    assert.equal(Chat.isDue({ uid: 'x', gt: null }, T0 + 1e9, D, me), false);
+    assert.equal(Chat.isDue(null, T0, D, me), false);
+  });
+  test('Chat.isDue: delay 0 shows a message stamped now at once', () => {
+    assert.equal(Chat.isDue(m(T0), T0, 0, me), true);
+    assert.equal(Chat.isDue(m(T0 + 1), T0, 0, me), false);
+  });
+  test('Chat.pick: lists due messages in game-moment order, holds the rest', () => {
+    const list = [m(T0 + 50 * sec, 'x', 'c'), m(T0, 'x', 'a'), m(T0 + 20 * sec, 'x', 'b'), m(T0 + 200 * sec, 'x', 'late')];
+    assert.deepEqual(plain(Chat.pick(list, T0 + D + 60 * sec, D, me, {}).map(x => x.id)), ['a', 'b', 'c']);
+  });
+  test('Chat.pick: delay changed mid-game: shown messages stay shown, new ones follow the new delay', () => {
+    const shown = {}, a = m(T0, 'x', 'a'), b = m(T0 + 20 * sec, 'x', 'b'), now = T0 + 70 * sec;
+    assert.deepEqual(plain(Chat.pick([a, b], now, 30 * sec, me, shown).map(x => x.id)), ['a', 'b']);
+    assert.deepEqual(plain(Chat.pick([a, b], now, 90 * sec, me, shown).map(x => x.id)), ['a', 'b'], 'raised to 90 s: nothing un-shown');
+    const c = m(T0 + 60 * sec, 'x', 'c');                         /* new one: due at gt + 90 s, not at gt + 30 s */
+    assert.deepEqual(plain(Chat.pick([a, b, c], now + 40 * sec, 90 * sec, me, shown).map(x => x.id)), ['a', 'b']);
+    assert.deepEqual(plain(Chat.pick([a, b, c], now + 90 * sec, 90 * sec, me, shown).map(x => x.id)), ['a', 'b', 'c']);
+    const fresh = plain(Chat.pick([a, b], now, 60 * sec, me, {}));       /* a page that never showed them follows the new delay */
+    assert.deepEqual(fresh.map(x => x.id), ['a']);
+    assert.deepEqual(plain(Chat.pick([a, b], now, 20 * sec, me, {}).map(x => x.id)), ['a', 'b'], 'lowered: more show');
+  });
+  test('Chat.phase: before opening, open, and closed one hour after the end', () => {
+    const op = T0, end = T0 + 3 * 3600e3, h = 3600e3;
+    assert.equal(Chat.phase(op - 1, op, null), 'before');
+    assert.equal(Chat.phase(op, op, null), 'open');
+    assert.equal(Chat.phase(end + h - 1, op, end), 'open');
+    assert.equal(Chat.phase(end + h, op, end), 'closed');
+    assert.equal(Chat.phase(end + h + 1, op, end), 'closed');
+    assert.equal(Chat.phase(op - 1e6, null, null), 'open', 'no opening time known');
+  });
+  test('Chat.opensAt: 20 minutes before kickoff; none without a kickoff time', () => {
+    assert.equal(Chat.opensAt(T0), T0 - 20 * 60e3);
+    assert.equal(Chat.opensAt(null), null);
+    assert.equal(Chat.opensAt(NaN), null);
+  });
+  test('Chat.cleanName / cleanText: trimmed, 2 to 20 and 1 to 300 characters', () => {
+    assert.equal(Chat.cleanName('  Mads  '), 'Mads');
+    assert.equal(Chat.cleanName('M'), null);
+    assert.equal(Chat.cleanName('Mo'), 'Mo');
+    assert.equal(Chat.cleanName('x'.repeat(20)), 'x'.repeat(20));
+    assert.equal(Chat.cleanName('x'.repeat(21)), null);
+    assert.equal(Chat.cleanName('   '), null);
+    assert.equal(Chat.cleanName(null), null);
+    assert.equal(Chat.cleanText('  hi  '), 'hi');
+    assert.equal(Chat.cleanText('x'.repeat(300)).length, 300);
+    assert.equal(Chat.cleanText('x'.repeat(301)), null);
+    assert.equal(Chat.cleanText('   '), null);
+  });
+  test('Chat.canSend: slow mode, one message a second', () => {
+    assert.equal(Chat.canSend(0, T0), true);
+    assert.equal(Chat.canSend(undefined, T0), true);
+    assert.equal(Chat.canSend(T0, T0 + 999), false);
+    assert.equal(Chat.canSend(T0, T0 + 1000), true);
+    assert.equal(Chat.canSend(T0, T0 + 1001), true);
+  });
+  test('Chat.colorOf: the same person always gets the same colour, within the palette', () => {
+    assert.equal(Chat.colorOf('abc'), Chat.colorOf('abc'));
+    for (const k of ['a', 'bb', 'uid-123', '', null]) { const c = Chat.colorOf(k); assert.ok(c >= 0 && c < 8 && Number.isInteger(c)); }
+    assert.ok(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(Chat.colorOf)).size > 3, 'spread over several colours');
+  });
+  test('Chat.mentions: @name, any case, not inside a longer name', () => {
+    assert.equal(Chat.mentions('hey @Mads look', 'Mads'), true);
+    assert.equal(Chat.mentions('@mads!', 'Mads'), true);
+    assert.equal(Chat.mentions('hey @Madsen look', 'Mads'), false);
+    assert.equal(Chat.mentions('mail a@Mads', 'Mads'), false);
+    assert.equal(Chat.mentions('no mention', 'Mads'), false);
+    assert.equal(Chat.mentions('@Mads K', 'Mads K'), true);
+    assert.equal(Chat.mentions('', 'Mads'), false);
+    assert.equal(Chat.mentions('@Mads', ''), false);
+  });
+  test('Chat.suggest: names of people here that start with what follows the @', () => {
+    assert.deepEqual(plain(Chat.suggest('hi @ma', ['Mads', 'Mia', 'Tom'])), { at: 3, list: ['Mads'] });
+    assert.deepEqual(plain(Chat.suggest('@', ['Mads', 'Tom'])), { at: 0, list: ['Mads', 'Tom'] });
+    assert.equal(Chat.suggest('hi @zz', ['Mads']), null);
+    assert.equal(Chat.suggest('hi there', ['Mads']), null);
+    assert.equal(Chat.suggest('hi @ma and', ['Mads']), null, 'the @ must be the last word');
+  });
+  test('Chat.sysLines: join and rename show; a leave shows once 30 s old; leave + join within 30 s show nothing', () => {
+    const e = (id, type, at, uid = 'u1') => ({ id, type, uid, name: 'Tom', at });
+    const ids = (evs, now) => plain(Chat.sysLines(evs, now).map(x => x.id));
+    assert.deepEqual(ids([e('j', 'join', T0)], T0), ['j']);
+    assert.deepEqual(ids([e('r', 'rename', T0)], T0), ['r']);
+    assert.deepEqual(ids([e('l', 'leave', T0)], T0 + 29999), [], 'a leave is held until it is sure');
+    assert.deepEqual(ids([e('l', 'leave', T0)], T0 + 30000), ['l']);
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 29999)], T0 + 1e6), [], 'back within 30 s');
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 30000)], T0 + 1e6), [], 'exactly 30 s still counts as flapping');
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 30001)], T0 + 1e6), ['l', 'j'], 'back after 30.001 s');
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 5000, 'u2')], T0 + 1e6), ['l', 'j'], 'someone else joining is not a rejoin');
+    assert.deepEqual(ids([], T0), []);
+  });
+  test('Chat.lineText: the small grey lines', () => {
+    assert.equal(Chat.lineText({ type: 'join', name: 'Mads' }), 'Mads joined the chat');
+    assert.equal(Chat.lineText({ type: 'leave', name: 'Mads' }), 'Mads left the chat');
+    assert.equal(Chat.lineText({ type: 'rename', name: 'Madsen', old: 'Mads' }), 'Mads is now Madsen');
+  });
+}

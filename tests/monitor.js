@@ -22,6 +22,7 @@ const plays = [];
 const secrets = [...new Set(plays.map(t => t.slice(0, 18)).filter(t => t.length >= 12))];
 
 /* Opens the page at a real address; returns the report bodies sent to Sentry. */
+let fbOn = false;   /* serve chat.js with a Firebase config, to test the chat failing to load */
 async function visit(b, address, act) {
   const errors = [], sent = [];
   const pg = await B.open(b, { errors, espn: u => /summary/.test(u) ? sum : B.EMPTY_SB });
@@ -31,9 +32,11 @@ async function visit(b, address, act) {
     if (!fs.existsSync(file)) file = path.join(__dirname, '..', rel);   /* shared root files */
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
     let body = fs.readFileSync(file);
+    if (rel === 'chat.js' && fbOn) body = String(body).replace('var CHAT_FIREBASE = null', 'var CHAT_FIREBASE = {apiKey:"x",databaseURL:"https://x.firebaseio.com"}');
     if (rel === 'monitor.js') body = String(body).replace(/var MON_DSN = "[^"]*"/, 'var MON_DSN = "' + DSN + '"').replace(/MON_LOAD_AFTER_MS = \d+/, 'MON_LOAD_AFTER_MS = 100');
     r.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body });
   });
+  await pg.route(/gstatic\.com\/firebasejs/, r => r.abort());
   await pg.route(/ingest\.sentry\.io/, r => { sent.push(r.request().postData() || ''); r.fulfill({ status: 200, body: '{}' }); });
   await pg.goto(address);
   await pg.waitForTimeout(1500);
@@ -126,6 +129,18 @@ function events(sent) {
   res.push(['Lab: sends nothing', lab.sent.length === 0, lab.sent.length + ' requests']);
   const sim = await visit(b, base + '?sim=1&speed=16#g-' + id, act); errs.push(...sim.errors);
   res.push(['Simulation: sends nothing', sim.sent.length === 0, sim.sent.length + ' requests']);
+
+  /* The chat can't load Firebase: the page says "Chat unavailable", keeps working, and reports codes only (no names or text). */
+  fbOn = true; let txt = '';
+  const chat = await visit(b, base + 'beta/#g-' + id, async pg => {
+    await pg.evaluate(() => { localStorage.setItem('db_name', '"Secretname"'); ChatUI.open(); });
+    await pg.waitForFunction(() => /unavailable/i.test(document.getElementById('chatGate').textContent), null, { timeout: 8000 }).catch(() => {});
+    txt = await pg.evaluate(() => document.getElementById('chatGate').textContent + '|' + document.getElementById('mid').textContent);
+  }); errs.push(...chat.errors);
+  fbOn = false;
+  const cev = events(chat.sent).find(e => (e.tags || {}).problem === 'chat-load');
+  res.push(['Chat: when Firebase cannot load, the panel says "Chat unavailable" and the page keeps going', /Chat unavailable/.test(txt) && /Q\d|Final|Kickoff/.test(txt), txt]);
+  res.push(['…and reports chat-load with codes only, no name or message text', !!cev && !/Secretname/.test(chat.sent.join('\n')) && JSON.stringify((cev.contexts || {}).details || {}) === '{"step":"script","code":"load"}', cev ? JSON.stringify((cev.contexts || {}).details) : 'none']);
 
   await b.close();
   process.exitCode = B.report('reporting', res, errs, SUB) ? 1 : 0;

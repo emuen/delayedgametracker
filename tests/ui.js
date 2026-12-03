@@ -158,6 +158,8 @@ const SCAN = async () => {
     };
     await pg.goto(B.pageUrl(SUB)); await pg.waitForSelector('#games .game', { timeout: 30000 });
     await snap('game list');
+    await snap('welcome name', () => pg.evaluate(() => { localStorage.removeItem('db_name'); ChatUI.welcome(true); }));
+    await pg.evaluate(() => { document.getElementById('welcomeLater').click(); localStorage.setItem('db_name', '"Mads"'); });
     if (scheme === 'light') {
       const r = await pg.evaluate(() => { const out = [], keep = S.favs.slice();
         const evs = LS.data.events, abs = [evs[1], evs[2]].map(e => e.competitions[0].competitors[0].team.abbreviation);
@@ -247,6 +249,32 @@ const SCAN = async () => {
     await snap('scoring list', () => pg.evaluate(gs => { const items = gs.map((g, i) => ({ j: g, p: allPlays(g).filter(p => p.scoringPlay).pop(), gid: 'ui' + i }));
       DG.game = { title: 'Scores', sub: 'Q3 8:42', items: items }; dongGame(); }, M.scoring));
     await pg.evaluate(() => dongClose());
+    /* GameDay chat: the panel over the lower screen with a conversation (demo backend), the people here expanded, a mention. */
+    await snap('chat panel', () => pg.evaluate(async () => {
+      scrollTo(0, 0); setDelay(45); ChatUI.open();
+      while (!ChatUI.debug.state().connected) await new Promise(f => setTimeout(f, 50));
+      const c = ChatUI.debug.conn(), old = Date.now() - 120000;
+      c.say(0, 'Did you see that run?', old); c.say(1, '@Mads that flag was brutal, no way that was holding', old + 1000); c.say(0, 'x'.repeat(120) + ' a very long message that has to wrap over several lines on a narrow phone', old + 2000);
+      document.getElementById('chatInput').value = 'Totally agree'; document.getElementById('chatForm').requestSubmit();
+      await new Promise(f => setTimeout(f, 5600)); ChatUI.refresh();   /* the friends join after a few seconds: small grey lines */
+      document.getElementById('chatHereBtn').click();
+    }));
+    if (scheme === 'light') flags['light · chat behaviour'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id);
+      const panel = q('chatPanel').getBoundingClientRect(), bar = document.querySelector('.bar').getBoundingClientRect();
+      if (panel.top < bar.bottom - 1) out.push('chat: the panel covers the scoreboard (panel top ' + Math.round(panel.top) + ', scoreboard bottom ' + Math.round(bar.bottom) + ')');
+      if (q('chatHere').hidden || !/Tom|Lise/.test(q('chatHere').textContent)) out.push('chat: the people here are not listed inline');
+      if (!q('chatLog').querySelector('.cm.hit')) out.push('chat: a message mentioning you is not highlighted');
+      if (!q('chatLog').querySelector('.cs')) out.push('chat: no join line');
+      if ([...document.querySelectorAll('.sheet')].some(e => !e.hidden)) out.push('chat: a sheet is open on top of the chat');
+      /* scrolled up: a new due message gives the pill, not a jump; a held one gives nothing */
+      const log = q('chatLog'); log.style.maxHeight = '60px'; log.scrollTop = 0; const c = ChatUI.debug.conn(), t = Date.now(), top0 = log.scrollTop;
+      c.say(0, 'ZZhold held message', t - 10000); ChatUI.refresh(); if (!q('chatNew').hidden) out.push('chat: a message that is not due shows the new-messages pill');
+      c.say(1, 'ZZdue due message', t - 90000); ChatUI.refresh(); if (q('chatNew').hidden) out.push('chat: no new-messages pill when scrolled up'); if (log.scrollTop !== top0) out.push('chat: the list jumped while scrolled up');
+      log.style.maxHeight = ''; q('chatNew').click();
+      q('chatInput').value = 'hi @'; q('chatInput').dispatchEvent(new Event('input')); if (q('chatSug').hidden) out.push('chat: typing @ shows no name suggestions');
+      q('chatInput').value = ''; q('chatInput').dispatchEvent(new Event('input'));
+      return out; });
+    await pg.evaluate(() => ChatUI.close());
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
     /* Pregame view (spec scoreboard-and-game-list): matchup, key players, standings; season averages in the stats tab. */
     const preId = Object.keys(M.sums).find(k => M.sums[k].fpi);

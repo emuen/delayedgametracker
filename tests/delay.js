@@ -356,6 +356,34 @@ function screenChecks(fixtures) {
     await pg.evaluate(() => setDelay(45));
   });
 
+  /* GameDay chat (spec: delay-and-spoilers, chat): a friend's message appears at its game moment plus your delay, never before. */
+  await run('Chat: held messages', async () => {
+    const t = await pnow(); ids('8804');
+    await open('8804', liveGame('8804', t, () => 300));
+    await pg.evaluate(() => { setDelay(45); ChatUI.open(); });
+    await pg.waitForFunction(() => ChatUI.debug.state().connected, null, { timeout: 10000 });
+    const see = txt => pg.evaluate(txt => { ChatUI.refresh(); return __text().indexOf(txt) >= 0; }, txt);
+    const now = await pnow();
+    await pg.evaluate(n => ChatUI.debug.conn().say(0, 'ZZHELD marker', n - 40000), now);   /* the sender saw it 40 s ago; due in 5 s at a 45 s delay */
+    ok('Chat: a message stamped ahead of your delayed moment is not in the page at all', !(await see('ZZHELD')));
+    ok('Chat: …and the Chat button gives no hint of it (no unread dot, no count)', await pg.evaluate(() => $('chatDot').hidden && !/\d/.test($('chatBtn').textContent)));
+    await pg.evaluate(t => __at(t), now + 4000);
+    ok('Chat: 1 s before it is due it is still not in the page', !(await see('ZZHELD')));
+    await pg.evaluate(t => __at(t), now + 5000);
+    ok('Chat: exactly when it is due it shows', await see('ZZHELD'));
+    await pg.evaluate(() => { $('chatInput').value = 'ZZOWN line'; $('chatForm').requestSubmit(); });
+    ok('Chat: your own message shows at once', await see('ZZOWN'));
+    await pg.evaluate(() => setDelay(90));
+    ok('Chat: raising the delay does not take away a message already shown', await see('ZZHELD') && await see('ZZOWN'));
+    const t2 = await pnow();
+    await pg.evaluate(n => ChatUI.debug.conn().say(1, 'ZZNEW marker', n - 60000), t2);        /* due at 45 s, not at 90 s */
+    ok('Chat: after raising the delay a new message waits for the new delay', !(await see('ZZNEW')));
+    await pg.evaluate(t => __at(t), t2 + 30000);
+    ok('Chat: …and shows 30 s later', await see('ZZNEW'));
+    await pg.evaluate(() => { setDelay(45); ChatUI.close(); });
+    ok('Chat: closing the panel while a message waits keeps it out of the page', await pg.evaluate(n => { ChatUI.debug.conn().say(0, 'ZZLATE marker', Date.now() - 10000); ChatUI.refresh(); return __text().indexOf('ZZLATE') < 0 && $('chatDot').hidden; }, t2));
+  });
+
   await run('Stats, other games and the game list', async () => { res.push(...await pg.evaluate(screenChecks, FX)); });
   await b.close();
   process.exitCode = B.report('delay', res, pg.errors, SUB) ? 1 : 0;

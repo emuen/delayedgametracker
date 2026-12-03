@@ -1,0 +1,97 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "channels": {
+      "$eventId": {
+        ".write": "auth != null && !newData.exists() && root.child('channels/' + $eventId + '/meta/endedAt').exists() && now > root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000",
+        "meta": {
+          ".read": "auth != null",
+          "opensAt": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.isNumber()"
+          },
+          "endedAt": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "messages": {
+          ".read": "auth != null && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)",
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('channels/' + $eventId + '/meta/opensAt').exists() && now >= root.child('channels/' + $eventId + '/meta/opensAt').val() && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)",
+            ".validate": "newData.hasChildren(['uid','name','text','gt','ts']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 20 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('gt').isNumber() && newData.child('gt').val() <= now + 5000 && newData.child('gt').val() >= now - 1000000 && newData.child('ts').val() === now && newData.parent().parent().child('lastSent').child(auth.uid).val() === now",
+            "uid": {
+              ".validate": true
+            },
+            "name": {
+              ".validate": true
+            },
+            "text": {
+              ".validate": true
+            },
+            "gt": {
+              ".validate": true
+            },
+            "ts": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "lastSent": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && newData.val() === now && (!data.exists() || data.val() <= now - 1000) && root.child('channels/' + $eventId + '/meta/opensAt').exists() && now >= root.child('channels/' + $eventId + '/meta/opensAt').val() && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "presence": {
+          ".read": "auth != null && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (root.child('channels/' + $eventId + '/meta/opensAt').exists() && now >= root.child('channels/' + $eventId + '/meta/opensAt').val() && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)))",
+            ".validate": "newData.hasChildren(['name','joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 20 && newData.child('joinedAt').isNumber()",
+            "name": {
+              ".validate": true
+            },
+            "joinedAt": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "events": {
+          ".read": "auth != null && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)",
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('channels/' + $eventId + '/meta/opensAt').exists() && now >= root.child('channels/' + $eventId + '/meta/opensAt').val() && (!root.child('channels/' + $eventId + '/meta/endedAt').exists() || now < root.child('channels/' + $eventId + '/meta/endedAt').val() + 3600000)",
+            ".validate": "newData.hasChildren(['type','uid','name','at']) && (newData.child('type').val() === 'join' || newData.child('type').val() === 'leave' || newData.child('type').val() === 'rename') && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 20 && newData.child('at').val() === now",
+            "type": {
+              ".validate": true
+            },
+            "uid": {
+              ".validate": true
+            },
+            "name": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "old": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
