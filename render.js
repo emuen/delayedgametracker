@@ -1,5 +1,7 @@
 /* Delay Booth · Rendering the game view: score bar, drive list, chart choice. */
 "use strict";
+/* Feed banner after this long without new data in a live game; drive results where the ball changed hands (shown red). */
+var STALE_FEED_MS=90000, TURNOVER_RES=/^(Interception|Fumble|Downs|Missed FG|Blocked FG|Blocked punt)$/;
 /* ---------- render ---------- */
 function render(){
   if(S.view!=="game")return;
@@ -15,7 +17,7 @@ function render(){
   }
   if(!S.sum){
     $("mid").innerHTML=(S.err?"Offline":"Loading")+"<small>&nbsp;</small>";
-    $("drives").innerHTML='<div class="empty">'+(S.err?"Waiting for the feed to come back.":"Loading the game…")+'</div>';
+    $("drives").innerHTML=S.err?'<div class="empty">Waiting for the feed to come back.</div>':'<div class="skel" aria-label="Loading"><i class="big"></i><i class="row"></i><i class="row"></i><i class="row"></i></div>';
     return;
   }
   var j=S.sum, T=viewCache("teams",j,"",function(){return teamsOf(j)});
@@ -50,6 +52,10 @@ function render(){
   var started=V.plays.length||S.state!=="pre";
   $("awayPts").textContent=lastP?(lastP.awayScore||0):(started?0:"–");
   $("homePts").textContent=lastP?(lastP.homeScore||0):(started?0:"–");
+  /* Final: the losing team's plate steps back (only once the end has reached your stream). */
+  var aS=lastP?(+lastP.awayScore||0):0, hS=lastP?(+lastP.homeScore||0):0;
+  $("scoreRow").classList.toggle("post",!!over&&aS!==hS);
+  $("awayBox").classList.toggle("lose",!!over&&aS<hS); $("homeBox").classList.toggle("lose",!!over&&hS<aS);
 
   var tol=viewCache("timeouts",j,shownKey,function(){return timeoutsLeft(j,T,V)}), showTol=!!tol&&!over;
   ["away","home"].forEach(function(k){var el=$(k+"Tol");if(!el)return;el.classList.toggle("on",showTol);if(!tol)return;
@@ -73,7 +79,11 @@ function render(){
   $("awayBox").classList.toggle("pos",!!(posId&&T.away&&T.away.id===posId));
   $("homeBox").classList.toggle("pos",!!(posId&&T.home&&T.home.id===posId));
 
-  if(!S.err){
+  /* Stale feed: live, no error, but nothing new from ESPN for a while (the feed banner says so). */
+  var stale=!S.err&&!over&&S.state==="in"&&S.lastOk&&now-S.lastOk>STALE_FEED_MS;
+  $("statusrow").classList.toggle("stale",!!stale);
+  if(stale){st.className="status";st.textContent="No new data for "+Math.round((now-S.lastOk)/60000)+" min · still trying";}
+  else if(!S.err){
     st.className="status";
     st.textContent=over?"Game over. Everything is shown."
       :S.state==="pre"&&!V.plays.length?"Pre-game · checking every minute"
@@ -121,7 +131,7 @@ function renderDrives(j,T,V,L){
     if(!vis.length)return;
     var dst=driveState(d,vis,all,cur), done=dst.ended;
     var tm=(d.team&&d.team.abbreviation)||(T.byId[String((d.team||{}).id)]||{}).ab||"";
-    var res=done?dst.label:"In progress";
+    var res=done?dst.label:"In progress", lost=done&&!dst.scored&&TURNOVER_RES.test(res||"");
     var nReal=vis.filter(function(p){return !isNonPlay(p)}).length;
     var allShown=vis.length===all.length&&!(cur&&d.id===cur.id&&S.state!=="post");
     var desc=done?((allShown&&d.description)||nReal+" play"+(nReal===1?"":"s")):nReal+" play"+(nReal===1?"":"s")+" so far";
@@ -136,7 +146,7 @@ function renderDrives(j,T,V,L){
       var btn=p.id===syncId?'<button class="tvsync" data-sync="'+esc(p.id)+'">Just happened on TV</button>':'';
       return '<li class="'+(p.scoringPlay?"spt":"")+(isNonPlay(p)?" np":"")+'"><div class="pc"><b>'+esc(c.q+" "+c.clk)+'</b>'+esc(dd)+'</div><div class="tx">'+esc(aliasCodes(cleanText(dropNoise(p.text)))||ty)+'</div>'+yd+btn+'</li>';
     }).join("");
-    html.push({q:q,h:'<details class="drive'+(sc?" sc":"")+'" data-k="'+esc(d.id)+'"'+style+(open?" open":"")+'><summary><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":""):" live")+'">'+esc(res)+'</span></summary><ol class="plays">'+items+'</ol></details>'});
+    html.push({q:q,h:'<details class="drive'+(sc?" sc":"")+'" data-k="'+esc(d.id)+'"'+style+(open?" open":"")+'><summary><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":lost?" to":""):" live")+'">'+esc(res)+'</span></summary><ol class="plays">'+items+'</ol></details>'});
   });
   var box=$("drives"), cc=$("chatCard"), inChat=!!(cc&&window.ChatUI&&ChatUI.hostsCard());
   if(cc)cc.innerHTML="";

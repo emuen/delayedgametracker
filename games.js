@@ -403,7 +403,7 @@ function route(){
   if(LS.hist&&!lsFresh(LS.hist))LS.hist=[];
   var wm=h.match(/^w-(\d{4})-(\d)-(\d{1,2})$/);
   var nsel=wm?{year:+wm[1],type:+wm[2],week:+wm[3]}:null;
-  if(wkKey(nsel)!==wkKey(LS.sel)){LS.sel=nsel;LS.data=null;LS.err="";$("games").innerHTML='<div class="empty">Loading games…</div>';LS.html=""}
+  if(wkKey(nsel)!==wkKey(LS.sel)){LS.sel=nsel;LS.data=null;LS.err="";$("games").innerHTML='<div class="skel" aria-label="Loading games"><i></i><i></i><i></i></div>';LS.html=""}
   renderList(); loadWeek();
 }
 
@@ -411,7 +411,11 @@ function route(){
 /* The settings buttons' text ("Delay 45s · Screen on · Settings") and the delay under the score. */
 function chips(){
   var t="Delay "+fmtDelay(S.delay)+(S.wantWake?" · Screen on":"")+" · Settings";
-  $("openSettings").textContent=t; $("openSettings2").textContent=t;
+  $("openSettings2").textContent=t;
+  /* Game view: the delay status. Dot filled = in sync; ring = other games catching up after a longer delay; red = feed trouble. */
+  var late=!!S.err, wait=!late&&typeof DG!=="undefined"&&!!DG.freeze&&Date.now()<DG.freeze.until;   /* read only: dockFrozen() has side effects */
+  var h='<span class="ds'+(late?" late":wait?" wait":"")+'"><i></i><b>'+esc(fmtDelay(S.delay))+'</b>'+(late?" · Feed late":wait?" · Catching up":" behind live")+'</span>';
+  var el=$("openSettings"); if(el.innerHTML!==h)el.innerHTML=h; el.setAttribute("aria-label","Delay "+fmtDelay(S.delay)+(late?", feed late":wait?", other games catching up":", in sync")+". Open settings");
   $("delayVal").textContent=fmtDelay(S.delay);
 }
 function setDelay(v){
