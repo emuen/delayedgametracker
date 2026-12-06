@@ -20,6 +20,7 @@ Kept by the designer agent (`.claude/agents/designer.md`). These notes stay out 
 
 ## To check
 
+- Wanted, waiting on the viewer: two separate lists, the palette with one value per colour and the roles linking to it. Claude's design system viewer only allows links to colours in its Light/Dark table, so for now the palette sits after the roles in that table. Revisit if the viewer's format adds a single-value colour list.
 - The design system page is read-only ("synced from code"), which is what lets it show role → palette links; its banner mentions /design-sync, but here the designer publishes from the repo. Palette colours still get a greyed-out Dark column (the page's own layout).
 
 - Palette is 55 colours: 16 of them are chat name colours and 9 are 3D figure materials. Worth a later look at whether the chat colours can share steps with other families, and whether the 3D materials need their own steps.
