@@ -43,7 +43,7 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
   var key=snap.t+"|"+S.statTab;
   if(S.keys.stats===key)return; S.keys.stats=key;
   var box=snap.box, out=[], TC=teamColors(j,T,true);
-  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--edge-on-team)':'')+'"':''}
+  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':''}
   if(side==="team"){
     out.push(teamCmp(box,T,TC,false));
   }else{
@@ -66,7 +66,7 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
 /* Both teams side by side, with a share bar per stat. season: ESPN's pregame box score (season per game).
    ranks (optional): {statName: {teamId: "4th"}}, shown small under each number; note: a line at the bottom. */
 function teamCmp(box,T,TC,season,ranks,note){
-  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--edge-on-team)':'')+'"':''}
+  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':''}
   function tap(t){return t&&typeof TeamCard!=="undefined"?TeamCard.attr(t.ab):""}
   var teams=(box&&box.teams)||[], A=null, H=null;
   teams.forEach(function(t){var id=String((t.team||{}).id);if(T.away&&id===T.away.id)A=t;else if(T.home&&id===T.home.id)H=t});
@@ -75,7 +75,7 @@ function teamCmp(box,T,TC,season,ranks,note){
   var hs={}; (H.statistics||[]).forEach(function(s){hs[s.name||s.label]=s});
   var KEY=season?["totalPointsPerGame","totalPointsPerGameAllowed","yardsPerGame","yardsPerGameAllowed","passingYardsPerGame","rushingYardsPerGame"]:["totalYards","netPassingYards","rushingYards","firstDowns","thirdDownEff","redZoneAttempts","turnovers","possessionTime"];
   var LOWER=/turnovers|fumblesLost|interceptions|totalPenaltiesYards|sacksYardsLost|Allowed/;
-  var ca=(TC[T.away&&T.away.id]||{}).bg||"var(--muted)", ch=(TC[T.home&&T.home.id]||{}).bg||"var(--fg)";
+  var ca=(TC[T.away&&T.away.id]||{}).bg||"var(--text-muted)", ch=(TC[T.home&&T.home.id]||{}).bg||"var(--text-main)";
   var rows=(A.statistics||[]).map(function(s){
     var nm=s.name||s.label, h=hs[nm]||{}, rr=(ranks&&ranks[nm])||{}, ra=rr[String((A.team||{}).id)], rh=rr[String((H.team||{}).id)], av=statNum(s.displayValue,nm), hv=statNum(h.displayValue,nm);
     var tot=av+hv, sh=tot>0&&av>=0&&hv>=0?av/tot:0.5, lower=LOWER.test(nm);

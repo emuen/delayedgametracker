@@ -41,9 +41,9 @@ function render(){
     var el=$(k+"Ab"), c=T[k]&&TCh[T[k].id], edge=!!(c&&c.edge);
     if(!c&&T[k]){   /* no readable colour: the team's own colour, with a light edge */
       var cc=(hdrComp(j).competitors||[]).filter(function(x){return x.homeAway===k})[0], col=cc&&cc.team&&cc.team.color;
-      if(col){c={bg:"#"+String(col).replace("#",""),ink:DriveCore.role("on-team-light")};edge=true}
+      if(col){c={bg:"#"+String(col).replace("#",""),ink:DriveCore.role("team-ink-light")};edge=true}
     }
-    el.style.boxShadow=edge?"inset 0 0 0 1px var(--edge-on-team)":"";
+    el.style.boxShadow=edge?"inset 0 0 0 1px var(--team-edge)":"";
     if(c){el.style.setProperty("--tc",c.bg);el.style.setProperty("--tci",c.ink)}
     else{el.style.removeProperty("--tc");el.style.removeProperty("--tci")}
   });
@@ -128,7 +128,7 @@ function renderDrives(j,T,V,L){
     var start=d.start||{}, sc=done&&dst.scored, sClock=clockText(start);
     var startTx=(start.text?"From "+start.text:"")+(sClock.q?" · "+sClock.q+" "+sClock.clk:"");
     var userOpen=S.openState[d.id], open=userOpen===undefined?d.id===latestId:userOpen;
-    var tc=TC[String((d.team||{}).id)], style=tc?' style="--tc:'+tc.bg+';--tci:'+tc.ink+(tc.edge?';box-shadow:inset 0 0 0 1px var(--edge-on-team)':'')+'"':'';
+    var tc=TC[String((d.team||{}).id)], style=tc?' style="--tc:'+tc.bg+';--tci:'+tc.ink+(tc.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':'';
     var q=((d.start||{}).period||{}).number||((vis[0]||{}).period||{}).number||0;
     var items=vis.slice().reverse().map(function(p){
       var c=clockText(p), dd=((p.start||{}).down>0&&!isNonPlay(p))?((p.start||{}).shortDownDistanceText||""):"", yd="";

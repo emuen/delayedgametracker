@@ -2,7 +2,7 @@
 
 Two levels of switching, both underline-style.
 
-- **Tabs**: main views (Drives / Stats). `tab` type, uppercase, 3px `fg` underline on the selected one, `muted` otherwise.
+- **Tabs**: main views (Drives / Stats). `tab` type, uppercase, 3px `text-main` underline on the selected one, `text-muted` otherwise.
 - **Segmented**: sub-views inside a tab. Work Sans 600 14px, 2px underline.
 
 ## Rules

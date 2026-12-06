@@ -52,17 +52,25 @@ for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'ven
   const m = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/['"]#[0-9a-f]{3,8}['"]|['"][^'"\n]*rgba?\(\s*\d[^'"\n]*['"]/gi);
   ok(!m, `${f} has colour codes (${m && m.slice(0, 3).join(', ')}): use DriveCore.role("<role>") or a role in the page styles`);
 }
-/* The design system's colours match the page: same palette, same roles, same resolved colours. */
-const TT = {}; for (const t of T.color.tokens) TT[t.name] = typeof t.value === 'string' ? { light: t.value, dark: t.value } : t.value;
-const tres = (name, th) => { let v = (TT[name] || {})[th] || (TT[name] || {}).light, n = 0; while (/^\{.*\}$/.test(String(v)) && n++ < 8) { const a = String(v).slice(1, -1); v = (TT[a] || {})[th] || (TT[a] || {}).light; } return v; };
-const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase() || (/^#00000000$/i.test(a) && /^transparent$/i.test(b)) || (/^#00000000$/i.test(b) && /^transparent$/i.test(a));
-for (const p of palette) ok(TT[p], `palette colour "${p}" is missing from the design system (run node scripts/design-colours.js)`);
-for (const k of Object.keys(L)) if (refOf(L[k]) || refOf(DK[k] || '')) {
-  ok(TT[k], `role "${k}" is missing from the design system (run node scripts/design-colours.js)`);
-  if (TT[k]) for (const th of ['light', 'dark']) ok(same(tres(k, th), resolve(k, th)), `colour "${k}" ${th}: design system ${tres(k, th)}, page ${resolve(k, th)}`);
+/* The design system's colours match the page: the palette section holds the same colours, and the roles (the Colors
+   view) have the same final colours and name the palette colours they use. */
+const TP = {}; for (const t of ((T.palette || {}).tokens || [])) TP[t.name] = t.value;
+for (const p of palette) ok(TP[p] !== undefined && String(TP[p]).toLowerCase() === String(L[p]).toLowerCase(), `palette colour "${p}": design system ${TP[p]}, page ${L[p]} (run node scripts/design-colours.js)`);
+for (const n of Object.keys(TP)) ok(palette.has(n), `design system palette colour "${n}" isn't in the page's palette`);
+const TT = {}; for (const t of T.color.tokens) TT[t.name] = t;
+const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+const roleNames = Object.keys(L).filter(k => refOf(L[k]) && palette.has(refOf(L[k])));
+for (const k of roleNames) {
+  const t = TT[k];
+  ok(t, `role "${k}" is missing from the design system (run node scripts/design-colours.js)`);
+  if (!t) continue;
+  for (const th of ['light', 'dark']) ok(same((t.value || {})[th], resolve(k, th)), `colour "${k}" ${th}: design system ${(t.value || {})[th]}, page ${resolve(k, th)}`);
+  const lp = refOf(L[k]), dp = refOf(DK[k] !== undefined ? DK[k] : L[k]);
+  const want = lp === dp ? `${lp} in both themes.` : `Light: ${lp} · Dark: ${dp}.`;
+  ok(String(t.usage || '').startsWith(want), `role "${k}" should start its note with "${want}" (run node scripts/design-colours.js)`);
+  ok(k.includes('-'), `role "${k}" needs a two-part name (group-job) so the design system files it under a group`);
 }
-for (const [n, v] of Object.entries(TT)) for (const x of Object.values(v)) { const a = (String(x).match(/^\{(.*)\}$/) || [])[1]; if (a) ok(TT[a], `design system colour "${n}" points at "${a}", which doesn't exist`); }
-for (const n of Object.keys(TT)) if (!(n in L) && !['plate-edge', 'scrim'].includes(n)) fail(`design system colour "${n}" doesn't exist on the page`);
+for (const n of Object.keys(TT)) ok(roleNames.includes(n), `design system colour "${n}" isn't a role on the page`);
 const rad = {}; for (const t of (T.radius || {}).tokens || []) rad[t.name] = t.value;
 for (const k of ['r', 'rs']) if (rad[k] && L[k]) ok(same(rad[k], L[k]), `corner "${k}": design system ${rad[k]}, page ${L[k]}`);
 const css = fs.readFileSync(path.join(DS, 'components', 'bundle.css'), 'utf8');

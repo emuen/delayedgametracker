@@ -50,8 +50,8 @@
       sky: [role("chart-sky-1"), role("chart-sky-2"), role("chart-sky-3")],   /* top to horizon */
       turf: role("chart-turf"),                                              /* grass around the field */
       stripes: [role("chart-band-a"), role("chart-band-b")],                 /* the field's 10-yard bands, alternating */
-      box: role("surface"), boxText: role("chart-box-text"), boxMuted: role("chart-box-muted"),   /* info box: play text, the previous result in grey */
-      boxHead: role("chart-box-head"), boxNote: role("chart-box-note"), cardBg: role("bg")          /* situation line, notes, behind a player's photo */
+      box: role("page-surface"), boxText: role("chart-box-text"), boxMuted: role("chart-box-muted"),   /* info box: play text, the previous result in grey */
+      boxHead: role("chart-box-head"), boxNote: role("chart-box-note"), cardBg: role("page-bg")          /* situation line, notes, behind a player's photo */
     };
   }
   var palNow = null;
@@ -63,7 +63,7 @@
     ret: role("chart-ret"),       /* an interception return when the defence has no colour */
     ghost: role("chart-ghost"),   /* a penalty's erased snap when the team has no colour */
     posts: role("chart-posts"),   /* goal posts: the signal yellow */
-    ink: role("accent-ink"),      /* dark text on the yellow flag */
+    ink: role("signal-ink"),      /* dark text on the yellow flag */
     white: role("chart-white"),   /* text and rings on team colours */
     mat: { jersey: role("chart-jersey"), pants: role("chart-pants"), skin: role("chart-skin"), mask: role("chart-mask"), cart: role("chart-cart"), tyre: role("chart-tyre"), pole: role("chart-pole"), ball: role("chart-ball"), glow: role("chart-glow") }   /* 3D figures and the chain crew */
   };

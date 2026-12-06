@@ -1,17 +1,17 @@
 <!-- @dsCard height=320 -->
 <!doctype html><html><head><meta charset="utf-8"><style>
-html,body{margin:0;padding:0;background:var(--bg)}
-.cv{position:relative;width:960px;height:320px;overflow:hidden;background:var(--bg)}
+html,body{margin:0;padding:0;background:var(--page-bg)}
+.cv{position:relative;width:960px;height:320px;overflow:hidden;background:var(--page-bg)}
 .cv svg{position:absolute;inset:0}
 .slab{fill:var(--plate-edge);rx:var(--r)}
-.num{fill:var(--bg);font:900 190px var(--font-display);letter-spacing:-2px}
-.tab{fill:var(--accent);rx:var(--rs)}
+.num{fill:var(--page-bg);font:900 190px var(--font-display);letter-spacing:-2px}
+.tab{fill:var(--signal-fill);rx:var(--rs)}
 .fld{fill:var(--chart-band-b)}
-.ln{fill:var(--line);rx:var(--rs)}
-.pip{fill:var(--fg);rx:3px}.pip.u{fill:var(--line)}
+.ln{fill:var(--page-line);rx:var(--rs)}
+.pip{fill:var(--text-main);rx:3px}.pip.u{fill:var(--page-line)}
 .txt{position:absolute;left:48px;bottom:40px;max-width:440px}
-.nm{margin:0;font:900 120px/.95 var(--font-display);color:var(--fg);letter-spacing:.01em}
-.tg{margin:12px 0 0;font:500 14px var(--font-body);color:var(--muted)}
+.nm{margin:0;font:900 120px/.95 var(--font-display);color:var(--text-main);letter-spacing:.01em}
+.tg{margin:12px 0 0;font:500 14px var(--font-body);color:var(--text-muted)}
 </style></head><body><div class="cv">
 <svg width="960" height="320" viewBox="0 0 960 320" aria-hidden="true">
 <!-- blocks: plate-edge slab 240x200 (r), accent BALL tab 120x34 (rs), field slab 120x210 bleeding top/right, line strip 80x48 (rs)

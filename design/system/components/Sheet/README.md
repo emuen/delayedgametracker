@@ -3,9 +3,9 @@
 The bottom sheet: settings, week picker, teams, the team popup and the GameDay chat all use this one container.
 
 ## Anatomy
-- `surface` panel, top corners `radius-sheet` (16px), `shadow-sheet`, over a `scrim`.
+- `page-surface` panel, top corners `radius-sheet` (16px), `shadow-sheet`, over a `shadow-scrim`.
 - Grab handle, then a header row: **✕ top left**, title (`sheet-title`) centred.
-- Content in sections divided by a `line` hairline, each with a `section-label`.
+- Content in sections divided by a `page-line` hairline, each with a `section-label`.
 
 ## Rules
 - Every sheet closes the same three ways: ✕ top left, the grab handle, swipe down.

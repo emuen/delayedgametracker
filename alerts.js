@@ -257,7 +257,7 @@ function dongTick(){
 var CHIPCOL={};
 function chipCol(t){
   var k=t.ab+"|"+(t.team&&t.team.color||"");
-  if(!(k in CHIPCOL)){var r=teamStyle({team:{abbreviation:t.ab,color:t.team&&t.team.color,alternateColor:t.team&&t.team.alternateColor}});CHIPCOL[k]=r.rgb?"rgb("+r.rgb.join(",")+")":"var(--line)"}
+  if(!(k in CHIPCOL)){var r=teamStyle({team:{abbreviation:t.ab,color:t.team&&t.team.color,alternateColor:t.team&&t.team.alternateColor}});CHIPCOL[k]=r.rgb?"rgb("+r.rgb.join(",")+")":"var(--page-line)"}
   return CHIPCOL[k];
 }
 function kickText(d){var x=new Date(d);return isNaN(x)?"Later":x.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}

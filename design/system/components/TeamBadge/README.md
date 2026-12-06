@@ -4,7 +4,7 @@ A team's abbreviation in the team's own colours: the one place team colour shows
 
 ## Use
 - Game rows, drive rows (`dt`), stat cards, chart captions.
-- The consumer sets `--tc` (fill) and `--tci` (text) on the badge or a parent. Without them it falls back to `fg` / `bg`.
+- The consumer sets `--tc` (fill) and `--tci` (text) on the badge or a parent. Without them it falls back to `text-main` / `page-bg`.
 - Type: `badge` (Big Shoulders 700, 15px, .05em). Radius `rs`.
 
 ## Rules

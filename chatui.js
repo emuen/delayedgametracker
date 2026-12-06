@@ -219,11 +219,11 @@ var ChatUI = (function () {
      hold for a play under way, and only for games and settings the ticker itself honours. Local, never sent. */
   /* The team colour as the header badges use it (own colour, with a light edge when it is dark): c = {bg, edge}. */
   function alertLine(gid, b, c) {
-    return '<button type="button" class="ca' + (c && c.edge ? " edge" : "") + '" data-gid="' + esc(gid) + '" style="--tc:' + (c ? c.bg : "var(--fg)") + '"><span>🏈 ' + esc(b.kind) + " " + esc(b.who) + " · " + esc(b.line) + "</span></button>";
+    return '<button type="button" class="ca' + (c && c.edge ? " edge" : "") + '" data-gid="' + esc(gid) + '" style="--tc:' + (c ? c.bg : "var(--text-main)") + '"><span>🏈 ' + esc(b.kind) + " " + esc(b.who) + " · " + esc(b.line) + "</span></button>";
   }
   function banner(gid, b, c) {
     var n = el("chatBanner"); if (!n) return;
-    n.dataset.gid = gid; n.style.setProperty("--tc", c ? c.bg : "var(--fg)"); n.classList.toggle("edge", !!(c && c.edge));
+    n.dataset.gid = gid; n.style.setProperty("--tc", c ? c.bg : "var(--text-main)"); n.classList.toggle("edge", !!(c && c.edge));
     n.firstChild.textContent = "🏈 " + b.kind + " " + b.who + " · " + b.line;
     n.classList.add("on"); clearTimeout(bannerTimer);
     bannerTimer = setTimeout(function () { n.classList.remove("on"); }, CHATUI_BANNER_MS);

@@ -20,6 +20,8 @@ Kept by the designer agent (`.claude/agents/designer.md`). These notes stay out 
 
 ## To check
 
+- The design system page shows the Palette section as colour codes without swatches (only the Colors view draws swatches), and shows each role's final colour code rather than the palette name; the palette names are in each role's note.
+
 - Palette is 55 colours: 16 of them are chat name colours and 9 are 3D figure materials. Worth a later look at whether the chat colours can share steps with other families, and whether the 3D materials need their own steps.
 - The "Just happened on TV" pill (yellow text on white) still fails contrast.
 

@@ -63,7 +63,7 @@ function teamStyle(t,avoid){
   return c?{css:' style="--tc:rgb('+c.join(",")+');--tci:'+inkOn(c)+'"',rgb:c}:{css:"",rgb:null};
 }
 /* The colour mark of a team chip in the teams sheets. */
-function teamTc(ab){var c=teamStyle({team:{abbreviation:ab}}).rgb;return "--tc:"+(c?"rgb("+c.join(",")+")":"var(--line)")}
+function teamTc(ab){var c=teamStyle({team:{abbreviation:ab}}).rgb;return "--tc:"+(c?"rgb("+c.join(",")+")":"var(--page-line)")}
 /* Win-loss record. With the score hidden (hide), a finished game (st: ESPN's state) shows the records
    from before kickoff, so the updated record can't give the result away. Until the game ended at least
    one delay ago (safe), no record at all: ESPN may or may not have counted the result yet. Pure. */
