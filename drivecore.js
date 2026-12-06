@@ -436,7 +436,7 @@
       case "safety": return null;
       case "fg": return g.miss ? { text: FGCHIP[s.fgResult] || "No good", bg: COL.red } : null;
       case "td": return { text: (y ? "TD, " + ydStr(y) : "TD") + (s.tryNote ? " \u00b7 " + s.tryNote : ""), big: true, td: true };
-      /* Chips are plain (team colours belong to the banners); a big play (20+ yards) and a touchdown get a chip that grows bigger instead. */
+      /* Chips are plain (team colours belong to the banners); a big play (20+ yards) and a touchdown get a bigger chip instead (1.4x). */
       default: return y < 0 ? { text: ydStr(y) } : y === 0 ? { text: "No gain", bg: GREY } : g.big ? { text: ydStr(y), big: true } : { text: ydStr(y) };
     }
   }
@@ -460,12 +460,11 @@
     if (!(a > 0)) a = parseFloat(o.font.replace(/^.*?(\d+(?:\.\d+)?)px.*$/, "$1")) * 0.7 || 0;
     return a / 2;
   }
-  var CHIP_GROW = 0.4;   /* how much bigger a big play's or touchdown's chip ends up */
-  function smooth(x) { return x * x * (3 - 2 * x); }
+  var CHIP_GROW = 0.4;   /* a big play's or touchdown's chip is 1.4x the normal size */
   function drawFx(o, W, H, B, fx, u, scr) {
     (fx.chips || []).forEach(function (c) {
       if (!(c.a > 0) || !(c.s > 0)) return;
-      var sp = scr(c.p), fs = 13 * u * (1 + CHIP_GROW * (c.grow || 0));   /* a big chip grows to 1.4x after it lands */
+      var sp = scr(c.p), fs = 13 * u * (1 + CHIP_GROW * (c.grow || 0));   /* a big chip is 1.4x from the start */
       o.font = "italic 800 " + Math.round(fs) + "px " + DISPLAY;
       var tw = o.measureText(c.text).width, ph = fs * 1.3, fw = c.flag ? fs * 0.75 : 0, pw = tw + fs * 0.9 + fw, M = 8 * u;
       /* Kept at least 8 px inside the frame, even for plays at the end zones. */
@@ -759,7 +758,7 @@
         var nx = segs[k + 1], fade = nx && t >= nx.t0 ? 1 - ramp(t, nx.t0, 220) : 1;
         if (k < cur && nx && nx.cont) fade = 1 - ramp(t, nx.end, 200);
         if (fade <= 0) continue;
-        fx.chips.push({ p: chipAt(k, sg), text: ch.text, bg: ch.bg, fg: ch.fg, big: ch.big, grow: ch.big ? smooth(ramp(t, sg.end + 260, 420)) : 0, ring: ch.ring, flag: ch.flag, s: backOut(ramp(t, sg.end, 260)), a: fade });
+        fx.chips.push({ p: chipAt(k, sg), text: ch.text, bg: ch.bg, fg: ch.fg, big: ch.big, grow: ch.big ? 1 : 0, ring: ch.ring, flag: ch.flag, s: backOut(ramp(t, sg.end, 260)), a: fade });
         if (ch.td) chipRows[k] = 1;   /* "TD +3" replaces the TD label while it shows */
       }
       /* The flag: between the erased play and the walk-off, a flag chip where the foul is marked. */
