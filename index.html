@@ -11,7 +11,7 @@
 /* Layout: landing page lists the week's games (your games, live, by day, finished last) with a week picker; tapping a game opens the tracker: compact score bar (score and clock, settings chip), then Drives (field chart + drive log, newest first) and Stats (game info at the bottom). Delay, keep-screen-on and game choice live in a bottom settings sheet. Phone-first, one column. */
 :root{
   /* PALETTE: the only colour codes on the page. Named by family and step; nothing uses these directly except the roles below. */
-  --white:#ffffff; --paper-50:#f3f2ee; --paper-100:#e9e7e2; --paper-200:#d9d7d1; --paper-600:#615f59; --ink:#161616;
+  --paper-0:#ffffff; --paper-50:#f3f2ee; --paper-100:#e9e7e2; --paper-200:#d9d7d1; --paper-600:#615f59; --paper-950:#161616;
   --slate-50:#eef1f4; --slate-100:#d7dce2; --slate-300:#a4acb6; --slate-400:#8d96a1; --slate-700:#343b46; --slate-800:#2a3039; --slate-850:#262c34; --slate-875:#232930; --slate-900:#1e232a;
   --sage-400:#8b958e; --sage-700:#3c463f;
   --yellow-300:#ffd23f; --yellow-400:#f2c230;
@@ -19,15 +19,15 @@
   --red-300:#ee6352; --red-600:#c62828; --red-700:#a4421d; --red-900:#8f1d1d;
   --blue-300:#6ea8ff; --blue-600:#1f63d1; --blue-900:#1d3f8f; --cyan-300:#5fd0e8; --cyan-700:#0e7490; --indigo-300:#9aa5ff; --indigo-600:#5b5fc7;
   --purple-300:#b79be8; --purple-600:#7a4fb5; --magenta-300:#e08ae8; --magenta-700:#a21caf; --pink-300:#f08ab4; --pink-700:#be185d;
-  --gray-200:#cfcfcf; --gray-400:#9a9a9a; --gray-500:#888888; --gray-850:#2b2b2b; --cream-50:#fffbe0; --cream-100:#ecebe6; --leather:#7a3b12; --skin:#3a2a20;
+  --gray-200:#cfcfcf; --gray-400:#9a9a9a; --gray-500:#888888; --gray-850:#2b2b2b; --cream-50:#fffbe0; --cream-100:#ecebe6; --brown-600:#7a3b12; --brown-800:#3a2a20;
   /* ROLES: what components, the page and the charts use. Each points at the palette; dark mode re-points them. */
-  --bg:var(--paper-50); --surface:var(--white); --line:var(--paper-200); --fg:var(--ink); --muted:var(--paper-600);
-  --accent:var(--yellow-400); --accent-ink:var(--ink); --score:var(--green-850); --warn:var(--red-700);
-  --plate:var(--ink); --plate-ink:var(--paper-50); --on-team-dark:var(--ink); --on-team-light:var(--white);
+  --bg:var(--paper-50); --surface:var(--paper-0); --line:var(--paper-200); --fg:var(--paper-950); --muted:var(--paper-600);
+  --accent:var(--yellow-400); --accent-ink:var(--paper-950); --score:var(--green-850); --warn:var(--red-700);
+  --plate:var(--paper-950); --plate-ink:var(--paper-50); --on-team-dark:var(--paper-950); --on-team-light:var(--paper-0);
   --chart-sky-1:var(--paper-200); --chart-sky-2:var(--paper-100); --chart-sky-3:var(--paper-50); --chart-turf:var(--green-500); --chart-band-a:var(--green-400); --chart-band-b:var(--green-300);
-  --chart-box-text:var(--sage-700); --chart-box-muted:var(--sage-400); --chart-box-head:var(--ink); --chart-box-note:var(--sage-400);
-  --chart-ltg:var(--yellow-300); --chart-posts:var(--yellow-400); --chart-alert:var(--red-600); --chart-ret:var(--red-900); --chart-ghost:var(--blue-900); --chart-white:var(--white); --chart-team-none:var(--green-750); --chart-kick:var(--paper-50);
-  --chart-jersey:var(--gray-500); --chart-pants:var(--cream-100); --chart-skin:var(--skin); --chart-mask:var(--gray-200); --chart-cart:var(--paper-50); --chart-tyre:var(--gray-850); --chart-pole:var(--gray-400); --chart-ball:var(--leather); --chart-glow:var(--cream-50);
+  --chart-box-text:var(--sage-700); --chart-box-muted:var(--sage-400); --chart-box-head:var(--paper-950); --chart-box-note:var(--sage-400);
+  --chart-ltg:var(--yellow-300); --chart-posts:var(--yellow-400); --chart-alert:var(--red-600); --chart-ret:var(--red-900); --chart-ghost:var(--blue-900); --chart-white:var(--paper-0); --chart-team-none:var(--green-750); --chart-kick:var(--paper-50);
+  --chart-jersey:var(--gray-500); --chart-pants:var(--cream-100); --chart-skin:var(--brown-800); --chart-mask:var(--gray-200); --chart-cart:var(--paper-50); --chart-tyre:var(--gray-850); --chart-pole:var(--gray-400); --chart-ball:var(--brown-600); --chart-glow:var(--cream-50);
   --chat-0:var(--blue-600); --chat-1:var(--green-850); --chat-2:var(--purple-600); --chat-3:var(--cyan-700); --chat-4:var(--magenta-700); --chat-5:var(--pink-700); --chat-6:var(--green-900); --chat-7:var(--indigo-600);
   --r:10px; --rs:6px;
   --display:"Big Shoulders Display","Arial Narrow",system-ui,sans-serif;
@@ -434,7 +434,7 @@ body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .pf img{position:absolute;left:0;top:4%;width:100%;height:100%;object-fit:cover}
 .pf-sil{position:absolute;left:12%;top:14%;width:76%;height:86%;fill:var(--muted);opacity:.35}
 .pf:not(.pf-none) .pf-sil{visibility:hidden}
-.pf-num{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--ph)/-2);min-width:calc(var(--ph)*1.5);height:var(--ph);padding:0 calc(var(--ph)*.35);box-sizing:border-box;border:2px solid var(--white);border-radius:calc(var(--ph)*.28);background:var(--tc);color:var(--tci);font:800 calc((var(--ph) - 4px)*.95)/1 var(--display);letter-spacing:.04em;display:flex;align-items:center;justify-content:center}
+.pf-num{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--ph)/-2);min-width:calc(var(--ph)*1.5);height:var(--ph);padding:0 calc(var(--ph)*.35);box-sizing:border-box;border:2px solid var(--paper-0);border-radius:calc(var(--ph)*.28);background:var(--tc);color:var(--tci);font:800 calc((var(--ph) - 4px)*.95)/1 var(--display);letter-spacing:.04em;display:flex;align-items:center;justify-content:center}
 /* Teams sheet: Follow / Not interested / No spoilers, grouped by division */
 .sheet.top2{z-index:22}
 .tlegend{display:grid;gap:2px;font-size:12px;color:var(--muted);margin:0}

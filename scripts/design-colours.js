@@ -23,7 +23,7 @@ for (const r of roles) for (const v of [L[r], D[r]]) { const p = ref(v || ''); i
 const out = [];
 for (const p of palette) {
   const fam = p.replace(/-\d+$/, '');
-  out.push({ name: p, value: { light: L[p].toLowerCase(), dark: L[p].toLowerCase() },
+  out.push({ name: p, value: L[p].toLowerCase(),   /* one colour: the palette doesn't change with the theme */
     usage: `Palette (${fam}). Used by: ${[...(usedBy[p] || [])].join(', ') || 'nothing yet'}. Use a role, never this directly.` });
 }
 const alias = v => { const p = ref(v || ''); return p ? `{${p}}` : (v === 'transparent' ? '#00000000' : v); };

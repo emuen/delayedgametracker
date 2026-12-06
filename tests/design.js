@@ -61,6 +61,7 @@ for (const k of Object.keys(L)) if (refOf(L[k]) || refOf(DK[k] || '')) {
   ok(TT[k], `role "${k}" is missing from the design system (run node scripts/design-colours.js)`);
   if (TT[k]) for (const th of ['light', 'dark']) ok(same(tres(k, th), resolve(k, th)), `colour "${k}" ${th}: design system ${tres(k, th)}, page ${resolve(k, th)}`);
 }
+for (const [n, v] of Object.entries(TT)) for (const x of Object.values(v)) { const a = (String(x).match(/^\{(.*)\}$/) || [])[1]; if (a) ok(TT[a], `design system colour "${n}" points at "${a}", which doesn't exist`); }
 for (const n of Object.keys(TT)) if (!(n in L) && !['plate-edge', 'scrim'].includes(n)) fail(`design system colour "${n}" doesn't exist on the page`);
 const rad = {}; for (const t of (T.radius || {}).tokens || []) rad[t.name] = t.value;
 for (const k of ['r', 'rs']) if (rad[k] && L[k]) ok(same(rad[k], L[k]), `corner "${k}": design system ${rad[k]}, page ${L[k]}`);
