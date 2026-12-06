@@ -273,6 +273,14 @@ function screenChecks(fixtures) {
   ok('Record: a finished game with the score hidden shows no record until it ended a delay ago, then the record from before kickoff',
     rec('post', true, false) === '' && rec('post', true, true) === '4-3' && rec('post', false, true) === '5-3' && rec('in', true, false) === '5-3',
     [rec('post', true, false), rec('post', true, true), rec('post', false, true), rec('in', true, false)].join(' / '));
+
+  const pe = (id, st, a, b) => ({ id, competitions: [{ status: { type: { state: st } }, competitors: [
+    { homeAway: 'home', score: '20', team: { abbreviation: a }, records: [{ type: 'total', summary: '7-5' }] },
+    { homeAway: 'away', score: '10', team: { abbreviation: b }, records: [{ type: 'total', summary: '3-9' }] }] }] });
+  const prev = { events: [pe('p1', 'post', 'LAR', 'SEA'), pe('p2', 'post', 'DAL', 'NYG'), pe('p3', 'in', 'KC', 'LV')] };
+  const by = byeRecords(prev, ['LAR', 'NYG', 'KC', 'BUF'], e => e.id !== 'p2');
+  ok('Bye week: each bye team shows the record it took into the week, nothing while the week before\'s game hasn\'t ended a delay ago, nothing when not found',
+    by.LAR === '7-5' && !('NYG' in by) && by.KC === '7-5' && !('BUF' in by) && !('SEA' in by) && Object.keys(byeRecords(null, ['LAR'], () => true)).length === 0, JSON.stringify(by));
   return out;
 }
 

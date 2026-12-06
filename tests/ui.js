@@ -38,7 +38,7 @@ function mock() {
     { value: '2', label: 'Regular Season', entries: Array.from({ length: 18 }, (_, i) => ({ value: String(i + 1), label: 'Week ' + (i + 1), startDate: day(7 * i) })) },
     { value: '3', label: 'Postseason', entries: ['Wild Card', 'Divisional Round', 'Conference Championship', 'Super Bowl'].map((l, i) => ({ value: String(i + 1), label: l, startDate: day(126 + 7 * i) })) }];
   const scoring = JSON.parse(fs.readFileSync(path.join(DIR, 'fixtures.json'), 'utf8')).filter(x => /^(pass_td|run_td|fg_good)$/.test(x.type) && x.i === 0).map(x => x.game);
-  return { scoring, sb: { season: { year: 2026, type: 2 }, week: { number: wk }, events, leagues: [{ calendar: cal }] }, sums, main: games[0].header.id, wk };
+  return { scoring, sb: { season: { year: 2026, type: 2 }, week: { number: wk, teamsOnBye: [{ id: '28', abbreviation: 'WSH', displayName: 'Washington Commanders', name: 'Commanders' }, { id: '4', abbreviation: 'CIN', displayName: 'Cincinnati Bengals', name: 'Bengals' }] }, events, leagues: [{ calendar: cal }] }, sums, main: games[0].header.id, wk };
 }
 
 /* Before kickoff ESPN adds season leaders, the two divisions' standings and season averages (box score);

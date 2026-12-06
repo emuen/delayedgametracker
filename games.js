@@ -80,6 +80,49 @@ function recordOf(t,opp,st,hide,safe){
   if(n.length>2&&!n[2])n=n.slice(0,2);
   return n.join("-");
 }
+/* Teams on a bye this week (ESPN's week.teamsOnBye), with the record each took into the week: read from
+   the week before's scoreboard (cached per week), the same way the list reads records, so a game that
+   hasn't ended at least one delay ago (finalOk) gives no record. Pure apart from finalOk. */
+function byeRecords(prev,abs,finalOk){
+  var out={};
+  ((prev&&prev.events)||[]).forEach(function(e){
+    var cs=evComp(e).competitors||[];
+    cs.forEach(function(t){
+      var ab=t&&t.team&&t.team.abbreviation; if(!ab||abs.indexOf(ab)<0)return;
+      var opp=cs.filter(function(o){return o!==t})[0], st=evOff(e)?"pre":evState(e), safe=!!finalOk(e);
+      var r=recordOf(t,opp,st,st==="post"&&!safe,safe); if(r)out[ab]=r;
+    });
+  });
+  return out;
+}
+var BYE={recs:{},busy:{}};
+function byeTeams(sb){return (((sb&&sb.week)||{}).teamsOnBye||[]).filter(function(t){return t&&t.abbreviation})}
+/* The records for week w's bye teams: from the cache, or null while the week before's scoreboard loads
+   (the list redraws when it arrives). No week before in the calendar: no records. */
+function byeRecs(w,teams){
+  var k=wkKey(w); if(BYE.recs[k])return BYE.recs[k];
+  var i=weekIndex(w), p=i>0?LS.flat[i-1]:null;
+  if(!p){BYE.recs[k]={};return BYE.recs[k]}
+  if(!BYE.busy[k]){
+    BYE.busy[k]=1;
+    var abs=teams.map(function(t){return t.abbreviation});
+    getJSON(API+"/scoreboard?dates="+p.year+"&seasontype="+p.type+"&week="+p.week).then(function(sb){
+      var now=Date.now(); BYE.recs[k]=byeRecords(sb,abs,function(e){return lsFinalOk(e,now)});
+    }).catch(function(){}).then(function(){delete BYE.busy[k];if(S.view==="list")renderList()});
+  }
+  return null;
+}
+/* The "Bye week" card at the bottom of the list: one line per team (logo, name, record); a tap opens its team card. */
+function byeBlock(w,sb){
+  var teams=byeTeams(sb); if(!teams.length)return "";
+  var recs=byeRecs(w,teams)||{};
+  teams=teams.slice().sort(function(a,b){return String(a.displayName||a.abbreviation).localeCompare(String(b.displayName||b.abbreviation))});
+  return '<h2 class="day">Bye week</h2><div class="game bye"><div class="teams">'+teams.map(function(tm){
+    var ab=tm.abbreviation, nm=tm.name||tm.shortDisplayName||tm.displayName||ab, rec=recs[ab]||"";
+    return '<div class="tr"'+TeamCard.attr(ab)+'>'+teamMark(tm,ab,teamStyle({team:tm}).css)+
+      '<span class="nm">'+esc(nm)+(isFavAb(ab)?'<span class="star" aria-label="Favourite">★</span>':'')+(rec?'<small>'+esc(rec)+'</small>':'')+'</span><span class="sc"></span></div>';
+  }).join("")+'</div></div>';
+}
 var NAMES={ARI:"Arizona Cardinals",ATL:"Atlanta Falcons",BAL:"Baltimore Ravens",BUF:"Buffalo Bills",CAR:"Carolina Panthers",CHI:"Chicago Bears",CIN:"Cincinnati Bengals",CLE:"Cleveland Browns",DAL:"Dallas Cowboys",DEN:"Denver Broncos",DET:"Detroit Lions",GB:"Green Bay Packers",HOU:"Houston Texans",IND:"Indianapolis Colts",JAX:"Jacksonville Jaguars",KC:"Kansas City Chiefs",LV:"Las Vegas Raiders",LAC:"Los Angeles Chargers",LAR:"Los Angeles Rams",MIA:"Miami Dolphins",MIN:"Minnesota Vikings",NE:"New England Patriots",NO:"New Orleans Saints",NYG:"New York Giants",NYJ:"New York Jets",PHI:"Philadelphia Eagles",PIT:"Pittsburgh Steelers",SF:"San Francisco 49ers",SEA:"Seattle Seahawks",TB:"Tampa Bay Buccaneers",TEN:"Tennessee Titans",WSH:"Washington Commanders"};
 /* ---------- settings sheet ----------
    Each control shows the saved setting; a saved value the control no longer offers shows the default. */
@@ -293,6 +336,7 @@ function renderList(){
     html.push('<h2 class="day">'+esc(label)+'</h2>'+byDay[k].map(row).join(""));
   });
   if(done.length)html.push('<h2 class="day">Finished</h2>'+done.map(row).join(""));
+  html.push(byeBlock(w,sb));
   var out=html.join(""); if(out!==LS.html||!box.firstChild){LS.html=out;box.innerHTML=out}
 }
 /* Delayed scores mature over time: refresh the list quietly while it shows scores, or while a

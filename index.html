@@ -375,6 +375,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .day.live{color:var(--text-main)}
 .game{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--page-surface);border:1px solid var(--page-line);border-radius:var(--r);padding:7px 12px;margin-bottom:8px;color:inherit;text-decoration:none;min-height:64px}
 .game:active{background:var(--page-bg)}
+.game.bye{grid-template-columns:1fr}
+.game.bye .tr{min-height:44px;cursor:pointer}
 .game.fav{border:2px solid var(--text-main);padding:9px 11px;opacity:1}
 .tr .star{color:var(--text-main);margin-left:4px}
 .teams{display:grid;gap:4px;min-width:0}
@@ -633,7 +635,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="chartspec.js?v=10pgrtumwc"></script>
 <script src="drivecard.js?v=3rm"></script>
 <script src="stats.js?v=2rmwpgusr"></script>
-<script src="games.js?v=21rswtr"></script>
+<script src="games.js?v=22bye"></script>
 <script src="teamcard.js?v=1"></script>
 <script src="pregame.js?v=4sr"></script>
 <script src="live.js?v=3rm"></script>
