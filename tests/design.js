@@ -1,7 +1,8 @@
 /* Design check: the design system's files in design/system (a snapshot of the agreed design) still match the page.
    - every colour token with a CSS variable of the same name has the same value, light and dark;
    - the corner sizes r / rs match (light in :root, dark in the dark block);
-   - every component folder has its rules (README.md) and a preview, and the README lists every component.
+   - every component folder has its rules (README.md) and a preview, and the README lists every component;
+   - output only: no dates, decisions, exploration names, branches or working notes inside the system.
    node tests/design.js    (under 1 s, no browser) · exits with code 1 if any check fails.
    A mismatch means the design system or the page drifted: the designer agent fixes whichever is wrong
    (the page on beta is the source of truth unless a spec or the running note says otherwise). */
@@ -43,6 +44,11 @@ for (const c of comps) {
   ok(fs.existsSync(path.join(DS, 'components', c, 'preview.html')), `component ${c} has no preview.html`);
   ok(readme.includes(c), `README's component list doesn't name ${c}`);
 }
-ok(/describes|snapshot/i.test(readme) && !/\b(TODO|not yet|not synced|lab experiment)\b/i.test(readme), 'README holds working notes or experiments (they belong in design/notes.md)');
+/* Output only: the system shows the agreement, not how it was reached. No dates, decisions, owners, exploration or
+   mood-board names, branches or working notes in the brand book, component rules, token notes or theme names. */
+const PROCESS = /\b(20\d\d|TODO|not yet|not synced|chosen|decided|decision|mood ?board|exploration|direction [A-Z]|round \d|beta|lab|experiment|branch|repo(sitory)?|owner|previously|used to|ballpark × station|station|blue-hour)\b/i;
+const texts = [['README.md', readme], ['tokens.json', JSON.stringify(T)]];
+for (const c of comps) { const f = path.join(DS, 'components', c, 'README.md'); if (fs.existsSync(f)) texts.push([`components/${c}/README.md`, fs.readFileSync(f, 'utf8')]); }
+for (const [name, text] of texts) { const m = text.match(PROCESS); ok(!m, `${name} holds process, not output ("${m && m[0]}"): keep history and working notes in design/notes.md`); }
 console.log(`${checks} design checks · ${failed} failed`);
 process.exit(failed ? 1 : 0);

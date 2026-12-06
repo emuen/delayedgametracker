@@ -27,7 +27,10 @@ Where it lives: **in the repo, in `design/system/`**. That folder is the design 
 
 **In:** only what is agreed and on beta today, written as it stands ("the delay dial has four steps"), never as a change ("the dial now has…").
 
+**Output only.** Someone opening the design system should see the agreement and nothing else: what things look like, how they behave, when to use them. Name things by what they are (Light, Dark, Scoreboard), never by names from mood boards, explorations or rounds of feedback that nobody can look up. No dates, no "chosen", no "decided by", no "replaces".
+
 **Never in:**
+- process: when or how something was decided, who chose it, names of directions or mood boards, versions;
 - experiments (the `lab` branch). Lab work goes in only once the owner merges it into beta;
 - working notes: open questions, gaps, to-dos, "not yet written down", "not synced", ideas, review findings;
 - history: what it used to be, who decided when. Decisions live in `openspec/changes/archive/`;
@@ -61,7 +64,7 @@ Desktop and wide screens (780px and up):
 - hover and keyboard focus are real states: every control has a visible focus ring, and nothing works only on hover or only by swipe (swipe always has a button too);
 - pointer use is precise, but keep the same targets and spacing so one design serves both.
 
-When you document or check a component, cover both widths and both themes (light "Station" first, dark "Blue-hour slate"). Text contrast 4.5:1 (3:1 for large numbers and controls) in both.
+When you document or check a component, cover both widths and both themes (light first, then dark). Text contrast 4.5:1 (3:1 for large numbers and controls) in both.
 
 ## How you work
 

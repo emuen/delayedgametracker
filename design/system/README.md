@@ -1,8 +1,8 @@
 # Delay Booth
 
-A second screen for NFL games watched on a delayed stream. Drives, stats and other games are held back to match the stream, so nothing on the page spoils what's on TV. It's used on a phone, mostly during ads and quiet moments (kneels, punts, running out the clock), by the owner and three friends.
+A second screen for NFL games watched on a delayed stream. Drives, stats and other games are held back to match the stream, so nothing on the page spoils what's on TV. It's used on a phone, mostly during ads and quiet moments (kneels, punts, running out the clock).
 
-The look is **"Ballpark × Station"** (chosen Nov 2026): big tactile number plates from a ballpark scoreboard, on a crisp, calm off-white station frame with black plates and one signal yellow. Light mode ("Station") is the primary theme; the dark counterpart is "Blue-hour slate".
+The look: big, tactile number plates like a ballpark scoreboard, on a crisp, calm off-white frame, with black plates and one signal yellow. Light is the primary theme; dark is its counterpart on a slate ground.
 
 ## Principles
 
@@ -30,7 +30,7 @@ Colour carries meaning, so each colour has a narrow job:
 
 - Sacks and lost yards are **neutral**: the minus sign says it.
 - A safety is shown in the defending team's colour.
-- Both themes are checked for every UI change. Drive pictures redraw when the phone switches theme.
+- Every screen works in both themes. Drive pictures redraw when the phone switches theme.
 
 ## Type
 
@@ -64,8 +64,3 @@ No icon set. Text and a few glyphs (✕ close, ‹ › steppers, ▾ disclosure,
 
 Scoreboard, TeamBadge, GameRow, Tabs, Buttons, Switch, DelayDial, Sheet, Card, DriveRow, StatCompare, TickerChip, WeekTile, PlayerCard. The drive chart is one shared component, used the same way in the game view, the ticker replay and the chat sheet.
 
-## What this is
-
-A snapshot of the current design agreement, as it is on the `beta` branch of `emuen/delayedgametracker`. It holds only what is agreed: no experiments, no working notes, no history.
-
-Its files live in the repo in `design/system/`: beta's copy is the current agreement (shown here), main's copy is the specced, live one.
