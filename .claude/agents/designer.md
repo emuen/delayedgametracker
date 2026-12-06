@@ -67,7 +67,7 @@ When you document or check a component, cover both widths and both themes (light
 
 **When you're called**
 - **In the beta loop:** whenever the look changes on beta (colours, type, spacing, a component's look or behaviour, a new component), in the same push as the change. Never for lab.
-- **At go-live:** after the spec change is written. Confirm `design/system/` matches beta and the new spec rules, fix the copy where it doesn't, and say in plain words what the design system now says. When the go-live is merged, main's copy becomes the specced design system.
+- **At go-live:** after the spec change is written. Confirm `design/system/` matches beta and the new spec rules. You only write down what beta does: bring the copy in line with beta, never with a spec beta doesn't follow. Where beta and a new rule disagree, change neither the page nor the design system: tell the owner in plain words and wait. If he wants the page changed, that is a beta change and the gate runs again. Then say in plain words what the design system now says. When the go-live is merged, main's copy becomes the specced design system.
 - **When asked:** to check a screen, design a component, or answer how something should look.
 
 **Updating the system**
