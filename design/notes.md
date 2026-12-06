@@ -1,0 +1,23 @@
+# Design working notes
+
+Kept by the designer agent (`.claude/agents/designer.md`). These notes stay out of the design system, which is only a snapshot of the current agreement: https://claude.ai/artifact/1hNhGJzNRMPcb4GboaKk69. Clear items when they're done.
+
+## Not yet in the design system (on beta)
+
+- Info box: anatomy and the grow rule (text never cut, no size flipping, gives up photo room).
+- Drive chart frame: caption, legend, stepper, hint, edge-to-edge rule (the chart itself is drawn by script).
+- Chat: message line, own message, join/leave line, alert line + banner, play tag, name entry, composer.
+- Pregame page: key players, season so far, standings, "Season per game" with ranks.
+- Team card: schedule and roster.
+- List row used by roster, key players and settings.
+
+## How the system is built
+
+- Previews are static renditions of the page's own CSS (`components/bundle.css`), not the live scripts.
+- Fonts load from Google Fonts; no font files, team logos or player photos are stored in it.
+- Dark-theme corners (14 / 8px) live in `bundle.css`, because a radius token can't differ by theme.
+
+## To check
+
+- The lab experiment from the design review (Dec 2026): delay status, feed banner, loading placeholders, filled dark plates, one corner size, pill segmented control, rule fixes. Goes into the system only if merged into beta.
+- The "Just happened on TV" pill uses yellow text on white, which fails contrast (on beta).
