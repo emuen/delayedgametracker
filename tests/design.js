@@ -52,25 +52,29 @@ for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'ven
   const m = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/['"]#[0-9a-f]{3,8}['"]|['"][^'"\n]*rgba?\(\s*\d[^'"\n]*['"]/gi);
   ok(!m, `${f} has colour codes (${m && m.slice(0, 3).join(', ')}): use DriveCore.role("<role>") or a role in the page styles`);
 }
-/* The design system's colours match the page: the palette section holds the same colours, and the roles (the Colors
-   view) have the same final colours and name the palette colours they use. */
-const TP = {}; for (const t of ((T.palette || {}).tokens || [])) TP[t.name] = t.value;
-for (const p of palette) ok(TP[p] !== undefined && String(TP[p]).toLowerCase() === String(L[p]).toLowerCase(), `palette colour "${p}": design system ${TP[p]}, page ${L[p]} (run node scripts/design-colours.js)`);
-for (const n of Object.keys(TP)) ok(palette.has(n), `design system palette colour "${n}" isn't in the page's palette`);
+/* The design system's colours match the page: palette colours with one value each, and roles that point at the same
+   palette colours as the page, per theme (the design system page shows those as links). */
 const TT = {}; for (const t of T.color.tokens) TT[t.name] = t;
-const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+ok(!T.palette, 'tokens.json has a separate palette section: palette colours belong in "color" so roles can point at them');
+for (const p of palette) {
+  const t = TT[p];
+  ok(t && typeof t.value === 'string' && t.value.toLowerCase() === String(L[p]).toLowerCase(), `palette colour "${p}": design system ${t && JSON.stringify(t.value)}, page ${L[p]} (one value; run node scripts/design-colours.js)`);
+}
 const roleNames = Object.keys(L).filter(k => refOf(L[k]) && palette.has(refOf(L[k])));
 for (const k of roleNames) {
   const t = TT[k];
   ok(t, `role "${k}" is missing from the design system (run node scripts/design-colours.js)`);
   if (!t) continue;
-  for (const th of ['light', 'dark']) ok(same((t.value || {})[th], resolve(k, th)), `colour "${k}" ${th}: design system ${(t.value || {})[th]}, page ${resolve(k, th)}`);
-  const lp = refOf(L[k]), dp = refOf(DK[k] !== undefined ? DK[k] : L[k]);
-  const want = lp === dp ? `${lp} in both themes.` : `Light: ${lp} · Dark: ${dp}.`;
-  ok(String(t.usage || '').startsWith(want), `role "${k}" should start its note with "${want}" (run node scripts/design-colours.js)`);
+  for (const th of ['light', 'dark']) {
+    const want = refOf(th === 'dark' && DK[k] !== undefined ? DK[k] : L[k]);
+    ok((t.value || {})[th] === `{${want}}`, `role "${k}" ${th}: design system ${(t.value || {})[th]}, page points at ${want}`);
+  }
   ok(k.includes('-'), `role "${k}" needs a two-part name (group-job) so the design system files it under a group`);
 }
-for (const n of Object.keys(TT)) ok(roleNames.includes(n), `design system colour "${n}" isn't a role on the page`);
+for (const n of Object.keys(TT)) ok(roleNames.includes(n) || palette.has(n), `design system colour "${n}" is neither a role nor a palette colour on the page`);
+const DSI = JSON.parse(fs.readFileSync(path.join(DS, 'design-system.json'), 'utf8'));
+ok(DSI.editing === 'code', 'design-system.json must keep "editing": "code": the design system page is read-only and the repo copy is the source');
+const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 const rad = {}; for (const t of (T.radius || {}).tokens || []) rad[t.name] = t.value;
 for (const k of ['r', 'rs']) if (rad[k] && L[k]) ok(same(rad[k], L[k]), `corner "${k}": design system ${rad[k]}, page ${L[k]}`);
 const css = fs.readFileSync(path.join(DS, 'components', 'bundle.css'), 'utf8');

@@ -15,7 +15,7 @@ The look: big, tactile number plates like a ballpark scoreboard, on a crisp, cal
 
 ## Colour
 
-Colour works in two levels. **Palette**: the only colour codes, named by family and step (`yellow-400`, `slate-800`); see-through colours are families too, named by strength (`black-25` is black at 25%). **Roles**: the jobs colours do, named group then job (`page-bg`, `text-muted`, `signal-fill`, `state-warn`, `chart-ltg`), each pointing at a palette colour for Light and for Dark. The Colors view shows the roles; the Palette section shows the palette, one colour each. Each role's note starts with the palette colours it uses. Components, the page and the charts use roles only. A new colour has to earn it: first look for the existing role or palette step that does the job.
+Colour works in two levels. **Palette**: the only colour codes, named by family and step (`yellow-400`, `slate-800`); see-through colours are families too, named by strength (`black-25` is black at 25%). **Roles**: the jobs colours do, named group then job (`page-bg`, `text-muted`, `signal-fill`, `state-warn`, `chart-ltg`), each pointing at a palette colour for Light and for Dark. In the Colors view each role links to the palette colour it uses in Light and in Dark; the palette groups (paper, slate, yellow …) follow the roles, one colour each. Components, the page and the charts use roles only. A new colour has to earn it: first look for the existing role or palette step that does the job.
 
 Each role has a narrow job:
 
