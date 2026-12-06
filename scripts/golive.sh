@@ -23,6 +23,7 @@ node tests/visual.js > tests/out/golive-visual.txt 2>&1; visual=$?
 node tests/load.js > tests/out/golive-load.txt 2>&1; load=$?
 node tests/ui.js > tests/out/golive-ui.txt 2>&1; ui=$?
 node tests/monitor.js > tests/out/golive-monitor.txt 2>&1; monitor=$?
+node tests/design.js > tests/out/golive-design.txt 2>&1; design=$?
 [ -n "$started" ] && kill "$started"
 
 res() { [ "$1" -eq 0 ] && echo "pass" || echo "FAIL"; }
@@ -34,6 +35,7 @@ echo "Visual check: $(res $visual)  $(grep -o '[0-9]* pictures · [0-9]* changed
 echo "Rules check: $(res $rules)   $(grep -o '[0-9]* rules checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-rules.txt)"
 echo "Load check:  $(res $load)   $(grep -o '[0-9]* load checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-load.txt)"
 echo "UI check:    $(res $ui)   $(grep -o '[0-9]* screens · [0-9]* flags · [0-9]* page errors' tests/out/golive-ui.txt)"
+echo "Design check: $(res $design)  $(grep -o '[0-9]* design checks · [0-9]* failed' tests/out/golive-design.txt)"
 echo "Reporting check: $(res $monitor)   $(grep -o '[0-9]* reporting checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-monitor.txt)"
 echo
 # Errors (including page errors) on any check must be fixed on beta first.
@@ -50,8 +52,9 @@ fi
 [ "$load" -ne 0 ] && grep 'FAIL' tests/out/golive-load.txt
 [ "$unit" -ne 0 ] && grep '^not ok' tests/out/golive-unit.txt | grep -v '# TODO'
 [ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt | grep -v 'PAGE ERROR'
+[ "$design" -ne 0 ] && grep 'FAIL' tests/out/golive-design.txt
 [ "$monitor" -ne 0 ] && grep 'FAIL' tests/out/golive-monitor.txt | grep -v 'PAGE ERROR'
 [ "$ui" -ne 0 ] && sed -n '/^$/,$p' tests/out/golive-ui.txt | grep -v 'PAGE ERROR' | head -40
 # A "FAIL" on the play check is expected when there are differences: they are what the owner confirms.
-# Errors, page errors, delay and rules failures and UI flags must be fixed on beta first.
+# Errors, page errors, delay, rules and design failures and UI flags must be fixed on beta first.
 exit 0

@@ -43,6 +43,9 @@ jobs:
       - name: Unit check
         if: always()
         run: node tests/unit.js
+      - name: Design check
+        if: always()
+        run: node tests/design.js
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &

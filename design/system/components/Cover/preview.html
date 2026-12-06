@@ -1,0 +1,29 @@
+<!-- @dsCard height=320 -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;padding:0;background:var(--bg)}
+.cv{position:relative;width:960px;height:320px;overflow:hidden;background:var(--bg)}
+.cv svg{position:absolute;inset:0}
+.slab{fill:var(--plate-edge);rx:var(--r)}
+.num{fill:var(--bg);font:900 190px var(--font-display);letter-spacing:-2px}
+.tab{fill:var(--accent);rx:var(--rs)}
+.fld{fill:var(--field)}
+.ln{fill:var(--line);rx:var(--rs)}
+.pip{fill:var(--fg);rx:3px}.pip.u{fill:var(--line)}
+.txt{position:absolute;left:48px;bottom:40px;max-width:440px}
+.nm{margin:0;font:900 120px/.95 var(--font-display);color:var(--fg);letter-spacing:.01em}
+.tg{margin:12px 0 0;font:500 14px var(--font-body);color:var(--muted)}
+</style></head><body><div class="cv">
+<svg width="960" height="320" viewBox="0 0 960 320" aria-hidden="true">
+<!-- blocks: plate-edge slab 240x200 (r), accent BALL tab 120x34 (rs), field slab 120x210 bleeding top/right, line strip 80x48 (rs)
+     arrangement: one tall score plate with satellites, the yellow tab overlapping its bottom edge like the scoreboard's BALL tab
+     pattern: "a distinctive numerals face -> one oversized numeral as a shape, clipped by a block" - the scoreboard plate IS the brand
+     scales: r 10px, rs 6px, gaps 16/12px (space-6, space-5), timeout pips 16x5 -->
+<rect class="fld" x="840" y="0" width="120" height="210"/>
+<rect class="slab" x="568" y="44" width="240" height="200"/>
+<text class="num" x="688" y="216" text-anchor="middle">24</text>
+<rect class="tab" x="628" y="228" width="120" height="34"/>
+<rect class="ln" x="840" y="226" width="80" height="48"/>
+<rect class="pip" x="576" y="276" width="16" height="5"/><rect class="pip" x="596" y="276" width="16" height="5"/><rect class="pip u" x="616" y="276" width="16" height="5"/>
+</svg>
+<div class="txt"><p class="nm">Delay<br>Booth</p><p class="tg">The game, on your stream's clock.</p></div>
+</div></body></html>

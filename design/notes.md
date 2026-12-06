@@ -16,6 +16,7 @@ Kept by the designer agent (`.claude/agents/designer.md`). These notes stay out 
 - Previews are static renditions of the page's own CSS (`components/bundle.css`), not the live scripts.
 - Fonts load from Google Fonts; no font files, team logos or player photos are stored in it.
 - Dark-theme corners (14 / 8px) live in `bundle.css`, because a radius token can't differ by theme.
+- The repo copy (`design/system/`) is the design system; the claude.ai page shows beta's copy and is published from it.
 
 ## To check
 

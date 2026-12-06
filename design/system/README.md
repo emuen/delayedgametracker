@@ -1,0 +1,71 @@
+# Delay Booth
+
+A second screen for NFL games watched on a delayed stream. Drives, stats and other games are held back to match the stream, so nothing on the page spoils what's on TV. It's used on a phone, mostly during ads and quiet moments (kneels, punts, running out the clock), by the owner and three friends.
+
+The look is **"Ballpark × Station"** (chosen Nov 2026): big tactile number plates from a ballpark scoreboard, on a crisp, calm off-white station frame with black plates and one signal yellow. Light mode ("Station") is the primary theme; the dark counterpart is "Blue-hour slate".
+
+## Principles
+
+1. **The scoreboard reads first.** Big, high-contrast, tabular numbers. If something competes with the score, it loses.
+2. **A neutral frame; teams bring the colour.** The page itself is off-white, black and grey. Team colours appear only on that team's badges, frames and plays.
+3. **Few components.** A component has to earn the right to be different. Otherwise reuse an existing one. Every overlay is the same Sheet; every sheet closes the same way.
+4. **Calm screen.** Nothing moves unless the user asked or a play is animating. No clutter, consistent labels, enough time to read.
+5. **Never spoil, never cut.** The delay rule beats everything. Play text is never truncated; boxes grow instead.
+6. **Phone first.** One column, max 640px. Every tap target at least 44px. Charts, the dock and overlays run edge to edge on purpose; controls keep at least 8px from the screen edge.
+
+## Colour
+
+Colour carries meaning, so each colour has a narrow job:
+
+| Token | Job | Never |
+|---|---|---|
+| `bg`, `surface`, `line` | the frame: ground, cards, hairlines | browns or sepia tints |
+| `fg`, `muted` | text, selected states, primary buttons | — |
+| `plate` / `plate-ink` / `plate-edge` | score plates, selected week | anything that isn't a number |
+| `accent` + `accent-ink` | **signal yellow**: the BALL tab, ball dot, line to gain (`ltg` in charts), pressed dial | as text on `bg` or `surface` (fails contrast) |
+| `warn` | **red**: changes of possession, missed or blocked kicks, real errors | sacks or lost yards |
+| `score` | yards gained, the + dial step | the score itself |
+| `field`, `ez`, `yard`, `kick`, `ret`, `los`, `ltg` | the drive chart only | UI chrome |
+| team `--tc` / `--tci` | team identity: badges, frames, that team's plays | UI states |
+
+- Sacks and lost yards are **neutral**: the minus sign says it.
+- A safety is shown in the defending team's colour.
+- Both themes are checked for every UI change. Drive pictures redraw when the phone switches theme.
+
+## Type
+
+Two families, both from Google Fonts:
+
+- **Big Shoulders Display** (`--font-display`, weights 700/800/900): every number and short label: scores, clock, tabs, badges, yards, chart captions. Use tabular figures for anything that changes.
+- **Work Sans** (`--font-body`, 400–700): running text, play descriptions, help and captions.
+
+Uppercase with letter spacing for tabs (.08em), team abbreviations (.06em) and section labels (.06em). Body text stays sentence case. Charts and the info box use the same fonts, and redraw if the fonts arrive late.
+
+## Shape and space
+
+- Radius `r` (10px) for cards, rows and plates; `rs` (6px) for badges, chips and tiles; 16px for sheet tops. Dark theme rounds a little more (14 / 8px).
+- Spacing runs 4 · 6 · 8 · 10 · 12 · 14 · 16px. Page margin `page-margin` (14px, or the safe-area inset if larger).
+- Borders, not shadows. Shadows only for the two things that float: sheets and the ticker dock.
+
+## Motion
+
+- Sheets and the chat panel slide in over 0.3 s (ease out) and out over 0.22 s. The ticker's score chip flips to its flash colours at once.
+- Nothing else moves unless a play is animating or the user asked. Reduced motion makes every transition instant.
+
+## Voice
+
+Short, plain words, like a scoreboard operator. "Tap a play to see it." "No drives yet. Kickoff 22:25." "TD · J.Gibbs, 12 yds". No exclamation marks, no jargon the app made up. Empty states say what will be here and when.
+
+## Iconography
+
+No icon set. Text and a few glyphs (✕ close, ‹ › steppers, ▾ disclosure, ★ favourite) set in the page fonts. Team logos come from ESPN and appear only in the game list and team pickers. Player photos come from open nflverse roster data, in the PlayerCard frame.
+
+## Components
+
+Scoreboard, TeamBadge, GameRow, Tabs, Buttons, Switch, DelayDial, Sheet, Card, DriveRow, StatCompare, TickerChip, WeekTile, PlayerCard. The drive chart is one shared component, used the same way in the game view, the ticker replay and the chat sheet.
+
+## What this is
+
+A snapshot of the current design agreement, as it is on the `beta` branch of `emuen/delayedgametracker`. It holds only what is agreed: no experiments, no working notes, no history.
+
+Its files live in the repo in `design/system/`: beta's copy is the current agreement (shown here), main's copy is the specced, live one.

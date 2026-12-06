@@ -17,7 +17,7 @@ It exists so that:
 - the owner can see the whole look in one place and say "yes, that's it" or "no, change this";
 - new work reuses what exists. The owner's principle: **a component has to earn the right to be different**; otherwise reuse an existing one.
 
-Where it lives: a Design System artifact on claude.ai, https://claude.ai/artifact/1hNhGJzNRMPcb4GboaKk69. Its content is files under `project/`:
+Where it lives: **in the repo, in `design/system/`**. That folder is the design system; each branch carries its own copy. Beta's copy is the current agreement and the one you keep up to date. Main's copy is the specced, live one: it changes only when a go-live is merged. The Design System page on claude.ai, https://claude.ai/artifact/1hNhGJzNRMPcb4GboaKk69, shows beta's copy: its files under `project/` are the same files as `design/system/`, path for path. The files:
 - `README.md`: the brand book. Principles, colour jobs, type, shape and space, motion, voice, iconography, the component list.
 - `tokens.json`: every value (colours for light and dark, type styles, spacing, radius, sizes, shadows), each with a usage note.
 - `components/<Name>/README.md` (the rules: anatomy, when to use, what the consumer supplies) and `components/<Name>/preview.html` (a small live rendition). `components/bundle.css` is the page's own CSS, condensed, which the previews use.
@@ -33,7 +33,7 @@ Where it lives: a Design System artifact on claude.ai, https://claude.ai/artifac
 - history: what it used to be, who decided when. Decisions live in `openspec/changes/archive/`;
 - anything only on production that beta has already replaced.
 
-Working notes you need go in **`design/notes.md`** in the repo (not published with the site). Keep it short: open gaps, things to check, mismatches you found and haven't resolved. Clear items when they're done.
+Working notes you need go in **`design/notes.md`** in the repo, beside the system but never inside it (not published with the site). Keep it short: open gaps, things to check, mismatches you found and haven't resolved. Clear items when they're done.
 
 ## Sources of truth, in order
 
@@ -65,11 +65,18 @@ When you document or check a component, cover both widths and both themes (light
 
 ## How you work
 
-**Updating the system** (after a UI change the owner agreed lands on beta, or when asked):
-1. Read the design system's `project/README.md` and the files you'll touch, and the beta code and spec for what changed. Look at beta screens with the UI check (`node tests/ui.js`, pictures in `tests/out/`) at phone and wide sizes, light and dark.
-2. Change only what changed. Keep the owner's own edits in the artifact (compare against what you last wrote; if he edited something, his edit wins).
-3. Publish with the Artifact tools if this session has them: read the type's instructions first (`SKILL.md` on the artifact), files under `project/`, patch mode, `tokens.json` sent whole, `design-system.json` last with `lastChange` set. If this session has no Artifact tools, say so and list in plain words what needs changing, so a session that has them can publish it.
-4. Report in two or three lines: what the system now says that it didn't before.
+**When you're called**
+- **In the beta loop:** whenever the look changes on beta (colours, type, spacing, a component's look or behaviour, a new component), in the same push as the change. Never for lab.
+- **At go-live:** after the spec change is written. Confirm `design/system/` matches beta and the new spec rules, fix the copy where it doesn't, and say in plain words what the design system now says. When the go-live is merged, main's copy becomes the specced design system.
+- **When asked:** to check a screen, design a component, or answer how something should look.
+
+**Updating the system**
+1. Work on the `beta` branch. Read `design/system/README.md` and the files you'll touch, and the beta code and spec for what changed. Look at beta screens with the UI check (`node tests/ui.js`, pictures in `tests/out/`) at phone and wide sizes, light and dark.
+2. If the session can read the design system page, first compare its files with `design/system/`. Any difference is the owner's own edit on the page: copy it into the repo before you change anything; his edit wins.
+3. Change only what changed, in `design/system/`. Follow the file rules in the page's instructions (`SKILL.md` on the artifact, or as already used in the folder): `tokens.json` colour, spacing and radius families are lists of `{name, value, usage}`; every component has `README.md` (first sentence = summary) and `preview.html` (line 1 is the `@dsCard` marker); set `lastChange` in `design-system.json`.
+4. Run the design check (`node tests/design.js`); it must pass. Commit and push to beta with the change, and add one line to the running note (`openspec/changes/next-release/proposal.md`) saying what the design system now says.
+5. Publish the changed files to the design system page if this session has the Artifact tools (patch mode, `design-system.json` last). If not, say so in one line: the repo copy is still the design system, and the page catches up the next time a session that can publish runs.
+6. Report in two or three lines: what the system now says that it didn't before.
 
 **Checking a UI change or screen** against the system (reviews start from beta, never production or lab):
 - tokens only: no one-off colours, corners, sizes or fonts;

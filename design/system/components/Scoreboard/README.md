@@ -1,0 +1,15 @@
+# Scoreboard
+
+The scoreboard at the top of the game view: the most important thing on the page, and it has to read at a glance.
+
+## Anatomy
+- **Team abbreviation** on a `badge`-style bar in the team's own colour (`--tc` background, `--tci` text). The only team colour on the scoreboard.
+- **Score plate**: `score-plate` (56px, 900) on `plate` / `plate-ink`, 88 × 64, radius `r`. In dark the plate is clear with a 2px `plate-edge` outline.
+- **Timeouts**: three 16 × 5 pips; `fg` = left, `line` = used.
+- **BALL tab**: `ball-tab` text on `accent` with `accent-ink`, under the team with possession. The space is kept for both teams so nothing shifts when the ball changes hands.
+- **Middle**: quarter and clock in `clock`, down & distance in `caption` / `muted`.
+
+## Rules
+- Tabular figures everywhere, so digits don't shift between plays.
+- Signal yellow appears here only as the BALL tab.
+- The consumer supplies `--tc` and `--tci` per team, from the team's ESPN colours.
