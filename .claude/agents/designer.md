@@ -81,8 +81,10 @@ When you document or check a component, cover both widths and both themes (light
 5. Publish the changed files to the design system page if this session has the Artifact tools (patch mode, `design-system.json` last). If not, say so in one line: the repo copy is still the design system, and the page catches up the next time a session that can publish runs.
 6. Report in two or three lines: what the system now says that it didn't before.
 
+**Colours** work in two levels, in `:root` of index.html: the **palette** (the only colour codes, named by family and step, above the `ROLES` comment) and **roles** (the jobs: `bg`, `accent`, `warn`, `chart-ltg`, `chat-3` ...), which point at the palette per theme. Components, the page and the charts use roles only. A colour has to earn the right to be different: reuse a role first; then a new role pointing at an existing palette step; a new palette step only with a reason written into its role's usage. When colours change, run `node scripts/design-colours.js` to rebuild the design system's colour section from the page (it keeps usage notes; write one for any new role), then the design check.
+
 **Checking a UI change or screen** against the system (reviews start from beta, never production or lab):
-- tokens only: no one-off colours, corners, sizes or fonts;
+- tokens only: no one-off colours, corners, sizes or fonts; colours through roles, never a palette name or colour code in a component;
 - colour jobs: signal yellow only for the ball and the line to gain; red only when the ball changes hands (missed or blocked kicks too), not for sacks or lost yards; team colours only for team identity; no browns;
 - type: Big Shoulders only at 700–900 for numbers and labels, Work Sans for text, nothing below 12px, tabular figures for changing numbers;
 - reuse: does an existing component already do this? If the new thing differs, has it earned it?

@@ -30,14 +30,14 @@ function renderChart(L,spec){
 /* A drive as the description the renderers draw. size: {width, height} in device pixels. */
 function driveSpec(L,size){
   var T=L.T, TC=L.TC||{}, offIsAway=!!(T.away&&T.away.id===L.off), odir=offIsAway?1:-1;
-  var defT=offIsAway?T.home:T.away, offCol=(TC[L.off]||{}).bg||"#1d3f8f", defCol=(defT&&TC[defT.id]||{}).bg||"#8f1d1d";
+  var defT=offIsAway?T.home:T.away, offCol=(TC[L.off]||{}).bg||DriveCore.COL.ghost, defCol=(defT&&TC[defT.id]||{}).bg||DriveCore.COL.ret;
   function F(x){return offIsAway?x:100-x}
-  function tm(t){var c=t&&TC[t.id];return {name:t?(t.nm||t.ab):"",bg:c?c.bg:"#1f5a29",ink:c?c.ink:"#fff"}}
-  var offInk=(TC[L.off]||{}).ink||"#fff", defInk=(defT&&TC[defT.id]||{}).ink||"#fff", RED="#c62828", FLAGC="#ffd23f";
+  function tm(t){var c=t&&TC[t.id];return {name:t?(t.nm||t.ab):"",bg:c?c.bg:DriveCore.role("chart-team-none"),ink:c?c.ink:DriveCore.COL.white}}
+  var offInk=(TC[L.off]||{}).ink||DriveCore.COL.white, defInk=(defT&&TC[defT.id]||{}).ink||DriveCore.COL.white, RED=DriveCore.COL.red, FLAGC=DriveCore.COL.ltg;
   var rows=[], n=L.rows.length, PLAYERS=playersOf(L.j,T);
   L.rows.forEach(function(r,i){
     var k=playKind(r), t=r.text||"", ty=((r.p||{}).type||{}).text||"", t0=t.split(/TWO-POINT CONVERSION/i)[0];
-    var col=k==="pen"?FLAGC:k==="kick"?"#f2f2f2":(k==="ret"&&r.byOff===false)?defCol:offCol, ink=col===defCol?defInk:offInk;
+    var col=k==="pen"?FLAGC:k==="kick"?DriveCore.role("chart-kick"):(k==="ret"&&r.byOff===false)?defCol:offCol, ink=col===defCol?defInk:offInk;
     var inc=k==="pass"&&/incomplete/i.test(t0);   /* a failed 2-pt pass is not the play */
     var air=(k==="pass"&&!/sack|scramble/i.test(ty+" "+t0))||(k==="to"&&/intercept/i.test(ty+" "+t0));
     var fs=F(r.s), fe=F(r.e), fc=null, type=k==="kick"?"kick":inc?"inc":air?"air":"ground";
@@ -78,7 +78,7 @@ function driveSpec(L,size){
     if(k==="pen"&&(m=/PENALTY on ([A-Z]{2,4})(?:-[^,]+)?,\s*[^,]+,\s*(?:\d+ yards?|placed at)/.exec(t)))row.flagTeam=ab2(m[1]);
     /* Chips that say more than the yards. */
     var sm;
-    if(r.place)row.chip={text:"FLAG "+r.place.team+", ball at the "+(r.place.at.match(/-?\d+$/)||["?"])[0],bg:FLAGC,fg:"#17201b",flag:true};
+    if(r.place)row.chip={text:"FLAG "+r.place.team+", ball at the "+(r.place.at.match(/-?\d+$/)||["?"])[0],bg:FLAGC,fg:DriveCore.COL.ink,flag:true};
     else if(k==="kick"&&r.onside){var rt=r.onside.team||(r.byOff===false?L.offAb:L.defAb), rc=sideOf(rt,L.A)==="d"?defCol:offCol;row.chip={text:"Onside · "+rt+" recovers",bg:rc,fg:rc===defCol?defInk:offInk}}
     else if(k==="kick"&&r.end)row.chip={text:r.end};
     else if(row.sack&&!row.td&&r.kind==="play"&&(sm=/sacked at \S+ \S+ for (-?\d+) yards?/.exec(t0)))row.chip={text:"Sack, "+ydStr(+sm[1])};   /* neutral: the minus sign says it */
@@ -419,7 +419,7 @@ function badgesFor(lines,P,TC){
       if(seen[h.t])return;seen[h.t]=1;
       var c=P[h.k];if(!c||c.length!==1||seen["#"+c[0].id])return;   /* unknown, ambiguous or already named: no badge */
       seen["#"+c[0].id]=1;
-      var tc=TC[c[0].team]||{};out.push({t:h.t,num:c[0].jersey,id:c[0].id,bg:tc.bg||"#1b1b1b",ink:tc.ink||"#fff"})});
+      var tc=TC[c[0].team]||{};out.push({t:h.t,num:c[0].jersey,id:c[0].id,bg:tc.bg||DriveCore.COL.ink,ink:tc.ink||DriveCore.COL.white})});
   });
   return out;
 }

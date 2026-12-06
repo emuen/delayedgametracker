@@ -15,22 +15,27 @@ The look: big, tactile number plates like a ballpark scoreboard, on a crisp, cal
 
 ## Colour
 
-Colour carries meaning, so each colour has a narrow job:
+Colour works in two levels. **Palette**: the only colour codes, named by family and step (`yellow-400`, `slate-800`). **Roles**: the jobs colours do (`signal`-style `accent`, `warn`, `chart-ltg`), each pointing at a palette colour for Light and for Dark. Components, the page and the charts use roles only. A new colour has to earn it: first look for the existing role or palette step that does the job.
 
-| Token | Job | Never |
+Each role has a narrow job:
+
+| Role | Job | Never |
 |---|---|---|
 | `bg`, `surface`, `line` | the frame: ground, cards, hairlines | browns or sepia tints |
 | `fg`, `muted` | text, selected states, primary buttons | — |
 | `plate` / `plate-ink` / `plate-edge` | score plates, selected week | anything that isn't a number |
-| `accent` + `accent-ink` | **signal yellow**: the BALL tab, ball dot, line to gain (`ltg` in charts), pressed dial | as text on `bg` or `surface` (fails contrast) |
-| `warn` | **red**: changes of possession, missed or blocked kicks, real errors | sacks or lost yards |
+| `accent` + `accent-ink` | **signal yellow**, the same in both themes: the BALL tab, ball dot, pressed dial | as text on `bg` or `surface` (fails contrast) |
+| `warn` | **red** on the page: changes of possession, real errors | sacks or lost yards |
 | `score` | yards gained, the + dial step | the score itself |
-| `field`, `ez`, `yard`, `kick`, `ret`, `los`, `ltg` | the drive chart only | UI chrome |
-| team `--tc` / `--tci` | team identity: badges, frames, that team's plays | UI states |
+| `chart-ltg` | the line to gain and the penalty flag: a brighter yellow so it reads on the turf | the page's controls |
+| `chart-alert` | the chart's red for marks on the turf: blocked or missed kicks, turnovers, X marks | the page (it uses `warn`) |
+| other `chart-*` | the drive chart: sky, turf and its 10-yard bands, info box, 3D figures | the page's controls |
+| `chat-0` to `chat-7` | each friend's name colour in chat | anything else |
+| team colours | team identity: badges, frames, that team's plays; text on them is picked for contrast (`on-team-dark`, `on-team-light`) | UI states |
 
 - Sacks and lost yards are **neutral**: the minus sign says it.
 - A safety is shown in the defending team's colour.
-- Every screen works in both themes. Drive pictures redraw when the phone switches theme.
+- Every screen works in both themes: dark mode re-points the roles, the palette stays the same. Drive pictures redraw when the phone switches theme.
 
 ## Type
 

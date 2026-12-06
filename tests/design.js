@@ -1,5 +1,6 @@
 /* Design check: the design system's files in design/system (a snapshot of the agreed design) still match the page.
-   - every colour token with a CSS variable of the same name has the same value, light and dark;
+   - colours: one palette in :root (the only colour codes, in page styles and scripts alike), roles point only at it,
+     and the design system has the same palette and roles with the same resolved colours, light and dark;
    - the corner sizes r / rs match (light in :root, dark in the dark block);
    - every component folder has its rules (README.md) and a preview, and the README lists every component;
    - output only: no dates, decisions, exploration names, branches or working notes inside the system.
@@ -22,15 +23,45 @@ ok(Object.keys(L).length > 5, 'could not read the page\'s light colours (:root)'
 ok(Object.keys(vars(darkBlock)).length > 5, 'could not read the page\'s dark colours');
 
 const T = JSON.parse(fs.readFileSync(path.join(DS, 'tokens.json'), 'utf8'));
-const isAlias = v => /^\{.*\}$/.test(String(v));
-const same = (a, b) => norm(a) === norm(b) || (norm(a) === '#00000000' && norm(b) === 'transparent') || (norm(b) === '#00000000' && norm(a) === 'transparent');
-for (const t of T.color.tokens) {
-  const v = typeof t.value === 'string' ? { light: t.value } : t.value;
-  if (L[t.name] !== undefined && v.light && !isAlias(v.light))
-    ok(same(v.light, L[t.name]), `colour "${t.name}" light: design system ${v.light}, page ${L[t.name]}`);
-  if (vars(darkBlock)[t.name] !== undefined && v.dark && !isAlias(v.dark))
-    ok(same(v.dark, D[t.name]), `colour "${t.name}" dark: design system ${v.dark}, page ${D[t.name]}`);
+const DK = vars(darkBlock);
+/* Colours: one palette, roles on top. */
+const isHex = v => /^#[0-9a-f]{3,8}$/i.test(String(v).trim());
+const refOf = v => (String(v).trim().match(/^var\(--([a-z0-9-]+)\)$/i) || [])[1];
+/* The palette is the colour codes written before the ROLES comment in :root; after it, only roles. */
+const palBlock = lightBlock.split(/\/\*\s*ROLES/)[0];
+ok(/\/\*\s*ROLES/.test(lightBlock), 'the ROLES comment that ends the palette in :root is missing');
+const palette = new Set(Object.keys(vars(palBlock)).filter(k => isHex(L[k])));
+ok(palette.size > 10, 'could not find the palette in :root');
+const resolve = (k, theme) => { let v = (theme === 'dark' && DK[k] !== undefined) ? DK[k] : L[k], n = 0; while (refOf(v) && n++ < 8) v = L[refOf(v)]; return v; };
+for (const k of Object.keys(L).concat(Object.keys(DK))) {
+  const v = (DK[k] !== undefined && !(k in L)) ? DK[k] : null;
+  for (const [th, val] of [['light', L[k]], ['dark', DK[k]]]) {
+    if (val === undefined) continue;
+    const r = refOf(val);
+    if (r) ok(palette.has(r), `role "${k}" (${th}) points at "${r}", which is not in the palette`);
+    else if (isHex(val)) ok(th === 'light' && palette.has(k), `"${k}" (${th}) is a colour code outside the palette: point it at a palette colour`);
+    if (palette.has(k) && th === 'dark') fail(`palette colour "${k}" is changed in dark mode: re-point a role instead`);
+  }
 }
+/* No colour codes outside the palette: page styles (declarations only) and every script. */
+const style = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+const outside = style.replace(/:root\{[\s\S]*?\n\}/, '').replace(/@media \(prefers-color-scheme:dark\)\{:root\{[\s\S]*?\}\}/, '');
+const decl = (outside.match(/:[^;{}]*#[0-9a-f]{3,8}\b[^;{}]*[;}]/gi) || []).filter(d => !/^:[a-z-]+\s*#/i.test(d));
+ok(!decl.length, `colour code in the page styles outside the palette: ${decl.slice(0, 3).join(' | ')}`);
+for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'vendor-sentry.js')) {
+  const m = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/['"]#[0-9a-f]{3,8}['"]/gi);
+  ok(!m, `${f} has colour codes (${m && m.slice(0, 3).join(', ')}): use DriveCore.role("<role>") or a role in the page styles`);
+}
+/* The design system's colours match the page: same palette, same roles, same resolved colours. */
+const TT = {}; for (const t of T.color.tokens) TT[t.name] = typeof t.value === 'string' ? { light: t.value, dark: t.value } : t.value;
+const tres = (name, th) => { let v = (TT[name] || {})[th] || (TT[name] || {}).light, n = 0; while (/^\{.*\}$/.test(String(v)) && n++ < 8) { const a = String(v).slice(1, -1); v = (TT[a] || {})[th] || (TT[a] || {}).light; } return v; };
+const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase() || (/^#00000000$/i.test(a) && /^transparent$/i.test(b)) || (/^#00000000$/i.test(b) && /^transparent$/i.test(a));
+for (const p of palette) ok(TT[p], `palette colour "${p}" is missing from the design system (run node scripts/design-colours.js)`);
+for (const k of Object.keys(L)) if (refOf(L[k]) || refOf(DK[k] || '')) {
+  ok(TT[k], `role "${k}" is missing from the design system (run node scripts/design-colours.js)`);
+  if (TT[k]) for (const th of ['light', 'dark']) ok(same(tres(k, th), resolve(k, th)), `colour "${k}" ${th}: design system ${tres(k, th)}, page ${resolve(k, th)}`);
+}
+for (const n of Object.keys(TT)) if (!(n in L) && !['plate-edge', 'scrim'].includes(n)) fail(`design system colour "${n}" doesn't exist on the page`);
 const rad = {}; for (const t of (T.radius || {}).tokens || []) rad[t.name] = t.value;
 for (const k of ['r', 'rs']) if (rad[k] && L[k]) ok(same(rad[k], L[k]), `corner "${k}": design system ${rad[k]}, page ${L[k]}`);
 const css = fs.readFileSync(path.join(DS, 'components', 'bundle.css'), 'utf8');

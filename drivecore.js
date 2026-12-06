@@ -39,43 +39,33 @@
      The guide's tokens (index.html :root, light and dark) are read from the page's CSS once per mode;
      the values written here are the same colours, used if the CSS isn't there. Colours the charts
      use that have no token are named in the palette with what they're for. pal() = the current mode's. */
-  var TOKEN_DEFAULT = {
-    light: { bg: "#f3f2ee", surface: "#ffffff", line: "#d9d7d1", fg: "#161616", muted: "#615f59" },
-    dark: { bg: "#1e232a", surface: "#2a3039", line: "#343b46", fg: "#eef1f4", muted: "#a4acb6" }
-  };
-  function tokens(dk) {
-    var d = TOKEN_DEFAULT[dk ? "dark" : "light"], out = {}, cs = null;
-    try { cs = getComputedStyle(document.documentElement); } catch (e) {}
-    Object.keys(d).forEach(function (k) { var v = cs && String(cs.getPropertyValue("--" + k) || "").trim(); out[k] = v || d[k]; });
-    return out;
+  /* Every chart colour comes from the page's colour roles (index.html :root), so the page and the charts share one palette
+     and dark mode re-points both. role("chart-ltg") = that role's colour now; "" if the page's styles aren't there. */
+  function role(name) {
+    try { return String(getComputedStyle(document.documentElement).getPropertyValue("--" + name) || "").trim(); } catch (e) { return ""; }
   }
   function makePal(dk) {
-    var t = tokens(dk);
-    return dk ? {
-      dark: true,
-      sky: [t.bg, "#232930", "#262c34"],        /* top to horizon: the page background, lightening a touch */
-      turf: "#2c4627",                          /* grass around the field */
-      stripes: ["#3a5c33", "#3f6338"],          /* the field's 10-yard bands, alternating */
-      box: t.surface, boxText: "#d7dce2", boxMuted: "#8d96a1",   /* info box: play text, the previous result in grey */
-      boxHead: t.fg, boxNote: t.muted, cardBg: t.bg               /* situation line, notes, behind a player's photo */
-    } : {
-      dark: false,
-      sky: [t.line, "#e9e7e2", t.bg],
-      turf: "#557f47",
-      stripes: ["#76a260", "#7daa66"],
-      box: t.surface, boxText: "#3c463f", boxMuted: "#8b958e",
-      boxHead: "#17201b", boxNote: "#8b958e", cardBg: t.bg
+    return {
+      dark: !!dk,
+      sky: [role("chart-sky-1"), role("chart-sky-2"), role("chart-sky-3")],   /* top to horizon */
+      turf: role("chart-turf"),                                              /* grass around the field */
+      stripes: [role("chart-band-a"), role("chart-band-b")],                 /* the field's 10-yard bands, alternating */
+      box: role("surface"), boxText: role("chart-box-text"), boxMuted: role("chart-box-muted"),   /* info box: play text, the previous result in grey */
+      boxHead: role("chart-box-head"), boxNote: role("chart-box-note"), cardBg: role("bg")          /* situation line, notes, behind a player's photo */
     };
   }
   var palNow = null;
   function pal() { var dk = dark(); if (!palNow || palNow.dark !== dk) palNow = makePal(dk); return palNow; }
   /* Chart colours that are the same in both modes. */
   var COL = {
-    ltg: "#ffd23f",     /* line to gain: brighter than the page's signal yellow so it reads on the turf */
-    red: "#d32f2f",     /* missed kick X, interception X, fumble ring */
-    ret: "#8f1d1d",     /* an interception return when the defence has no colour */
-    ghost: "#1d3f8f",   /* a penalty's erased snap when the team has no colour */
-    posts: "#f4c430"    /* goal posts */
+    ltg: role("chart-ltg"),       /* line to gain and the penalty flag: brighter than the signal yellow so it reads on the turf */
+    red: role("chart-alert"),     /* blocked and missed kicks, turnovers, X marks, the fumble ring: brighter than the page's red so it reads on the turf */
+    ret: role("chart-ret"),       /* an interception return when the defence has no colour */
+    ghost: role("chart-ghost"),   /* a penalty's erased snap when the team has no colour */
+    posts: role("chart-posts"),   /* goal posts: the signal yellow */
+    ink: role("accent-ink"),      /* dark text on the yellow flag */
+    white: role("chart-white"),   /* text and rings on team colours */
+    mat: { jersey: role("chart-jersey"), pants: role("chart-pants"), skin: role("chart-skin"), mask: role("chart-mask"), cart: role("chart-cart"), tyre: role("chart-tyre"), pole: role("chart-pole"), ball: role("chart-ball"), glow: role("chart-glow") }   /* 3D figures and the chain crew */
   };
   function bez(x1, y1, x2, y2) {
     function cx(t) { return 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t; }
@@ -283,7 +273,7 @@
     if (!(e > 0 && e < 1)) return;
     var r0 = (3 + 8 * e) * u, r1 = (7 + 15 * e) * u;
     o.save(); o.globalAlpha = 1 - e * e; o.lineCap = "round";
-    [["rgba(0,0,0,0.35)", 3.4], ["#ffffff", 1.9]].forEach(function (st) {
+    [["rgba(0,0,0,0.35)", 3.4], [COL.white, 1.9]].forEach(function (st) {
       o.strokeStyle = st[0]; o.lineWidth = st[1] * u; o.beginPath();
       for (var i = 0; i < 8; i++) { var an = i * Math.PI / 4 + 0.3, c = Math.cos(an), sn = Math.sin(an); o.moveTo(x + c * r0, y + sn * r0); o.lineTo(x + c * r1, y + sn * r1); }
       o.stroke();
@@ -430,7 +420,7 @@
     if (s.chip !== undefined) return s.chip ? Object.assign({}, s.chip) : null;
     var y = g.yds;
     switch (g.kind) {
-      case "kick": if (s.blocked) return { text: "Blocked", bg: "#c62828" }; return { text: ydStr(Math.abs(s.fe - s.fs), s.punt ? "punt" : "kick") };
+      case "kick": if (s.blocked) return { text: "Blocked", bg: COL.red }; return { text: ydStr(Math.abs(s.fe - s.fs), s.punt ? "punt" : "kick") };
       case "ret": return { text: ydStr(y, "return"), bg: s.retChip || undefined, fg: s.retChip ? s.ink : undefined };
       case "inc": return { text: "Incomplete", bg: GREY };
       case "spike": return { text: "Spike", bg: GREY };
@@ -439,20 +429,20 @@
       case "none": return null;
       case "off": return { text: "Offsetting \u00b7 no play", bg: GREY };
       case "sack": return { text: "Sack, " + ydStr(y) };   /* neutral: red is only for changes of possession */
-      case "pen": return { text: "FLAG" + (s.flagTeam ? " " + s.flagTeam : "") + ", " + ydStr(Math.abs(s.fe - s.fs)), bg: FLAG, fg: "#17201b", flag: true };
+      case "pen": return { text: "FLAG" + (s.flagTeam ? " " + s.flagTeam : "") + ", " + ydStr(Math.abs(s.fe - s.fs)), bg: FLAG, fg: COL.ink, flag: true };
       case "to":
-        if (s.intAt != null) { var ry = Math.round((s.fe - s.intAt) * -(s.dir || 1)); return { text: ry ? ydStr(ry, "return") : "No return", bg: s.retColor || "#8f1d1d", fg: s.retInk }; }
+        if (s.intAt != null) { var ry = Math.round((s.fe - s.intAt) * -(s.dir || 1)); return { text: ry ? ydStr(ry, "return") : "No return", bg: s.retColor || COL.ret, fg: s.retInk }; }
         return null;
       case "safety": return null;
-      case "fg": return g.miss ? { text: FGCHIP[s.fgResult] || "No good", bg: "#c62828" } : null;
+      case "fg": return g.miss ? { text: FGCHIP[s.fgResult] || "No good", bg: COL.red } : null;
       case "td": return { text: (y ? "TD, " + ydStr(y) : "TD") + (s.tryNote ? " \u00b7 " + s.tryNote : ""), bg: s.scoreColor || s.color, fg: s.scoreInk || s.ink, big: true, td: true };
       /* A big play: the offence's colour with a white ring (the penalty flag keeps the yellow). */
-      default: return y < 0 ? { text: ydStr(y) } : y === 0 ? { text: "No gain", bg: GREY } : g.big ? { text: ydStr(y), bg: s.color, fg: s.ink, ring: "#ffffff", big: true } : { text: ydStr(y) };
+      default: return y < 0 ? { text: ydStr(y) } : y === 0 ? { text: "No gain", bg: GREY } : g.big ? { text: ydStr(y), bg: s.color, fg: s.ink, ring: COL.white, big: true } : { text: ydStr(y) };
     }
   }
   /* A small penalty flag drawn inside a chip (x, y = left edge, cap middle; h = cap height). */
   function flagMark(o, x, y, h) {
-    o.save(); o.lineWidth = Math.max(1, h * 0.16); o.strokeStyle = "#17201b"; o.fillStyle = "#17201b"; o.lineCap = "round";
+    o.save(); o.lineWidth = Math.max(1, h * 0.16); o.strokeStyle = COL.ink; o.fillStyle = COL.ink; o.lineCap = "round";
     o.beginPath(); o.moveTo(x, y + h * 0.62); o.lineTo(x, y - h * 0.62); o.stroke();
     o.beginPath(); o.moveTo(x, y - h * 0.62); o.lineTo(x + h * 0.95, y - h * 0.36); o.lineTo(x, y - h * 0.08); o.closePath(); o.fill();
     o.restore();
@@ -482,7 +472,7 @@
       o.shadowColor = "rgba(0,0,0,0.3)"; o.shadowBlur = 4 * u;
       o.fillStyle = c.bg || "rgba(10,25,15,0.86)"; pill(o, -pw / 2, -ph / 2, pw, ph); o.fill(); o.shadowBlur = 0;
       if (c.ring) { o.lineWidth = 1.8 * u; o.strokeStyle = c.ring; o.stroke(); }
-      o.fillStyle = c.fg || "#fff"; o.textAlign = "center"; o.textBaseline = "alphabetic";
+      o.fillStyle = c.fg || COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic";
       var cm = capMid(o);
       if (fw) flagMark(o, -pw / 2 + fs * 0.5, 0, cm * 1.6);
       o.fillText(c.text, fw / 2, cm);
@@ -500,14 +490,14 @@
       var bw = o.measureText(b.text).width + bfs * 1.2, bh = bfs * 1.25;
       o.shadowColor = "rgba(0,0,0,0.35)"; o.shadowBlur = 10 * u; o.shadowOffsetY = 3 * u;
       o.fillStyle = b.bg; o.fillRect(-bw / 2, -bh / 2, bw, bh); o.shadowColor = "transparent";
-      o.fillStyle = b.fg || "#fff"; o.textAlign = "center"; o.textBaseline = "alphabetic";
+      o.fillStyle = b.fg || COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic";
       o.fillText(b.text, 0, capMid(o));
       o.textBaseline = "middle";
       if (b.sub) {
         o.font = "italic 800 " + Math.round(bfs * 0.46) + "px " + DISPLAY;
         var sw2 = o.measureText(b.sub).width + bfs * 0.6, sh2 = bfs * 0.62;
         o.fillStyle = "rgba(10,25,15,0.86)"; o.fillRect(-sw2 / 2, bh / 2, sw2, sh2);
-        o.fillStyle = "#fff"; o.fillText(b.sub, 0, bh / 2 + sh2 / 2);
+        o.fillStyle = COL.white; o.fillText(b.sub, 0, bh / 2 + sh2 / 2);
       }
       o.restore();
     }
@@ -530,9 +520,9 @@
     var ph = Math.max(10 * u, s * 0.28), pf = (ph - 2.5 * u) * 0.95;
     o.font = "800 " + Math.round(pf) + "px " + DISPLAY;
     var tw = Math.max(ph * 1.5, o.measureText(b.num).width + ph * 0.7), tx = x + (s - tw) / 2, ty = y + s - ph / 2;
-    o.fillStyle = "#ffffff"; rr(tx - 1.2 * u, ty - 1.2 * u, tw + 2.4 * u, ph + 2.4 * u, ph * 0.28 + 1.2 * u); o.fill();
+    o.fillStyle = COL.white; rr(tx - 1.2 * u, ty - 1.2 * u, tw + 2.4 * u, ph + 2.4 * u, ph * 0.28 + 1.2 * u); o.fill();
     o.fillStyle = b.bg; rr(tx, ty, tw, ph, ph * 0.28); o.fill();
-    o.fillStyle = b.ink || "#fff"; o.textAlign = "center"; o.textBaseline = "middle"; o.fillText(b.num, tx + tw / 2, ty + ph / 2 + 0.4 * u);
+    o.fillStyle = b.ink || COL.white; o.textAlign = "center"; o.textBaseline = "middle"; o.fillText(b.num, tx + tw / 2, ty + ph / 2 + 0.4 * u);
     o.textAlign = "left";
   }
   /* ---------- The info box ----------
@@ -666,7 +656,7 @@
         if (p.plate) {
           var b = p.plate, ph = BOX.plateH * u;
           o.fillStyle = b.bg; rrect(o, x, y - ph / 2 - 0.5 * u, p.w, ph, 2.5 * u); o.fill();
-          o.font = F.plate; o.fillStyle = b.ink || "#fff"; o.textAlign = "center"; o.fillText(p.num, x + p.w / 2, y + 0.3 * u); o.textAlign = "left";
+          o.font = F.plate; o.fillStyle = b.ink || COL.white; o.textAlign = "center"; o.fillText(p.num, x + p.w / 2, y + 0.3 * u); o.textAlign = "left";
           x += p.w + lay.plateGap; return;
         }
         o.font = p.font; o.fillStyle = TEXT; o.fillText(p.text, x, y); x += p.w;
@@ -692,7 +682,7 @@
       o.fillStyle = "rgba(10,25,15,0.72)"; o.beginPath();
       if (o.roundRect) o.roundRect(x0, s0[1] - ph / 2, pw, ph, ph / 2); else o.rect(x0, s0[1] - ph / 2, pw, ph);
       o.fill();
-      o.fillStyle = "#fff"; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(l.text, x0 + pw / 2, s0[1] + capMid(o)); o.textBaseline = "middle";
+      o.fillStyle = COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(l.text, x0 + pw / 2, s0[1] + capMid(o)); o.textBaseline = "middle";
       o.restore();
     });
     if (B.startAt && B.startLabel) {
@@ -702,7 +692,7 @@
       var sx0 = Math.max(2 * u, Math.min(W - sw - 2 * u, sp[0] - sw / 2));
       o.fillStyle = "rgba(10,25,15,0.72)"; o.beginPath();
       if (o.roundRect) o.roundRect(sx0, sp[1] - sh, sw, sh, sh / 2); else o.rect(sx0, sp[1] - sh, sw, sh);
-      o.fill(); o.fillStyle = "#fff"; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(B.startLabel, sx0 + sw / 2, sp[1] - sh / 2 + capMid(o)); o.textBaseline = "middle";
+      o.fill(); o.fillStyle = COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(B.startLabel, sx0 + sw / 2, sp[1] - sh / 2 + capMid(o)); o.textBaseline = "middle";
     }
     if (fx) drawFx(o, W, H, B, fx, u, scr);
     if (!callout) { if (fx) drawBanner(o, W, H, B, fx.banner, u, 0); return; }
@@ -773,25 +763,25 @@
       /* The flag: between the erased play and the walk-off, a flag chip where the foul is marked. */
       if (g.kind === "pen" && g.ghostEnd != null && t >= g.ghostEnd && t < g.end) {
         var fin = backOut(ramp(t, g.ghostEnd, 200)), fout = 1 - ramp(t, g.end - 120, 120);
-        fx.chips.push({ p: chipAt(cur, g), text: "FLAG", bg: FLAG, fg: "#17201b", flag: true, s: fin, a: fout });
+        fx.chips.push({ p: chipAt(cur, g), text: "FLAG", bg: FLAG, fg: COL.ink, flag: true, s: fin, a: fout });
       }
       if (g.hurt && t >= g.hurtAt + 250 && t < g.hurtAt + 2900) {
         var hin = backOut(ramp(t, g.hurtAt + 250, 300)), hout = 1 - ramp(t, g.hurtAt + 2650, 250);
-        fx.banner = { text: "PLAYER DOWN", sub: s.hurt.name + " · " + s.hurt.ab, bg: s.hurt.bg, fg: s.hurt.ink || "#fff", s: hin, a: hout, size: 20 };
+        fx.banner = { text: "PLAYER DOWN", sub: s.hurt.name + " · " + s.hurt.ab, bg: s.hurt.bg, fg: s.hurt.ink || COL.white, s: hin, a: hout, size: 20 };
       }
       else if (g.gdd && t >= g.end) {
         var gin = backOut(ramp(t, g.end + 80, 300)), gout = 1 - ramp(t, Math.min(g.holdEnd - 220, g.end + 1700), 250);
-        fx.banner = { text: "GOD DAMMIT DONALD", bg: s.color, fg: "#fff", s: gin, a: gout, size: 17 };
+        fx.banner = { text: "GOD DAMMIT DONALD", bg: s.color, fg: COL.white, s: gin, a: gout, size: 17 };
       }
       else if (t >= g.end && s.banner) {
         /* The row says what its banner is: a score in the scoring team's colour, a turnover in red, named for the event. */
         var bn = s.banner, bi = backOut(ramp(t, g.end + 120, 300)), bo = 1 - ramp(t, Math.min(g.holdEnd - 220, g.end + 1500), 250);
-        fx.banner = { text: bn.text, bg: bn.bg, fg: bn.fg || "#fff", sub: bn.sub || "", s: bi, a: bo, size: bn.size || 22 };
+        fx.banner = { text: bn.text, bg: bn.bg, fg: bn.fg || COL.white, sub: bn.sub || "", s: bi, a: bo, size: bn.size || 22 };
       }
       else if (s.banner === undefined && t >= g.end && !g.miss && (g.kind === "td" || g.kind === "to" || g.kind === "fg" || g.kind === "safety")) {
         var bt = g.kind === "td" ? "TOUCHDOWN" : g.kind === "fg" ? "FIELD GOAL" : g.kind === "safety" ? "SAFETY" : (/fumble/i.test((s.callout || {}).l1 + " " + (s.callout || {}).l2) ? "FUMBLE" : "INTERCEPTED");
         var bin = backOut(ramp(t, g.end + 120, 300)), bout = 1 - ramp(t, Math.min(g.holdEnd - 220, g.end + 1500), 250);
-        fx.banner = { text: bt, bg: g.kind === "to" ? "#c62828" : g.kind === "safety" ? (s.scoreColor || s.color) : s.color, fg: g.kind === "safety" ? (s.scoreInk || "#fff") : "#fff", s: bin, a: bout, size: g.kind === "fg" ? 18 : 22 };
+        fx.banner = { text: bt, bg: g.kind === "to" ? COL.red : g.kind === "safety" ? (s.scoreColor || s.color) : s.color, fg: g.kind === "safety" ? (s.scoreInk || COL.white) : COL.white, s: bin, a: bout, size: g.kind === "fg" ? 18 : 22 };
       }
     }
     segs.forEach(function (sg, k) { var lb = label(k); if ((k < cur || (k === cur && t >= sg.end) || outro) && lb && !chipRows[k]) labels.push(lb); });
@@ -877,6 +867,6 @@
   }
   window.DriveCore = { HURT: HURT, drawBurst: drawBurst, GOAL: GOAL, fgPath: fgPath, fgSide: fgSide, doinkWatch: doinkWatch, DISPLAY: DISPLAY, BODY: BODY, fontsReady: fontsReady, onFonts: onFonts, dark: dark, onScheme: onScheme, bez: bez, EASE: EASE, backOut: backOut, clamp: clamp, ramp: ramp, plan: plan, newChars: newChars,
     chipFor: chipFor, ydStr: ydStr, flagMark: flagMark, fracOf: fracOf, activeAt: activeAt, LANES: LANES, slideE: slideE, laneState: laneState, inFocus: inFocus, dimOf: dimOf, overlayState: overlayState, timelineOf: timelineOf,
-    pill: pill, drawOverlay: drawOverlay, boxLayout: boxLayout, pal: pal, COL: COL, HEAD: HEAD, drawPlan: drawPlan, posVal: val,
+    pill: pill, drawOverlay: drawOverlay, boxLayout: boxLayout, pal: pal, COL: COL, role: role, HEAD: HEAD, drawPlan: drawPlan, posVal: val,
     placeAll: placeAll, replayBox: replayBox, runReplay: runReplay, still: still };
 })();

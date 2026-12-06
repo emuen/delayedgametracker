@@ -10,22 +10,37 @@
 <style>
 /* Layout: landing page lists the week's games (your games, live, by day, finished last) with a week picker; tapping a game opens the tracker: compact score bar (score and clock, settings chip), then Drives (field chart + drive log, newest first) and Stats (game info at the bottom). Delay, keep-screen-on and game choice live in a bottom settings sheet. Phone-first, one column. */
 :root{
-  --bg:#f3f2ee; --surface:#ffffff; --line:#d9d7d1; --fg:#161616; --muted:#615f59;
-  --accent:#f2c230; --accent-ink:#161616; --score:#1d6b3f; --warn:#a4421d;
-  --plate:#1b1b1b; --plate-ink:#f6f4ee; --r:10px; --rs:6px;
-  --field:#dcebd9; --ez:#c7dcc3; --yard:#8fb08a; --kick:#6f7a72; --ret:#7a4fb5;
-  --los:#1f63d1; --ltg:#d9a400;
+  /* PALETTE: the only colour codes on the page. Named by family and step; nothing uses these directly except the roles below. */
+  --white:#ffffff; --paper-50:#f3f2ee; --paper-100:#e9e7e2; --paper-200:#d9d7d1; --paper-600:#615f59; --ink:#161616;
+  --slate-50:#eef1f4; --slate-100:#d7dce2; --slate-300:#a4acb6; --slate-400:#8d96a1; --slate-700:#343b46; --slate-800:#2a3039; --slate-850:#262c34; --slate-875:#232930; --slate-900:#1e232a;
+  --sage-400:#8b958e; --sage-700:#3c463f;
+  --yellow-300:#ffd23f; --yellow-400:#f2c230;
+  --green-300:#7daa66; --green-400:#76a260; --green-500:#557f47; --green-600:#3f6338; --green-700:#3a5c33; --green-800:#2c4627; --green-850:#1d6b3f; --green-200:#6fc59a; --green-900:#4d6a00; --green-750:#1f5a29; --green-100:#b5d26a;
+  --red-300:#ee6352; --red-600:#c62828; --red-700:#a4421d; --red-900:#8f1d1d;
+  --blue-300:#6ea8ff; --blue-600:#1f63d1; --blue-900:#1d3f8f; --cyan-300:#5fd0e8; --cyan-700:#0e7490; --indigo-300:#9aa5ff; --indigo-600:#5b5fc7;
+  --purple-300:#b79be8; --purple-600:#7a4fb5; --magenta-300:#e08ae8; --magenta-700:#a21caf; --pink-300:#f08ab4; --pink-700:#be185d;
+  --gray-200:#cfcfcf; --gray-400:#9a9a9a; --gray-500:#888888; --gray-850:#2b2b2b; --cream-50:#fffbe0; --cream-100:#ecebe6; --leather:#7a3b12; --skin:#3a2a20;
+  /* ROLES: what components, the page and the charts use. Each points at the palette; dark mode re-points them. */
+  --bg:var(--paper-50); --surface:var(--white); --line:var(--paper-200); --fg:var(--ink); --muted:var(--paper-600);
+  --accent:var(--yellow-400); --accent-ink:var(--ink); --score:var(--green-850); --warn:var(--red-700);
+  --plate:var(--ink); --plate-ink:var(--paper-50); --on-team-dark:var(--ink); --on-team-light:var(--white);
+  --chart-sky-1:var(--paper-200); --chart-sky-2:var(--paper-100); --chart-sky-3:var(--paper-50); --chart-turf:var(--green-500); --chart-band-a:var(--green-400); --chart-band-b:var(--green-300);
+  --chart-box-text:var(--sage-700); --chart-box-muted:var(--sage-400); --chart-box-head:var(--ink); --chart-box-note:var(--sage-400);
+  --chart-ltg:var(--yellow-300); --chart-posts:var(--yellow-400); --chart-alert:var(--red-600); --chart-ret:var(--red-900); --chart-ghost:var(--blue-900); --chart-white:var(--white); --chart-team-none:var(--green-750); --chart-kick:var(--paper-50);
+  --chart-jersey:var(--gray-500); --chart-pants:var(--cream-100); --chart-skin:var(--skin); --chart-mask:var(--gray-200); --chart-cart:var(--paper-50); --chart-tyre:var(--gray-850); --chart-pole:var(--gray-400); --chart-ball:var(--leather); --chart-glow:var(--cream-50);
+  --chat-0:var(--blue-600); --chat-1:var(--green-850); --chat-2:var(--purple-600); --chat-3:var(--cyan-700); --chat-4:var(--magenta-700); --chat-5:var(--pink-700); --chat-6:var(--green-900); --chat-7:var(--indigo-600);
+  --r:10px; --rs:6px;
   --display:"Big Shoulders Display","Arial Narrow",system-ui,sans-serif;
   --body:"Work Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --chat-0:#1f63d1; --chat-1:#1d6b3f; --chat-2:#7a4fb5; --chat-3:#0e7490; --chat-4:#a21caf; --chat-5:#be185d; --chat-6:#4d6a00; --chat-7:#5b5fc7;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#1e232a; --surface:#2a3039; --line:#343b46; --fg:#eef1f4; --muted:#a4acb6;
-  --accent:#e9bc34; --accent-ink:#161616; --score:#6fc59a; --warn:#ee6352;
-  --field:#26332c; --ez:#2e3d34; --yard:#4f6658; --kick:#9aa3ad; --ret:#b79be8;
-  --los:#6ea8ff; --ltg:#ffd23f; --plate:transparent; --plate-ink:#eef1f4; --plate-border:2px solid #eef1f4;
-  --chat-0:#6ea8ff; --chat-1:#6fc59a; --chat-2:#b79be8; --chat-3:#5fd0e8; --chat-4:#e08ae8; --chat-5:#f08ab4; --chat-6:#b5d26a; --chat-7:#9aa5ff;
+  --bg:var(--slate-900); --surface:var(--slate-800); --line:var(--slate-700); --fg:var(--slate-50); --muted:var(--slate-300);
+  --accent:var(--yellow-400); --score:var(--green-200); --warn:var(--red-300);
+  --plate:transparent; --plate-ink:var(--slate-50); --plate-border:2px solid var(--slate-50);
+  --chart-sky-1:var(--slate-900); --chart-sky-2:var(--slate-875); --chart-sky-3:var(--slate-850); --chart-turf:var(--green-800); --chart-band-a:var(--green-700); --chart-band-b:var(--green-600);
+  --chart-box-text:var(--slate-100); --chart-box-muted:var(--slate-400); --chart-box-head:var(--slate-50); --chart-box-note:var(--slate-300);
+  --chat-0:var(--blue-300); --chat-1:var(--green-200); --chat-2:var(--purple-300); --chat-3:var(--cyan-300); --chat-4:var(--magenta-300); --chat-5:var(--pink-300); --chat-6:var(--green-100); --chat-7:var(--indigo-300);
   --r:14px; --rs:8px; color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -190,7 +205,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .more[open]>summary::after{content:"Show fewer ▴"}
 .card.pt{border-top:3px solid var(--tc,var(--line))}
 .pl td.k{font-weight:700}
-.scroll.more{-webkit-mask-image:linear-gradient(to right,#000 80%,transparent);mask-image:linear-gradient(to right,#000 80%,transparent)}
+.scroll.more{-webkit-mask-image:linear-gradient(to right,black 80%,transparent);mask-image:linear-gradient(to right,black 80%,transparent)}
 .pl th,.pl td{padding:6px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
 .pl th{font:600 12px var(--body);color:var(--muted)}
 .pl th:first-child,.pl td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
@@ -419,7 +434,7 @@ body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .pf img{position:absolute;left:0;top:4%;width:100%;height:100%;object-fit:cover}
 .pf-sil{position:absolute;left:12%;top:14%;width:76%;height:86%;fill:var(--muted);opacity:.35}
 .pf:not(.pf-none) .pf-sil{visibility:hidden}
-.pf-num{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--ph)/-2);min-width:calc(var(--ph)*1.5);height:var(--ph);padding:0 calc(var(--ph)*.35);box-sizing:border-box;border:2px solid #fff;border-radius:calc(var(--ph)*.28);background:var(--tc);color:var(--tci);font:800 calc((var(--ph) - 4px)*.95)/1 var(--display);letter-spacing:.04em;display:flex;align-items:center;justify-content:center}
+.pf-num{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--ph)/-2);min-width:calc(var(--ph)*1.5);height:var(--ph);padding:0 calc(var(--ph)*.35);box-sizing:border-box;border:2px solid var(--white);border-radius:calc(var(--ph)*.28);background:var(--tc);color:var(--tci);font:800 calc((var(--ph) - 4px)*.95)/1 var(--display);letter-spacing:.04em;display:flex;align-items:center;justify-content:center}
 /* Teams sheet: Follow / Not interested / No spoilers, grouped by division */
 .sheet.top2{z-index:22}
 .tlegend{display:grid;gap:2px;font-size:12px;color:var(--muted);margin:0}
@@ -605,14 +620,14 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 </div></div>
 
 <script src="monitor.js?v=3"></script>
-<script src="drivecore.js?v=18portume"></script>
-<script src="chart2d.js?v=18grm"></script>
+<script src="drivecore.js?v=18portumec"></script>
+<script src="chart2d.js?v=18grmc"></script>
 <script src="core.js?v=7rmwepg"></script>
 <script src="delay.js?v=1w"></script>
-<script src="feed.js?v=13rsmwe"></script>
-<script src="render.js?v=7pgrswpgu"></script>
+<script src="feed.js?v=13rsmwec"></script>
+<script src="render.js?v=7pgrswpguc"></script>
 <script src="playtext.js?v=2wx"></script>
-<script src="chartspec.js?v=10pgrtumw"></script>
+<script src="chartspec.js?v=10pgrtumwc"></script>
 <script src="drivecard.js?v=3rm"></script>
 <script src="stats.js?v=2rmwpgu"></script>
 <script src="games.js?v=21rswt"></script>
@@ -623,6 +638,6 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="alerts.js?v=22prsmwx"></script>
 <script src="chat.js?v=3"></script>
 <script src="chatui.js?v=9"></script>
-<script src="main.js?v=10grmwe"></script>
+<script src="main.js?v=10grmwec"></script>
 </body>
 </html>

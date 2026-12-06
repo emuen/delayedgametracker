@@ -92,8 +92,8 @@ Each check tests the files of the branch you have checked out, and serves the re
 
 ## Visual style values ("Ballpark × Station")
 The rules are in the visual-style spec; the values:
-- Light: bg #f3f2ee, surface #fff, line #d9d7d1, ink #161616, muted #615f59, plate #1b1b1b / plate ink #f6f4ee, signal yellow #f2c230. Corners `--r` 10px, `--rs` 6px.
-- Dark "Blue-hour slate": bg #1e232a, surface #2a3039, line #343b46, ink #eef1f4, muted #a4acb6, signal #e9bc34, red #ee6352; score plates outlined only (`--plate-border`), corners 14/8 px; dark sky and turf in the charts, dark info box (drivecore `DKM`). Dark team colours fall back to the team's own colour with a light edge on the header badges.
+- **Colours: palette and roles, in `:root` of index.html.** The palette (above the `ROLES` comment) holds the only colour codes in the project, named by family and step (`yellow-400`, `slate-800`). Roles (`--bg`, `--accent`, `--warn`, `--chart-ltg`, `--chat-3`, ...) point at the palette; the dark block re-points roles, never palette colours. The page uses `var(--role)`; scripts use `DriveCore.role("role")` or `DriveCore.COL` (charts). Never write a colour code anywhere else: the design check fails. A new colour has to earn it: reuse a role, else point a new role at an existing palette step, else (with a reason) add a palette step. After changing colours run `node scripts/design-colours.js` (rebuilds the design system's colours from the page) and the design check.
+- Light and dark at a glance: light is off-white paper with ink and black plates; dark is slate with light text and outlined plates; signal yellow is the same in both. Corners `--r` 10px, `--rs` 6px (14/8 px in dark). Dark sky and turf in the charts, dark info box (drivecore `DKM`). Dark team colours fall back to the team's own colour with a light edge on the header badges.
 - Type: Big Shoulders Display (`--display`, numbers and labels) + Work Sans (`--body`). Reuse the tokens; no one-off colours or corners. New controls get their look from the base layer at the top of the CSS.
 - Mood boards and mockups: https://claude.ai/artifact/CdXPvVJpsvVkVCwrWTX7ob (Round 4 light, Round 5 dark).
 

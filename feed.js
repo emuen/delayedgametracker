@@ -29,7 +29,7 @@ function near(c,d){var a=labOf(c),b=labOf(d);return Math.hypot(a[0]-b[0],a[1]-b[
 var READABLE_CONTRAST=1.8;   /* a team colour is used as is only with at least this contrast to the page's surface */
 var DARK_INK_ABOVE=0.35;     /* on a colour lighter than this (luminance), text is dark */
 function surfaceRgb(){var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;return dark?[42,48,57]:[255,255,255]}
-function inkOn(c){return lum(c)>DARK_INK_ABOVE?"#111":"#fff"}
+function inkOn(c){return lum(c)>DARK_INK_ABOVE?DriveCore.role("on-team-dark"):DriveCore.role("on-team-light")}   /* readable text on a team colour, from the page's colour roles */
 /* A team's two colours (primary, alternate) from the feed's team object, with the table as fallback; null where unknown. */
 function teamColorOpts(t){var fb=COLORS[t.abbreviation]||[];return [hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])]}
 /* The colour picker: the first colour that reads on the surface and doesn't look like avoid, else the

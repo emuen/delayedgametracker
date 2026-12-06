@@ -41,7 +41,7 @@ function render(){
     var el=$(k+"Ab"), c=T[k]&&TCh[T[k].id], edge=!!(c&&c.edge);
     if(!c&&T[k]){   /* no readable colour: the team's own colour, with a light edge */
       var cc=(hdrComp(j).competitors||[]).filter(function(x){return x.homeAway===k})[0], col=cc&&cc.team&&cc.team.color;
-      if(col){c={bg:"#"+String(col).replace("#",""),ink:"#fff"};edge=true}
+      if(col){c={bg:"#"+String(col).replace("#",""),ink:DriveCore.role("on-team-light")};edge=true}
     }
     el.style.boxShadow=edge?"inset 0 0 0 1px rgba(255,255,255,.4)":"";
     if(c){el.style.setProperty("--tc",c.bg);el.style.setProperty("--tci",c.ink)}

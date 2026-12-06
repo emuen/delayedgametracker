@@ -199,7 +199,7 @@
         var r0 = Ph(f0, 0.5 + hit.zs * hw, GL.cb), r1 = Ph(f0, 0.5 + hit.zs * hw, GL.top), sway = Math.sin(hit.k / 24) * hit.amt * 0.9 * s;
         path(function () { x.moveTo(r0.x, r0.y); x.quadraticCurveTo(r0.x, (r0.y + r1.y) / 2, r1.x + sway, r1.y); }, uw * 1.25, K.COL.posts);
         x.globalAlpha = Math.max(0, 1 - hit.k / 260);
-        path(function () { x.moveTo(r0.x, r0.y); x.quadraticCurveTo(r0.x, (r0.y + r1.y) / 2, r1.x + sway, r1.y); }, uw * 1.25, "#fffbe0");
+        path(function () { x.moveTo(r0.x, r0.y); x.quadraticCurveTo(r0.x, (r0.y + r1.y) / 2, r1.x + sway, r1.y); }, uw * 1.25, K.COL.mat.glow);
       }
       x.restore();
     }
@@ -236,7 +236,7 @@
       x.fillText(word, 0, fs * 0.04); x.restore();
     }
     ez(spec.away, -10, 0, false); ez(spec.home, 100, 110, true);
-    x.strokeStyle = "#fff";
+    x.strokeStyle = K.COL.white;
     for (f = 0; f <= 100; f += 5) {
       var big = f % 10 === 0, a = P(f, 0), b = P(f, 1);
       x.globalAlpha = f === 0 || f === 100 ? 0.95 : big ? 0.7 : 0.42; x.lineWidth = (f === 0 || f === 100 ? 0.9 : big ? 0.5 : 0.32) * B.s * 0.45;
@@ -244,7 +244,7 @@
     }
     x.globalAlpha = 0.45; x.lineWidth = 0.22 * B.s * 0.45;
     for (var hm = 1; hm < 100; hm++) { if (hm % 5 === 0) continue; [0.38, 0.62].forEach(function (v) { var q = P(hm, v), h = 0.5 * B.s * B.sc(v) * 0.45; x.beginPath(); x.moveTo(q.x, q.y - h); x.lineTo(q.x, q.y + h); x.stroke(); }); }
-    x.globalAlpha = 0.9; x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "alphabetic";
+    x.globalAlpha = 0.9; x.fillStyle = K.COL.white; x.textAlign = "center"; x.textBaseline = "alphabetic";
     for (f = 10; f < 100; f += 10) {
       var lab = String(f <= 50 ? f : 100 - f), q = P(f, 0.985), z = B.sc(0.985), npx = Math.max(12 * B.kp / 0.72, 6.4 * B.s * z);
       x.save(); x.translate(q.x, q.y); x.scale(0.78, 0.72); x.font = "italic 800 " + Math.round(npx) + "px " + DISPLAY; x.fillText(lab, 0, 0); x.restore();
@@ -284,11 +284,11 @@
         x.save(); x.translate(p.tip[0], p.tip[1]); x.scale(sc, sc);
         if (p.ring) {
           var rx = p.size, ry = rx * 0.55;
-          x.lineWidth = p.w * 1.15; x.strokeStyle = "#fff"; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.stroke();
+          x.lineWidth = p.w * 1.15; x.strokeStyle = K.COL.white; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.stroke();
           x.lineWidth = p.w * 0.75; x.strokeStyle = c; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.stroke();
         } else if (p.cross) {
           var h = p.size * 0.5;
-          if (p.outline) { x.strokeStyle = "#fff"; x.lineWidth = p.w * 1.0; x.beginPath(); x.moveTo(-h, -h); x.lineTo(h, h); x.moveTo(-h, h); x.lineTo(h, -h); x.stroke(); }
+          if (p.outline) { x.strokeStyle = K.COL.white; x.lineWidth = p.w * 1.0; x.beginPath(); x.moveTo(-h, -h); x.lineTo(h, h); x.moveTo(-h, h); x.lineTo(h, -h); x.stroke(); }
           x.strokeStyle = c; x.lineWidth = p.w * 0.55;
           x.beginPath(); x.moveTo(-h, -h); x.lineTo(h, h); x.moveTo(-h, h); x.lineTo(h, -h); x.stroke();
         } else {
@@ -314,7 +314,7 @@
   }
   function drawStart(x, spec, B, tbShown) {
     if (!spec.start || spec.start.f == null) return;
-    fieldLine(x, B, spec.start.f, mix(rgb(spec.start.color || "#ffffff"), 0), 0.9);
+    fieldLine(x, B, spec.start.f, mix(rgb(spec.start.color || K.COL.white), 0), 0.9);
     var tl = B.tbLine(tbShown !== false);
     if (tl) {
       var a = tl.a, b = tl.b, L = Math.abs(b.x - a.x), dir = b.x >= a.x ? 1 : -1, dash = 1.4 * B.s * 0.8, gap = 1 * B.s * 0.8;
@@ -326,7 +326,7 @@
     var rx = Math.max(3.2 * B.kp, 0.95 * yd) * sc, ry = rx * 0.58; if (rx <= 0.2) return;
     if (lifted > 0.5) { x.fillStyle = "rgba(0,0,0,0.22)"; x.beginPath(); x.ellipse(pos.gx, pos.gy, rx * 0.9, ry * 0.45, 0, 0, Math.PI * 2); x.fill(); }
     x.save(); x.translate(pos.x, pos.y); x.rotate(ang);
-    x.fillStyle = "#7a3b12"; x.strokeStyle = "rgba(255,255,255,0.85)"; x.lineWidth = Math.max(0.8, rx * 0.12);
+    x.fillStyle = K.COL.mat.ball; x.strokeStyle = "rgba(255,255,255,0.85)"; x.lineWidth = Math.max(0.8, rx * 0.12);
     x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.fill(); x.stroke();
     x.beginPath(); x.moveTo(-rx * 0.35, 0); x.lineTo(rx * 0.35, 0); x.stroke();
     x.restore();
