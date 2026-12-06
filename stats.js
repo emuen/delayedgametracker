@@ -43,7 +43,7 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
   var key=snap.t+"|"+S.statTab;
   if(S.keys.stats===key)return; S.keys.stats=key;
   var box=snap.box, out=[], TC=teamColors(j,T,true);
-  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
+  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--edge-on-team)':'')+'"':''}
   if(side==="team"){
     out.push(teamCmp(box,T,TC,false));
   }else{
@@ -66,7 +66,7 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
 /* Both teams side by side, with a share bar per stat. season: ESPN's pregame box score (season per game).
    ranks (optional): {statName: {teamId: "4th"}}, shown small under each number; note: a line at the bottom. */
 function teamCmp(box,T,TC,season,ranks,note){
-  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
+  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--edge-on-team)':'')+'"':''}
   function tap(t){return t&&typeof TeamCard!=="undefined"?TeamCard.attr(t.ab):""}
   var teams=(box&&box.teams)||[], A=null, H=null;
   teams.forEach(function(t){var id=String((t.team||{}).id);if(T.away&&id===T.away.id)A=t;else if(T.home&&id===T.home.id)H=t});

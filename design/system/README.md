@@ -15,7 +15,7 @@ The look: big, tactile number plates like a ballpark scoreboard, on a crisp, cal
 
 ## Colour
 
-Colour works in two levels. **Palette**: the only colour codes, named by family and step (`yellow-400`, `slate-800`). **Roles**: the jobs colours do (`signal`-style `accent`, `warn`, `chart-ltg`), each pointing at a palette colour for Light and for Dark. Components, the page and the charts use roles only. A new colour has to earn it: first look for the existing role or palette step that does the job.
+Colour works in two levels. **Palette**: the only colour codes, named by family and step (`yellow-400`, `slate-800`); see-through colours are families too, named by strength (`black-25` is black at 25%). **Roles**: the jobs colours do (`signal`-style `accent`, `warn`, `chart-ltg`), each pointing at a palette colour for Light and for Dark. Components, the page and the charts use roles only. A new colour has to earn it: first look for the existing role or palette step that does the job.
 
 Each role has a narrow job:
 
@@ -31,6 +31,7 @@ Each role has a narrow job:
 | `chart-alert` | the chart's red for marks on the turf: blocked or missed kicks, turnovers, X marks | the page (it uses `warn`) |
 | other `chart-*` | the drive chart: sky, turf and its 10-yard bands, info box, 3D figures | the page's controls |
 | `chat-0` to `chat-7` | each friend's name colour in chat | anything else |
+| `scrim`, `shadow-soft`, `shadow`, `shadow-strong` | dimming behind sheets, and shadows for the two things that float (sheets, the ticker dock) and the replay panel | anything that doesn't float |
 | team colours | team identity: badges, frames, that team's plays; text on them is picked for contrast (`on-team-dark`, `on-team-light`) | UI states |
 
 - Sacks and lost yards are **neutral**: the minus sign says it.

@@ -25,7 +25,7 @@ ok(Object.keys(vars(darkBlock)).length > 5, 'could not read the page\'s dark col
 const T = JSON.parse(fs.readFileSync(path.join(DS, 'tokens.json'), 'utf8'));
 const DK = vars(darkBlock);
 /* Colours: one palette, roles on top. */
-const isHex = v => /^#[0-9a-f]{3,8}$/i.test(String(v).trim());
+const isHex = v => /^(#[0-9a-f]{3,8}|rgba?\([0-9., ]+\))$/i.test(String(v).trim());   /* a colour code, see-through ones included */
 const refOf = v => (String(v).trim().match(/^var\(--([a-z0-9-]+)\)$/i) || [])[1];
 /* The palette is the colour codes written before the ROLES comment in :root; after it, only roles. */
 const palBlock = lightBlock.split(/\/\*\s*ROLES/)[0];
@@ -46,10 +46,10 @@ for (const k of Object.keys(L).concat(Object.keys(DK))) {
 /* No colour codes outside the palette: page styles (declarations only) and every script. */
 const style = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
 const outside = style.replace(/:root\{[\s\S]*?\n\}/, '').replace(/@media \(prefers-color-scheme:dark\)\{:root\{[\s\S]*?\}\}/, '');
-const decl = (outside.match(/:[^;{}]*#[0-9a-f]{3,8}\b[^;{}]*[;}]/gi) || []).filter(d => !/^:[a-z-]+\s*#/i.test(d));
+const decl = (outside.match(/:[^;{}]*(#[0-9a-f]{3,8}\b|rgba?\(\s*\d)[^;{}]*[;}]/gi) || []).filter(d => !/^:[a-z-]+\s*#/i.test(d));
 ok(!decl.length, `colour code in the page styles outside the palette: ${decl.slice(0, 3).join(' | ')}`);
 for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'vendor-sentry.js')) {
-  const m = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/['"]#[0-9a-f]{3,8}['"]/gi);
+  const m = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/['"]#[0-9a-f]{3,8}['"]|['"][^'"\n]*rgba?\(\s*\d[^'"\n]*['"]/gi);
   ok(!m, `${f} has colour codes (${m && m.slice(0, 3).join(', ')}): use DriveCore.role("<role>") or a role in the page styles`);
 }
 /* The design system's colours match the page: same palette, same roles, same resolved colours. */

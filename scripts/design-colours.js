@@ -11,7 +11,7 @@ const light = (html.match(/:root\{([\s\S]*?)\n\}/) || [])[1] || '';
 const dark = (html.match(/@media \(prefers-color-scheme:dark\)\{:root\{([\s\S]*?)\}\}/) || [])[1] || '';
 const vars = b => { const o = {}; b.replace(/--([a-z0-9-]+)\s*:\s*([^;]+);?/gi, (_, k, v) => { o[k] = v.trim(); }); return o; };
 const L = vars(light), D = vars(dark);
-const isHex = v => /^#[0-9a-f]{3,8}$/i.test(v);
+const isHex = v => /^(#[0-9a-f]{3,8}|rgba?\([0-9., ]+\))$/i.test(v);   /* a colour code, see-through ones included */
 const ref = v => (String(v).match(/^var\(--([a-z0-9-]+)\)$/i) || [])[1];
 const palette = Object.keys(L).filter(k => isHex(L[k]));
 const roles = Object.keys(L).filter(k => ref(L[k]) || (k in D && ref(D[k])) || k === 'plate');

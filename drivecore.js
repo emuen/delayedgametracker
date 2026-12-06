@@ -273,7 +273,7 @@
     if (!(e > 0 && e < 1)) return;
     var r0 = (3 + 8 * e) * u, r1 = (7 + 15 * e) * u;
     o.save(); o.globalAlpha = 1 - e * e; o.lineCap = "round";
-    [["rgba(0,0,0,0.35)", 3.4], [COL.white, 1.9]].forEach(function (st) {
+    [[role("chart-shadow-strong"), 3.4], [COL.white, 1.9]].forEach(function (st) {
       o.strokeStyle = st[0]; o.lineWidth = st[1] * u; o.beginPath();
       for (var i = 0; i < 8; i++) { var an = i * Math.PI / 4 + 0.3, c = Math.cos(an), sn = Math.sin(an); o.moveTo(x + c * r0, y + sn * r0); o.lineTo(x + c * r1, y + sn * r1); }
       o.stroke();
@@ -414,7 +414,7 @@
     n = Math.round(+n || 0); var a = Math.abs(n), sg = n < 0 ? "\u2212" : "";
     return noun ? sg + a + " yd " + noun : sg + a + (a === 1 ? " yd" : " yds");
   }
-  var FLAG = COL.ltg, GREY = "rgba(60,60,60,0.86)";   /* the penalty flag: the line to gain's yellow */
+  var FLAG = COL.ltg, GREY = role("chart-chip-grey");   /* the penalty flag: the line to gain's yellow */
   function chipFor(s, g) {
     /* A row can carry its own chip (kick outcomes, flags, turnovers, scores): null = no chip. */
     if (s.chip !== undefined) return s.chip ? Object.assign({}, s.chip) : null;
@@ -469,8 +469,8 @@
       /* Kept at least 8 px inside the frame, even for plays at the end zones. */
       var cx = Math.max(M + pw / 2, Math.min(W - M - pw / 2, sp[0])), cy = Math.max(M + ph / 2, Math.min(H - M - ph / 2, sp[1] - 13 * u - ph / 2));
       o.save(); o.globalAlpha = c.a; o.translate(cx, cy); o.scale(c.s, c.s);
-      o.shadowColor = "rgba(0,0,0,0.3)"; o.shadowBlur = 4 * u;
-      o.fillStyle = c.bg || "rgba(10,25,15,0.86)"; pill(o, -pw / 2, -ph / 2, pw, ph); o.fill(); o.shadowBlur = 0;
+      o.shadowColor = role("chart-shadow"); o.shadowBlur = 4 * u;
+      o.fillStyle = c.bg || role("chart-plate-bg"); pill(o, -pw / 2, -ph / 2, pw, ph); o.fill(); o.shadowBlur = 0;
       if (c.ring) { o.lineWidth = 1.8 * u; o.strokeStyle = c.ring; o.stroke(); }
       o.fillStyle = c.fg || COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic";
       var cm = capMid(o);
@@ -488,7 +488,7 @@
       o.save(); o.globalAlpha = b.a; o.translate(W / 2, y0); o.scale(b.s * (B.bannerScale || 1), b.s * (B.bannerScale || 1)); o.rotate(-0.03);
       o.font = "italic 800 " + Math.round(bfs) + "px " + DISPLAY;
       var bw = o.measureText(b.text).width + bfs * 1.2, bh = bfs * 1.25;
-      o.shadowColor = "rgba(0,0,0,0.35)"; o.shadowBlur = 10 * u; o.shadowOffsetY = 3 * u;
+      o.shadowColor = role("chart-shadow-strong"); o.shadowBlur = 10 * u; o.shadowOffsetY = 3 * u;
       o.fillStyle = b.bg; o.fillRect(-bw / 2, -bh / 2, bw, bh); o.shadowColor = "transparent";
       o.fillStyle = b.fg || COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic";
       o.fillText(b.text, 0, capMid(o));
@@ -496,7 +496,7 @@
       if (b.sub) {
         o.font = "italic 800 " + Math.round(bfs * 0.46) + "px " + DISPLAY;
         var sw2 = o.measureText(b.sub).width + bfs * 0.6, sh2 = bfs * 0.62;
-        o.fillStyle = "rgba(10,25,15,0.86)"; o.fillRect(-sw2 / 2, bh / 2, sw2, sh2);
+        o.fillStyle = role("chart-plate-bg"); o.fillRect(-sw2 / 2, bh / 2, sw2, sh2);
         o.fillStyle = COL.white; o.fillText(b.sub, 0, bh / 2 + sh2 / 2);
       }
       o.restore();
@@ -507,13 +507,13 @@
   function drawCard(o, b, x, y, s, u, frameBg) {
     var bw = Math.max(1.6 * u, s * 0.05), r = s * 0.18, img = window.Players && window.Players.imgOf(b.id);
     function rr(x0, y0, w0, h0, r0) { o.beginPath(); if (o.roundRect) o.roundRect(x0, y0, w0, h0, r0); else o.rect(x0, y0, w0, h0); }
-    o.save(); o.shadowColor = "rgba(0,0,0,0.25)"; o.shadowBlur = 6 * u; o.shadowOffsetY = 1.5 * u;
+    o.save(); o.shadowColor = role("chart-shadow"); o.shadowBlur = 6 * u; o.shadowOffsetY = 1.5 * u;
     o.fillStyle = b.bg; rr(x, y, s, s, r); o.fill(); o.restore();
     var ix = x + bw, iy = y + bw, is = s - 2 * bw;
     o.save(); rr(ix, iy, is, is, Math.max(0, r - bw)); o.clip();
     o.fillStyle = frameBg; o.fillRect(ix, iy, is, is);
     if (img && img.complete && img.naturalWidth) o.drawImage(img, ix, iy + is * 0.04, is, is);
-    else { o.fillStyle = "rgba(128,128,128,0.45)"; o.beginPath(); o.arc(ix + is / 2, iy + is * 0.4, is * 0.19, 0, 7); o.fill();
+    else { o.fillStyle = role("chart-dot"); o.beginPath(); o.arc(ix + is / 2, iy + is * 0.4, is * 0.19, 0, 7); o.fill();
       o.beginPath(); o.ellipse(ix + is / 2, iy + is * 1.02, is * 0.36, is * 0.34, 0, Math.PI, 0); o.fill(); }
     o.restore();
     if (!b.num) return;
@@ -637,7 +637,7 @@
     var P = pal(), u = lay.u, F = lay.fonts, bx = lay.bx, by = lay.by, pad = lay.pad, lh = lay.lh;
     /* Highlighted words are bold in the normal text colour (same as the still picture). */
     var TEXT = fx && c.muted ? P.boxMuted : P.boxText;
-    o.save(); o.shadowColor = "rgba(0,0,0,0.25)"; o.shadowBlur = 8 * u; o.shadowOffsetY = 2 * u;
+    o.save(); o.shadowColor = role("chart-shadow"); o.shadowBlur = 8 * u; o.shadowOffsetY = 2 * u;
     o.fillStyle = P.box; rrect(o, bx, by, lay.bw, lay.bh, BOX.corner * u);
     o.fill(); o.restore();
     if (fx) drawBanner(o, W, H, B, fx.banner, u, by + lay.bh);
@@ -679,7 +679,7 @@
       var tw = o.measureText(l.text).width, ph = fs * 1.15, pw = tw + fs * 0.7, gap = 3.5 * u * fs / (12 * u);
       var x0 = l.dir > 0 ? s0[0] + gap : s0[0] - gap - pw;
       x0 = Math.max(2 * u, Math.min(W - pw - 2 * u, x0));
-      o.fillStyle = "rgba(10,25,15,0.72)"; o.beginPath();
+      o.fillStyle = role("chart-plate-bg"); o.beginPath();
       if (o.roundRect) o.roundRect(x0, s0[1] - ph / 2, pw, ph, ph / 2); else o.rect(x0, s0[1] - ph / 2, pw, ph);
       o.fill();
       o.fillStyle = COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(l.text, x0 + pw / 2, s0[1] + capMid(o)); o.textBaseline = "middle";
@@ -690,7 +690,7 @@
       o.font = "700 " + sfs + "px " + DISPLAY;
       var sw = o.measureText(B.startLabel).width + sfs * 0.8, sh = sfs * 1.3;
       var sx0 = Math.max(2 * u, Math.min(W - sw - 2 * u, sp[0] - sw / 2));
-      o.fillStyle = "rgba(10,25,15,0.72)"; o.beginPath();
+      o.fillStyle = role("chart-plate-bg"); o.beginPath();
       if (o.roundRect) o.roundRect(sx0, sp[1] - sh, sw, sh, sh / 2); else o.rect(sx0, sp[1] - sh, sw, sh);
       o.fill(); o.fillStyle = COL.white; o.textAlign = "center"; o.textBaseline = "alphabetic"; o.fillText(B.startLabel, sx0 + sw / 2, sp[1] - sh / 2 + capMid(o)); o.textBaseline = "middle";
     }

@@ -61,7 +61,7 @@
         x.fillText(nm, 0, size * 0.04); x.restore();
       }
       ez(spec.away, 0, false); ez(spec.home, 110, true);
-      x.strokeStyle = "rgba(255,255,255,0.92)";
+      x.strokeStyle = K.role("chart-marking");
       for (var f = 0; f <= 100; f += 5) {
         x.lineWidth = (f === 0 || f === 100 ? 0.4 : f % 10 === 0 ? 0.24 : 0.16) * PX;
         x.beginPath(); x.moveTo((10 + f) * PX, 0); x.lineTo((10 + f) * PX, H); x.stroke();
@@ -73,7 +73,7 @@
           x.beginPath(); x.moveTo((10 + f) * PX, (z - 0.55) * PX); x.lineTo((10 + f) * PX, (z + 0.55) * PX); x.stroke();
         });
       }
-      x.fillStyle = "rgba(255,255,255,0.95)"; x.textAlign = "center"; x.textBaseline = "alphabetic";
+      x.fillStyle = K.role("chart-marking"); x.textAlign = "center"; x.textBaseline = "alphabetic";
       x.font = "italic 800 " + (8 * PX) + "px " + DISPLAY;
       for (f = 10; f < 100; f += 10) { x.save(); x.translate((10 + f) * PX, H - 2.6 * PX); x.scale(0.78, 1); x.fillText(String(f <= 50 ? f : 100 - f), 0, 0); x.restore(); }
       x.font = "italic 800 " + (5 * PX) + "px " + DISPLAY;
@@ -87,7 +87,7 @@
       var c = cvs(512, 512), x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 512);
       g.addColorStop(0, pal.sky[0]); g.addColorStop(0.55, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
       x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-      x.fillStyle = "rgba(255,255,255,0.45)";
+      x.fillStyle = K.role("chart-glare");
       [[90, 120, 70, 14], [330, 80, 95, 12], [250, 190, 60, 10], [440, 210, 50, 9]].forEach(function (e) {
         x.beginPath(); x.ellipse(e[0], e[1], e[2], e[3], 0, 0, Math.PI * 2); x.fill();
       });
@@ -98,7 +98,7 @@
   function backDrawing() {
     return kept("back", function () {
       var gc = cvs(4, 64), gx = gc.getContext("2d"), gr = gx.createLinearGradient(0, 0, 0, 64);
-      gr.addColorStop(0, "rgba(43,93,41,0)"); gr.addColorStop(1, "rgba(43,93,41,0.55)"); gx.fillStyle = gr; gx.fillRect(0, 0, 4, 64);
+      gr.addColorStop(0, K.role("chart-haze-top")); gr.addColorStop(1, K.role("chart-haze")); gx.fillStyle = gr; gx.fillRect(0, 0, 4, 64);
       return gc;
     });
   }

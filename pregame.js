@@ -223,7 +223,7 @@ var Pregame=(function(){
   }
 
   /* ---------- drawing ---------- */
-  function sty(c){return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
+  function sty(c){return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--edge-on-team)':'')+'"':''}
   function tap(ab){return typeof TeamCard!=="undefined"?TeamCard.attr(ab):""}
   function face(p,c){
     if(!window.Players)return "";

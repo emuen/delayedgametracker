@@ -194,7 +194,7 @@
           path(function () { x.moveTo(q0.x, q0.y); x.lineTo(q1.x, q1.y); }, uw + extra, col);
         });
       }
-      if (!hit) { all("rgba(60,45,0,0.35)", 1.2 * kp); all(K.COL.posts, 0); }
+      if (!hit) { all(K.role("chart-shadow-strong"), 1.2 * kp); all(K.COL.posts, 0); }
       else if (hit.amt > 0) {
         var r0 = Ph(f0, 0.5 + hit.zs * hw, GL.cb), r1 = Ph(f0, 0.5 + hit.zs * hw, GL.top), sway = Math.sin(hit.k / 24) * hit.amt * 0.9 * s;
         path(function () { x.moveTo(r0.x, r0.y); x.quadraticCurveTo(r0.x, (r0.y + r1.y) / 2, r1.x + sway, r1.y); }, uw * 1.25, K.COL.posts);
@@ -219,11 +219,11 @@
     var g = x.createLinearGradient(0, 0, 0, B.yT), pal = K.pal();
     g.addColorStop(0, pal.sky[0]); g.addColorStop(0.75, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
     x.fillStyle = g; x.fillRect(0, 0, W, B.yT + 1);
-    x.fillStyle = "rgba(255,255,255,0.35)";
+    x.fillStyle = K.role("chart-glare");
     [[0.18, 0.34, 0.11, 0.012], [0.72, 0.3, 0.14, 0.01], [0.55, 0.37, 0.08, 0.009]].forEach(function (e) { x.beginPath(); x.ellipse(e[0] * W, e[1] * H, e[2] * W, e[3] * W, 0, 0, Math.PI * 2); x.fill(); });
     x.fillStyle = pal.turf; x.fillRect(0, B.yT, W, H - B.yT);   /* turf around the field */
     /* A hint of ground behind the far sideline for plays slid past it. */
-    var gg = x.createLinearGradient(0, B.yCap, 0, B.yT); gg.addColorStop(0, "rgba(43,93,41,0)"); gg.addColorStop(1, "rgba(43,93,41,0.55)");
+    var gg = x.createLinearGradient(0, B.yCap, 0, B.yT); gg.addColorStop(0, K.role("chart-haze-top")); gg.addColorStop(1, K.role("chart-haze"));
     x.fillStyle = gg; x.fillRect(0, B.yCap, W, B.yT - B.yCap);
     function quad(f1, f2, fill) { var a = P(f1, 0), b = P(f2, 0), cc = P(f2, 1), d = P(f1, 1); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.lineTo(cc.x, cc.y); x.lineTo(d.x, d.y); x.closePath(); x.fillStyle = fill; x.fill(); }
     for (var f = 0; f < 100; f += 10) quad(f, f + 10, pal.stripes[(f / 10) % 2]);
@@ -273,9 +273,9 @@
       var c = mix(p.col, 0.25 * dim);
       if (p.kind === "tube") {
         ribbonPath(x, p, f);
-        x.save(); x.translate(0, r.w * 0.3); x.strokeStyle = "rgba(0,0,0,0.28)"; x.lineWidth = r.w + 0.9 * 0.12 * r.w; x.stroke(); x.restore();
+        x.save(); x.translate(0, r.w * 0.3); x.strokeStyle = K.role("chart-shadow"); x.lineWidth = r.w + 0.9 * 0.12 * r.w; x.stroke(); x.restore();
         x.strokeStyle = c; x.lineWidth = r.w; x.stroke();
-        x.save(); x.translate(0, -r.w * 0.22); x.strokeStyle = "rgba(255,255,255,0.33)"; x.lineWidth = r.w * 0.32; x.stroke(); x.restore();
+        x.save(); x.translate(0, -r.w * 0.22); x.strokeStyle = K.role("chart-glare"); x.lineWidth = r.w * 0.32; x.stroke(); x.restore();
       } else if (p.kind === "dots") {
         var k = Math.round(f * p.count); x.fillStyle = c;
         for (var j = 0; j < k; j++) { var q = alongPts(p, (j + 0.5) / p.count); x.beginPath(); x.arc(q[0], q[1], r.w * 0.42, 0, Math.PI * 2); x.fill(); }
@@ -295,7 +295,7 @@
           var L = p.size, wd = L * 0.62, dx = p.dir[0];
           if (p.ang != null) { x.rotate(p.ang); dx = 1; }
           x.beginPath(); x.moveTo(0, 0); x.lineTo(-dx * L, -wd); x.lineTo(-dx * L, wd); x.closePath();
-          x.fillStyle = c; x.fill(); x.strokeStyle = "rgba(0,0,0,0.35)"; x.lineWidth = Math.max(0.6, p.w * 0.08); x.stroke();
+          x.fillStyle = c; x.fill(); x.strokeStyle = K.role("chart-shadow-strong"); x.lineWidth = Math.max(0.6, p.w * 0.08); x.stroke();
         }
         x.restore();
       }
@@ -318,15 +318,15 @@
     var tl = B.tbLine(tbShown !== false);
     if (tl) {
       var a = tl.a, b = tl.b, L = Math.abs(b.x - a.x), dir = b.x >= a.x ? 1 : -1, dash = 1.4 * B.s * 0.8, gap = 1 * B.s * 0.8;
-      x.save(); x.globalAlpha = tl.alpha; x.strokeStyle = "rgba(255,255,255,0.9)"; x.lineWidth = Math.max(1.2 * B.u, 0.35 * B.s); x.setLineDash([dash, gap]);
+      x.save(); x.globalAlpha = tl.alpha; x.strokeStyle = K.role("chart-marking"); x.lineWidth = Math.max(1.2 * B.u, 0.35 * B.s); x.setLineDash([dash, gap]);
       x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(a.x + dir * L, b.y); x.stroke(); x.restore();
     }
   }
   function drawBall(x, B, pos, ang, sc, lifted, yd) {
     var rx = Math.max(3.2 * B.kp, 0.95 * yd) * sc, ry = rx * 0.58; if (rx <= 0.2) return;
-    if (lifted > 0.5) { x.fillStyle = "rgba(0,0,0,0.22)"; x.beginPath(); x.ellipse(pos.gx, pos.gy, rx * 0.9, ry * 0.45, 0, 0, Math.PI * 2); x.fill(); }
+    if (lifted > 0.5) { x.fillStyle = K.role("chart-shadow"); x.beginPath(); x.ellipse(pos.gx, pos.gy, rx * 0.9, ry * 0.45, 0, 0, Math.PI * 2); x.fill(); }
     x.save(); x.translate(pos.x, pos.y); x.rotate(ang);
-    x.fillStyle = K.COL.mat.ball; x.strokeStyle = "rgba(255,255,255,0.85)"; x.lineWidth = Math.max(0.8, rx * 0.12);
+    x.fillStyle = K.COL.mat.ball; x.strokeStyle = K.role("chart-marking"); x.lineWidth = Math.max(0.8, rx * 0.12);
     x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.fill(); x.stroke();
     x.beginPath(); x.moveTo(-rx * 0.35, 0); x.lineTo(rx * 0.35, 0); x.stroke();
     x.restore();

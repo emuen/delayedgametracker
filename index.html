@@ -19,15 +19,18 @@
   --red-300:#ee6352; --red-600:#c62828; --red-700:#a4421d; --red-900:#8f1d1d;
   --blue-300:#6ea8ff; --blue-600:#1f63d1; --blue-900:#1d3f8f; --cyan-300:#5fd0e8; --cyan-700:#0e7490; --indigo-300:#9aa5ff; --indigo-600:#5b5fc7;
   --purple-300:#b79be8; --purple-600:#7a4fb5; --magenta-300:#e08ae8; --magenta-700:#a21caf; --pink-300:#f08ab4; --pink-700:#be185d;
-  --gray-200:#cfcfcf; --gray-400:#9a9a9a; --gray-500:#888888; --gray-850:#2b2b2b; --cream-50:#fffbe0; --cream-100:#ecebe6; --brown-600:#7a3b12; --brown-800:#3a2a20;
+  --gray-200:#cfcfcf; --gray-400:#9a9a9a; --gray-500:#888888; --gray-850:#2b2b2b; --cream-50:#fffbe0;
+  --black-0:rgba(0,0,0,0); --black-10:rgba(0,0,0,.10); --black-25:rgba(0,0,0,.25); --black-35:rgba(0,0,0,.35); --black-50:rgba(0,0,0,.5); --white-40:rgba(255,255,255,.4); --white-90:rgba(255,255,255,.9);
+  --turf-shade-80:rgba(10,25,15,.8); --turf-haze-0:rgba(43,93,41,0); --turf-haze-55:rgba(43,93,41,.55); --gray-800-86:rgba(60,60,60,.86); --gray-500-45:rgba(128,128,128,.45); --cream-100:#ecebe6; --brown-600:#7a3b12; --brown-800:#3a2a20;
   /* ROLES: what components, the page and the charts use. Each points at the palette; dark mode re-points them. */
   --bg:var(--paper-50); --surface:var(--paper-0); --line:var(--paper-200); --fg:var(--paper-950); --muted:var(--paper-600);
   --accent:var(--yellow-400); --accent-ink:var(--paper-950); --score:var(--green-850); --warn:var(--red-700);
-  --plate:var(--paper-950); --plate-ink:var(--paper-50); --on-team-dark:var(--paper-950); --on-team-light:var(--paper-0);
+  --plate:var(--paper-950); --plate-ink:var(--paper-50); --scrim:var(--black-50); --shadow-soft:var(--black-10); --shadow:var(--black-25); --shadow-strong:var(--black-35); --edge-on-team:var(--white-40); --on-team-dark:var(--paper-950); --on-team-light:var(--paper-0);
   --chart-sky-1:var(--paper-200); --chart-sky-2:var(--paper-100); --chart-sky-3:var(--paper-50); --chart-turf:var(--green-500); --chart-band-a:var(--green-400); --chart-band-b:var(--green-300);
   --chart-box-text:var(--sage-700); --chart-box-muted:var(--sage-400); --chart-box-head:var(--paper-950); --chart-box-note:var(--sage-400);
   --chart-ltg:var(--yellow-300); --chart-posts:var(--yellow-400); --chart-alert:var(--red-600); --chart-ret:var(--red-900); --chart-ghost:var(--blue-900); --chart-white:var(--paper-0); --chart-team-none:var(--green-750); --chart-kick:var(--paper-50);
   --chart-jersey:var(--gray-500); --chart-pants:var(--cream-100); --chart-skin:var(--brown-800); --chart-mask:var(--gray-200); --chart-cart:var(--paper-50); --chart-tyre:var(--gray-850); --chart-pole:var(--gray-400); --chart-ball:var(--brown-600); --chart-glow:var(--cream-50);
+  --chart-shadow:var(--black-25); --chart-shadow-strong:var(--black-35); --chart-glare:var(--white-40); --chart-marking:var(--white-90); --chart-plate-bg:var(--turf-shade-80); --chart-haze-top:var(--turf-haze-0); --chart-haze:var(--turf-haze-55); --chart-chip-grey:var(--gray-800-86); --chart-dot:var(--gray-500-45);
   --chat-0:var(--blue-600); --chat-1:var(--green-850); --chat-2:var(--purple-600); --chat-3:var(--cyan-700); --chat-4:var(--magenta-700); --chat-5:var(--pink-700); --chat-6:var(--green-900); --chat-7:var(--indigo-600);
   --r:10px; --rs:6px;
   --display:"Big Shoulders Display","Arial Narrow",system-ui,sans-serif;
@@ -37,7 +40,7 @@
 @media (prefers-color-scheme:dark){:root{
   --bg:var(--slate-900); --surface:var(--slate-800); --line:var(--slate-700); --fg:var(--slate-50); --muted:var(--slate-300);
   --accent:var(--yellow-400); --score:var(--green-200); --warn:var(--red-300);
-  --plate:transparent; --plate-ink:var(--slate-50); --plate-border:2px solid var(--slate-50);
+  --plate:var(--black-0); --plate-ink:var(--slate-50); --plate-border:2px solid var(--slate-50);
   --chart-sky-1:var(--slate-900); --chart-sky-2:var(--slate-875); --chart-sky-3:var(--slate-850); --chart-turf:var(--green-800); --chart-band-a:var(--green-700); --chart-band-b:var(--green-600);
   --chart-box-text:var(--slate-100); --chart-box-muted:var(--slate-400); --chart-box-head:var(--slate-50); --chart-box-note:var(--slate-300);
   --chat-0:var(--blue-300); --chat-1:var(--green-200); --chat-2:var(--purple-300); --chat-3:var(--cyan-300); --chat-4:var(--magenta-300); --chat-5:var(--pink-300); --chat-6:var(--green-100); --chat-7:var(--indigo-300);
@@ -68,9 +71,9 @@ img,svg,canvas{max-width:100%}
 #mid{font:800 24px/1.1 var(--display);letter-spacing:.03em}
 #mid small{display:block;font:500 12px var(--body);color:var(--muted);letter-spacing:0;margin-top:2px}
 .dial{display:grid;gap:6px}
-.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;touch-action:none}
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:20;touch-action:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;max-height:88vh;overflow-y:auto;
-  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -8px 30px var(--shadow)}
 .sheet .in{max-width:640px;margin:0 auto;display:grid;gap:14px}
 .sheethead{display:flex;align-items:center;gap:8px}
 .sheethead h2{margin:0;flex:1;min-width:0;font:700 20px var(--display);letter-spacing:.04em}
@@ -273,13 +276,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .cm.hit{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:inset 3px 0 var(--fg);padding-left:8px;border-radius:var(--rs)}
 .cm .at{font-weight:700}
 .cm .ct{display:block;font-size:12px;color:var(--muted)}
-.ca.edge,.chatbanner.edge{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.ca.edge,.chatbanner.edge{box-shadow:inset 0 0 0 1px var(--edge-on-team)}
 .ca{display:block;width:100%;text-align:left;min-height:44px;margin:4px 0;padding:6px 10px;border:0;border-left:4px solid var(--tc,var(--fg));border-radius:var(--rs);background:var(--bg);color:var(--fg);font:800 15px var(--display);letter-spacing:.04em;cursor:pointer}
-.chatbanner{position:absolute;left:0;right:0;top:4px;z-index:3;min-height:44px;padding:6px 12px;text-align:left;border:0;border-left:4px solid var(--tc,var(--fg));border-radius:var(--rs);background:var(--fg);color:var(--bg);font:800 16px var(--display);letter-spacing:.04em;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer;
+.chatbanner{position:absolute;left:0;right:0;top:4px;z-index:3;min-height:44px;padding:6px 12px;text-align:left;border:0;border-left:4px solid var(--tc,var(--fg));border-radius:var(--rs);background:var(--fg);color:var(--bg);font:800 16px var(--display);letter-spacing:.04em;box-shadow:0 6px 18px var(--shadow);cursor:pointer;
   visibility:hidden;transform:translateY(-140%);transition:transform .22s cubic-bezier(.4,0,1,1),visibility 0s .22s}
 .chatbanner.on{visibility:visible;transform:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .cs{padding:3px 0;font-size:12px;color:var(--muted)}
-.chatnew{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chatnew{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer;box-shadow:0 4px 14px var(--shadow)}
 .chatnew[hidden]{display:none}
 .chatsug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .chatsug[hidden]{display:none}
@@ -399,7 +402,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .simbar a.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 /* Other games: the dock (ticker) at the bottom, and score alerts that grow up out of it */
 body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.10);
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 18px var(--shadow-soft);
   padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px))}
 .tkrow{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));transition:opacity .3s}
 .tkrow::-webkit-scrollbar{display:none}
@@ -470,8 +473,8 @@ body.hasdock{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .dlist .go{font-size:18px;color:var(--muted)}
 html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 .dongview .dvin{touch-action:pan-y}
-.dongview{overscroll-behavior:contain;touch-action:none;position:fixed;inset:0;z-index:31;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:calc(10px + env(safe-area-inset-top,0px))}
-.dongview .dvin{width:min(640px,100%);background:var(--surface);border-radius:0 0 14px 14px;padding:10px 0 12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.dongview{overscroll-behavior:contain;touch-action:none;position:fixed;inset:0;z-index:31;background:var(--scrim);display:flex;align-items:flex-start;justify-content:center;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.dongview .dvin{width:min(640px,100%);background:var(--surface);border-radius:0 0 14px 14px;padding:10px 0 12px;box-shadow:0 10px 30px var(--shadow-strong)}
 @media (min-width:701px){.dongview .dvin{border-radius:14px;padding:10px 12px 12px}}
 .dongview .dvh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 max(14px,env(safe-area-inset-left,0px)) 8px}
 .dongview .dvh b{font:700 17px var(--display);letter-spacing:.03em}
@@ -620,24 +623,24 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 </div></div>
 
 <script src="monitor.js?v=3"></script>
-<script src="drivecore.js?v=18portumec"></script>
-<script src="chart2d.js?v=18grmc"></script>
+<script src="drivecore.js?v=18portumecs"></script>
+<script src="chart2d.js?v=18grmcs"></script>
 <script src="core.js?v=7rmwepg"></script>
 <script src="delay.js?v=1w"></script>
 <script src="feed.js?v=13rsmwec"></script>
-<script src="render.js?v=7pgrswpguc"></script>
+<script src="render.js?v=7pgrswpgucs"></script>
 <script src="playtext.js?v=2wx"></script>
 <script src="chartspec.js?v=10pgrtumwc"></script>
 <script src="drivecard.js?v=3rm"></script>
-<script src="stats.js?v=2rmwpgu"></script>
+<script src="stats.js?v=2rmwpgus"></script>
 <script src="games.js?v=21rswt"></script>
 <script src="teamcard.js?v=1"></script>
-<script src="pregame.js?v=4"></script>
+<script src="pregame.js?v=4s"></script>
 <script src="live.js?v=3rm"></script>
 <script src="players.js?v=2sgrmwet"></script>
 <script src="alerts.js?v=22prsmwx"></script>
 <script src="chat.js?v=3"></script>
 <script src="chatui.js?v=9"></script>
-<script src="main.js?v=10grmwec"></script>
+<script src="main.js?v=10grmwecs"></script>
 </body>
 </html>
