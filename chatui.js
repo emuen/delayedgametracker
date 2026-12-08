@@ -12,8 +12,19 @@ var CHATUI_NEAR_BOTTOM_PX = 48; /* closer than this to the end of the list count
 var CHATUI_SHORT_PX = 560;      /* below this visible height (keyboard up) the chat sheet's drive card shows only its chart */
 var CHATUI_BANNER_MS = 4000;     /* the alert banner stays this long */
 var CHATUI_NAME_KEY = "db_name";
+var CHATUI_ON_PRODUCTION = false;   /* owner's choice (8 Dec 2026): the chat stays off on the production link until he launches it; true = on */
+
 
 var ChatUI = (function () {
+  /* Off on the production link (any address under emuen.github.io/delayedgametracker/ that is not beta/ or lab/, a simulation
+     there too): no Chat button, no welcome sheet, no chat name in Settings, nothing loaded; the rest of the page calls a stand-in. */
+  var loc = location, prodLink = loc.hostname === "emuen.github.io" && /^\/delayedgametracker\/(index\.html)?$/.test(loc.pathname);
+  if (prodLink && !CHATUI_ON_PRODUCTION) {
+    ["chatBtn", "setChatSect"].forEach(function (id) { var n = document.getElementById(id); if (n) n.style.display = "none"; });
+    var no = function () { return false; };
+    return { alert: no, open: no, hostsCard: no, close: no, reset: no, closeTop: no, welcome: no, refresh: no, off: true,
+      debug: { conn: function () { return null; }, state: function () { return { connected: false, rendered: 0, unread: 0, phase: "off", panel: false }; } } };
+  }
   var reopenLater = false, bannerTimer = null, genN = 0, C = null, st = null, timer = null, panelOpen = false, welcomeShown = false, welcomeDismissed = false;
   function fresh() {
     return { id: null, connecting: false, failed: "", msgs: [], byId: {}, events: [], evById: {}, present: {}, meta: {}, shown: {}, sysK: {}, sysShown: {},

@@ -5,6 +5,7 @@
    DSN), a live game is shown, a play is tapped, play text is written to the console, then an error and a
    quiet problem are raised. Every report that would leave the phone is caught and read: it must carry no
    play text, no taps or console lines, and no error text made from play text. The lab and a simulation must send nothing.
+   The chat must be off at the production address and on at beta and lab.
    Exits with code 1 if any check fails (spec: environments-and-release). */
 const fs = require('fs'), path = require('path');
 const B = require('./browser.js');
@@ -141,6 +142,22 @@ function events(sent) {
   const cev = events(chat.sent).find(e => (e.tags || {}).problem === 'chat-load');
   res.push(['Chat: when Firebase cannot load, the panel says "Chat unavailable" and the page keeps going', /Chat unavailable/.test(txt) && /Q\d|Final|Kickoff/.test(txt), txt]);
   res.push(['…and reports chat-load with codes only, no name or message text', !!cev && !/Secretname/.test(chat.sent.join('\n')) && JSON.stringify((cev.contexts || {}).details || {}) === '{"step":"script","code":"load"}', cev ? JSON.stringify((cev.contexts || {}).details) : 'none']);
+
+  /* The chat is off on the production link until the owner launches it (chatui.js, CHATUI_ON_PRODUCTION); beta and lab keep it. */
+  const shown = pg => pg.evaluate(() => {
+    const vis = id => { const n = document.getElementById(id); return !!n && getComputedStyle(n).display !== 'none'; };
+    ChatUI.welcome(true); ChatUI.open();
+    return { btn: vis('chatBtn'), sect: vis('setChatSect'), welcome: !document.getElementById('nameSheet').hidden, panel: !document.getElementById('chatPanel').hidden };
+  });
+  let pc = null, bc = null, lc = null, sc = null;
+  await visit(b, base + '#g-' + id, async pg => { pc = await shown(pg); });
+  await visit(b, base + 'index.html?sim=1&speed=16#g-' + id, async pg => { sc = await shown(pg); });
+  await visit(b, base + 'beta/#g-' + id, async pg => { bc = await shown(pg); });
+  await visit(b, base + 'lab/#g-' + id, async pg => { lc = await shown(pg); });
+  const none = c => !!c && !c.btn && !c.sect && !c.welcome && !c.panel;
+  res.push(['Chat off on production: no Chat button, no chat name in Settings, no welcome sheet, the panel never opens', none(pc), JSON.stringify(pc)]);
+  res.push(['…a simulation on the production link too', none(sc), JSON.stringify(sc)]);
+  res.push(['…but beta and lab have the chat', !!bc && bc.btn && bc.sect && bc.panel && !!lc && lc.btn && lc.panel, JSON.stringify([bc, lc])]);
 
   await b.close();
   process.exitCode = B.report('reporting', res, errs, SUB) ? 1 : 0;
