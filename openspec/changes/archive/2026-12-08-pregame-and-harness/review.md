@@ -52,7 +52,7 @@ Reviewed: 2026-12-08 · 34 files · Not ready: the team card says "Played" befor
 - What: each `role()` call runs `getComputedStyle(document.documentElement).getPropertyValue(...)`. During the live animation that happens several times per frame, and `inkOn` does it for every team badge on each list redraw (every 5 s with scores on). That is extra work on a phone during the busiest moment. It also adds a hidden link from feed.js, which the new architecture rules count as pure logic, to the page's styles through DriveCore.
 - Suggestion: resolve every role once per light/dark mode inside `makePal` (as the palette already does) and read the cached values (`pal().role[name]`); give `inkOn` its two inks as constants read once.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-046
 
 ### 9. pregame.js and teamcard.js re-implement helpers that already exist
 - Severity: craft
@@ -60,7 +60,7 @@ Reviewed: 2026-12-08 · 34 files · Not ready: the team card says "Played" befor
 - What: the same ideas appear in different forms. Each module has its own `esc` that shadows core.js's (and doesn't escape `'`). `finalOk` copies `lsFinalOk`, which is a spoiler rule, so the copies could drift apart. Reading an event's state duplicates games.js `evComp`/`evState`. The `--tc/--tci/team-edge` style string is built four ways. A change to any of these rules has to be found and made in each place.
 - Suggestion: use core.js `esc`, games.js `lsFinalOk`/`evComp`/`evState`, and call `weekKey(j)` in `need`; add one `teamCss(c)` helper next to `badgeColors` and use it in all four places.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-047
 
 ### 10. Team identity tables are spread across three files
 - Severity: craft
@@ -68,4 +68,4 @@ Reviewed: 2026-12-08 · 34 files · Not ready: the team card says "Played" befor
 - What: three lookups describe the same 32 teams in different files, and pregame.js reaches into TeamCard to turn standings ids into codes. A relocation or code change means editing several places, and a missed one silently breaks the spoiler match in finding 4.
 - Suggestion: put the id column next to `NAMES` in games.js (one `TEAMS` table: code, id, name) and derive `idOf`/`abOf`/name lookups from it; drop pregame's name-based `abOf` fallback.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-048

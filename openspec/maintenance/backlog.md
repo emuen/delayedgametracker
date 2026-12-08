@@ -83,6 +83,27 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: medium
 - From: sabotage drill, 8 Dec 2026
 
+### M-046 Colour roles are read from the page's CSS on every call, including every animation frame
+- Where: drivecore.js `role` (called in `drawFx`, `drawBanner`, the info box, line labels, the doink burst), chart2d.js/chart3d.js `K.role(...)`, feed.js `inkOn`, chartspec.js
+- What: each `role()` call runs `getComputedStyle(document.documentElement).getPropertyValue(...)`. During the live animation that happens several times per frame, and `inkOn` does it for every team badge on each list redraw (every 5 s with scores on). That is extra work on a phone during the busiest moment. It also adds a hidden link from feed.js, which the new architecture rules count as pure logic, to the page's styles through DriveCore.
+- Suggestion: resolve every role once per light/dark mode inside `makePal` (as the palette already does) and read the cached values (`pal().role[name]`); give `inkOn` its two inks as constants read once.
+- Size: small
+- From: go-live pregame-and-harness (review)
+
+### M-047 pregame.js and teamcard.js re-implement helpers that already exist
+- Where: pregame.js (`esc`, `finalOk`, the event-state reading in `recordShows`, `sty`, the week key built again in `need` next to `weekKey`); teamcard.js (`esc`, `comp`, `stateOf`); stats.js and render.js (two more copies of the team-colour style attribute)
+- What: the same ideas appear in different forms. Each module has its own `esc` that shadows core.js's (and doesn't escape `'`). `finalOk` copies `lsFinalOk`, which is a spoiler rule, so the copies could drift apart. Reading an event's state duplicates games.js `evComp`/`evState`. The `--tc/--tci/team-edge` style string is built four ways. A change to any of these rules has to be found and made in each place.
+- Suggestion: use core.js `esc`, games.js `lsFinalOk`/`evComp`/`evState`, and call `weekKey(j)` in `need`; add one `teamCss(c)` helper next to `badgeColors` and use it in all four places.
+- Size: small
+- From: go-live pregame-and-harness (review)
+
+### M-048 Team identity tables are spread across three files
+- Where: teamcard.js `IDS`/`ABS` (ESPN id ↔ code), games.js `NAMES` (code → name), pregame.js `ABS` (name → code, built lazily from `NAMES`)
+- What: three lookups describe the same 32 teams in different files, and pregame.js reaches into TeamCard to turn standings ids into codes. A relocation or code change means editing several places, and a missed one silently breaks the spoiler match in finding 4.
+- Suggestion: put the id column next to `NAMES` in games.js (one `TEAMS` table: code, id, name) and derive `idOf`/`abOf`/name lookups from it; drop pregame's name-based `abOf` fallback.
+- Size: small
+- From: go-live pregame-and-harness (review)
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)
