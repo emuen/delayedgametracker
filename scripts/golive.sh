@@ -43,6 +43,12 @@ echo "Type check:  $(res $types)   $(grep -o '[0-9]* new problems · [0-9]* know
 echo "Lint check:  $(res $lint)   $(grep -o '[0-9]* new problems · [0-9]* known · [0-9]* new links' tests/out/golive-lint.txt)"
 findings=$(./scripts/open-findings.sh); echo "Review records: $([ -z "$findings" ] && echo "pass   no bug, risk or tidy finding open" || echo "FAIL   findings still open (finish.sh refuses):")"
 [ -n "$findings" ] && echo "$findings"
+# Size: a go-live should be small enough to undo in one go (scripts/undo-golive.sh): about a week of beta work.
+oldest=$(git log origin/main..HEAD --no-merges --reverse --format=%ct | head -n 1)
+if [ -n "$oldest" ]; then
+  days=$(( ($(date +%s) - oldest) / 86400 )); commits=$(git rev-list --count --no-merges origin/main..HEAD)
+  echo "Size: $commits beta commits over $days days$([ "$days" -gt 7 ] && echo " (more than a week: tell the owner; smaller, more frequent go-lives are easier to undo)")"
+fi
 echo
 # Errors (including page errors) on any check must be fixed on beta first.
 grep -h 'ERROR' tests/out/golive-play.txt tests/out/golive-delay.txt tests/out/golive-rules.txt tests/out/golive-ui.txt tests/out/golive-monitor.txt

@@ -78,3 +78,21 @@ jobs:
       - name: Reporting check
         if: always()
         run: node tests/monitor.js
+      # Pictures: production (main) is drawn on this same machine first, so fonts and graphics cancel out, then
+      # this commit is compared with it. Listed only (a go-live's changes are intended); the diff images are kept
+      # as a download ("visual-diff") for the go-live. Main's own run has nothing to compare and skips it.
+      - name: Visual check (listed, compared with production drawn here)
+        if: always() && github.ref_name != 'main'
+        run: |
+          git fetch -q --depth=1 origin main
+          git worktree add -q "$RUNNER_TEMP/prod" FETCH_HEAD
+          (cd "$RUNNER_TEMP/prod" && CHECK_PORT=8766 node tests/visual.js --accept >/dev/null 2>&1) || true
+          VISUAL_GOLD="$RUNNER_TEMP/prod/tests/visual" node tests/visual.js || true
+      - name: Keep the picture differences
+        if: always() && github.ref_name != 'main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff
+          path: tests/out/visual-diff/
+          if-no-files-found: ignore
+          retention-days: 14

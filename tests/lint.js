@@ -9,6 +9,12 @@
       listed in tests/lint/wiring.json. A NEW link fails until it has earned its place: then run
       --accept and say in the running note why the link is needed.
 
+   3. Pure logic: delay.js, playtext.js and feed.js decide and read; they never touch the page (no
+      document, localStorage, alerts). That keeps them testable on their own (tests/unit.js).
+   4. Outside addresses: the page and its scripts may only load from the hosts in OUTSIDE below. A new
+      outside service (a library, a font, an API) has to earn its place: add it there with a word on why,
+      and say so in the running note.
+
    Old problems are listed in tests/lint/known.json and don't fail the check; any NEW problem fails it.
    delay.js and playtext.js must have no ESLint problems at all.
 
@@ -20,6 +26,22 @@ const C = require('./codebase.js');
 const KNOWN = path.join(__dirname, 'lint', 'known.json');
 const WIRING = path.join(__dirname, 'lint', 'wiring.json');
 const MUST_BE_CLEAN = ['delay.js', 'playtext.js'];
+const PURE = ['delay.js', 'playtext.js', 'feed.js'];
+const OUTSIDE = {
+  'site.api.espn.com': 'ESPN feed (scoreboard, game summaries)',
+  'site.web.api.espn.com': 'ESPN feed (pregame, standings, league stats)',
+  'a.espncdn.com': 'ESPN team logos',
+  'static.www.nfl.com': 'player photos',
+  'cdnjs.cloudflare.com': 'three.js for the 3D chart',
+  'www.gstatic.com': 'Firebase for the GameDay chat',
+  'fonts.googleapis.com': 'the two page fonts',
+  'fonts.gstatic.com': 'the two page fonts (files)',
+  'ingest.de.sentry.io': 'error reports (Sentry)'
+};
+const PURE_RULES = {
+  'no-restricted-globals': ['error', ...['document', 'localStorage', 'sessionStorage', 'alert', 'confirm', 'prompt', 'navigator', 'location', 'history'].map(name => ({ name, message: 'pure logic never touches the page; pass the value in instead' }))],
+  'no-restricted-properties': ['error', ...['document', 'localStorage', 'location', 'navigator'].map(property => ({ object: 'window', property, message: 'pure logic never touches the page; pass the value in instead' }))]
+};
 
 const RULES = {
   /* leftovers and likely mistakes */
@@ -62,7 +84,7 @@ function wiring(files) {
 (async () => {
   const files = C.pageScripts();
   const { ESLint } = C.eslint();
-  const lint = new ESLint({ cwd: C.ROOT, overrideConfigFile: true, overrideConfig: [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'script' }, rules: RULES }] });
+  const lint = new ESLint({ cwd: C.ROOT, overrideConfigFile: true, overrideConfig: [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'script' }, rules: RULES }, { files: PURE, rules: PURE_RULES }] });
   const found = [];
   (await lint.lintFiles(files)).forEach(r => r.messages.forEach(m => {
     const file = path.relative(C.ROOT, r.filePath);
@@ -70,6 +92,13 @@ function wiring(files) {
     found.push({ key: file + ' · ' + (m.ruleId || 'syntax') + ' · ' + m.message.replace(/\d+/g, '#'), where: file + ':' + m.line, msg: m.message + ' (' + (m.ruleId || 'syntax') + ')', file });
   }));
   const links = wiring(files);
+  /* Outside addresses in the page scripts and index.html (Sentry's own bundle is left out). */
+  files.concat('index.html').forEach(f => fs.readFileSync(path.join(C.ROOT, f), 'utf8').split('\n').forEach((l, i) => {
+    for (const m of l.matchAll(/https?:\/\/(?:[^\/@\s"'`]+@)?([a-z0-9.-]+)/gi)) {
+      const host = m[1].toLowerCase(), ok = Object.keys(OUTSIDE).some(h => host === h || host.endsWith('.' + h));
+      if (!ok && !/^(localhost|127\.0\.0\.1)$/.test(host)) found.push({ key: f + ' · outside · ' + host, where: f + ':' + (i + 1), msg: 'outside address not in the allowed list: ' + host + ' (add it to OUTSIDE in tests/lint.js with a reason, if it has earned its place)', file: f });
+    }
+  }));
 
   if (process.argv.includes('--accept')) {
     const dirty = found.filter(p => MUST_BE_CLEAN.includes(p.file));

@@ -76,6 +76,13 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: medium
 - From: type check, 8 Dec 2026
 
+### M-045 Tests that let planted bugs through (sabotage drill)
+- Where: tests/unit.js, for delay.js (`checkFinal`'s `ok`, `delayedState`, `fetchEarly`, `endedDue`, `earlyOf`) and playtext.js (`scrub`, `outcomeOf`, `driveStory`, `tally`, `scoreDetail`)
+- What: the first drill (8 Dec 2026) caught 45% of the bugs planted in delay.js and 18% in playtext.js with the unit check alone. Some of these are covered by the browser checks, but a spoiler-rule gap found only in the browser is slower to pin down. Details: openspec/maintenance/drill.md.
+- Suggestion: add unit tests function by function, delay.js first (Final and a game's early state guard spoilers), rerun the drill and note the new score. Aim for 80% on delay.js.
+- Size: medium
+- From: sabotage drill, 8 Dec 2026
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)
