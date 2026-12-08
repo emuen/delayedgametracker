@@ -5,7 +5,9 @@ The full button set. Few kinds on purpose: a new kind has to earn the right to b
 - **Primary** (`btn`): filled `text-main` with `page-bg` text, radius `r`. One per view at most.
 - **Outline** (`btn-outline`): Big Shoulders uppercase, 1.5px `text-main` border; `.on` fills it. Toggles like Replay.
 - **Chip**: small settings shortcut on `page-surface` with a `page-line` border, `caption` size. `.warn` only for a real problem (late feed).
-- **Stepper** (`step` + `stepn`): back/forward through plays in the drive chart, with the shared hint "Tap a play to see it". Disabled at 35% opacity.
+- **Stepper** (`step` + `stepn`): back/forward through plays in the drive chart, with the shared hint "Tap a play to see it". The play's full text shows under the controls (`dc-tx`, 14px, wraps) while stepping. Disabled at 35% opacity.
+- **Back to live drive** (`tolive-b`): `signal-fill` with `signal-ink` text, Big Shoulders 800 uppercase, 44px high; sits in the "Earlier drive" bar above the card (see DriveRow).
+- **Just happened on TV** (`tvsync`): dashed `signal-fill` pill, `caption` size, 44px high, in a row right under the card.
 - **Close** (`icon-btn` ✕): top left of every sheet.
 
 ## Rules
