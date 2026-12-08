@@ -26,9 +26,10 @@ var TeamCard=(function(){
     var cs=comp(e).competitors||[], me=cs.filter(function(c){return ((c.team||{}).abbreviation)===ab})[0], op=cs.filter(function(c){return c!==me})[0];
     if(!me||!op)return null;
     var oab=(op.team||{}).abbreviation||"", st=stateOf(e), res="";
-    if(st==="in")res="Live";
+    /* A game counts as over only once it ended at least one delay ago (as in the game list): until then it still says Live. */
+    if(st==="in"||(st==="post"&&!finalOk(e,now)))res="Live";
     else if(st==="post"){
-      var ok=scoresOn&&pref(ab)!=="x"&&pref(oab)!=="x"&&finalOk(e,now);
+      var ok=scoresOn&&pref(ab)!=="x"&&pref(oab)!=="x";
       var a=sc(me), b=sc(op);
       res=ok&&a!=null&&b!=null?(a>b?"W":a<b?"L":"T")+" "+a+"-"+b:"Played";
     }

@@ -609,6 +609,21 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], no, pref), false, 'ended less than a delay ago');
     assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], ok, ab => ab === 'SEA' ? 'x' : ''), false, 'a No spoilers team played');
   });
+  test('Pregame.recordShows: byes, unknown teams and No spoilers fail closed', () => {
+    const ev = (st, ab1, ab2) => ({ id: ab1, date: '2026-11-29T18:00:00Z', competitions: [{ status: { type: { state: st } }, competitors: [{ team: { abbreviation: ab1 } }, { team: { abbreviation: ab2 } }] }] });
+    const ok = () => true, no = () => false, pref = () => '', evs = [ev('in', 'SF', 'SEA'), ev('pre', 'KC', 'LAR'), ev('post', 'DAL', 'NYG')];
+    assert.equal(P.recordShows('KC', evs, ok, pref, []), true, 'not started yet');
+    assert.equal(P.recordShows('SF', evs, ok, pref, []), false, 'under way');
+    assert.equal(P.recordShows('DAL', evs, ok, pref, []), true, 'ended a delay ago');
+    assert.equal(P.recordShows('DAL', evs, no, pref, []), false, 'ended less than a delay ago');
+    assert.equal(P.recordShows('DAL', evs, ok, ab => ab === 'DAL' ? 'x' : '', []), false, 'No spoilers team played');
+    assert.equal(P.recordShows('KC', evs, ok, ab => ab === 'KC' ? 'x' : '', []), true, 'No spoilers team not played yet');
+    assert.equal(P.recordShows('ARI', evs, ok, pref, ['ARI']), true, 'on a bye');
+    assert.equal(P.recordShows('ARI', evs, ok, pref, []), false, 'not in this week\'s games nor on a bye: held back');
+    assert.equal(P.recordShows('ARI', evs, ok, pref, null), false, 'bye list not known');
+    assert.equal(P.recordShows('', evs, ok, pref, ['']), false, 'no team code');
+    assert.equal(P.recordShows('KC', null, ok, pref, []), false, 'who is playing not known yet');
+  });
 }
 
 /* ---------- league ranks from before this week (scripts/ranks.js, pregame.js) ---------- */

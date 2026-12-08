@@ -404,11 +404,11 @@ const SCAN = async () => {
     /* Pregame view (spec scoreboard-and-game-list): matchup, key players, standings; season averages in the stats tab. */
     const preId = Object.keys(M.sums).find(k => M.sums[k].fpi);
     await pg.goto(B.pageUrl(SUB, '#g-' + preId));
-    await pg.waitForFunction(() => document.querySelector('#drives .pg-match') && /playoffs/i.test(document.querySelector('#drives .pg-match').textContent) && !/Checking/.test(document.getElementById('drives').textContent), null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('#drives .pg-match') && /playoff/i.test(document.querySelector('#drives .pg-match').textContent) && !/Checking/.test(document.getElementById('drives').textContent), null, { timeout: 30000 });
     await snap('pregame', () => pg.evaluate(() => scrollTo(0, 0)));
     if (scheme === 'light') flags['light · pregame behaviour'] = await pg.evaluate(() => { const out = [], d = document.getElementById('drives'), tx = d.textContent;
       if (d.querySelectorAll('.pg-keys').length !== 2) out.push('pregame: expected key players for both teams');
-      if (!/63%|62%/.test(tx)) out.push('pregame: playoff chance missing');
+      if (/63%|62%/.test(tx) || !/chances show once the games under way match your delay/.test(tx)) out.push('pregame: with a rival playing, the playoff and division chances should wait (with a note)');
       const rows = [...d.querySelectorAll('.pg-st tr')], live = rows.filter(r => r.querySelector('.pend'));
       if (!live.length) out.push('pregame: the rival playing now should have its record held back');
       if (rows.some(r => /10-1/.test(r.textContent))) out.push('pregame: a live team\'s record shows');
@@ -425,7 +425,7 @@ const SCAN = async () => {
       await pg.waitForFunction(() => !document.getElementById('tcSheet').hidden && /Week|vs|@/.test(document.getElementById('tcBody').textContent) && document.querySelector('#tcBody .tc-ros'), null, { timeout: 15000 }); });
     if (scheme === 'light') flags['light · team card behaviour'] = await pg.evaluate(() => { const out = [], b = document.getElementById('tcBody'), res = [...b.querySelectorAll('.tc-sch td.res')].map(t => t.textContent);
       if (res[0] !== 'W 27-7') out.push('team card: an old result should show (' + res[0] + ')');
-      if (res[1] !== 'Played') out.push('team card: a game that just ended should wait ("' + res[1] + '")');
+      if (res[1] !== 'Live') out.push('team card: a game that ended less than a delay ago should still say Live ("' + res[1] + '")');
       if (res[2] !== 'Live') out.push('team card: a live game should say Live ("' + res[2] + '")');
       document.getElementById('tcDone').click();
       if (!document.getElementById('tcSheet').hidden) out.push('team card: Done does not close it');

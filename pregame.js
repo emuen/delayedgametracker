@@ -21,7 +21,7 @@ var Pregame=(function(){
      0 projected wins, 1 projected losses, 4 win division %, 5 make playoffs %. */
   var FPI_W=0, FPI_DIV=4, FPI_PO=5;
   var CATS=[["passingYards","Passing"],["rushingYards","Rushing"],["receivingYards","Receiving"],["sacks","Sacks"],["totalTackles","Tackles"]];
-  var fpi={at:0,data:null,busy:false}, board={at:0,ev:null,busy:false,key:""};
+  var fpi={at:0,data:null,busy:false}, board={at:0,ev:null,byes:null,busy:false,key:""};
   /* League ranks: ESPN's team stats table for all 32 teams (own numbers and what they allowed). */
   var PRE_RANK_URL="https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=40";
   var PRE_RANK_MS=3*3600*1000;   /* the table changes only when games are played */
@@ -108,10 +108,11 @@ var Pregame=(function(){
   /* May a team's record in the standings show? Its game this week (in events): not started, or over,
      ended at least one delay ago (finalOk) and the team isn't "No spoilers" (pref "x"). No game this
      week (bye): yes. Who is playing not known yet (events null): no. Pure. */
-  function recordShows(ab,events,finalOk,pref){
-    if(!events)return false;
+  function recordShows(ab,events,finalOk,pref,byes){
+    if(!events||!ab)return false;
     var e=events.filter(function(x){return (((x.competitions||[])[0]||{}).competitors||[]).some(function(c){return ((c.team||{}).abbreviation)===ab})})[0];
-    if(!e)return true;
+    /* Not in this week's games: shows only if ESPN lists it on a bye; a team that can't be matched stays held back. */
+    if(!e)return !!byes&&byes.indexOf(ab)>=0;
     var st=((((e.competitions||[])[0]||{}).status||e.status||{}).type||{}).state||"pre";
     if(st==="pre")return true;
     if(st==="in")return false;
@@ -176,7 +177,7 @@ var Pregame=(function(){
   function ranksShow(events,finalOk,pref){
     if(!events)return false;
     return events.every(function(e){return (((e.competitions||[])[0]||{}).competitors||[]).every(function(c){
-      return recordShows((c.team||{}).abbreviation,events,finalOk,pref)})});
+      return recordShows((c.team||{}).abbreviation,events,finalOk,pref,[])})});
   }
 
   /* ---------- fetching ---------- */
@@ -213,10 +214,10 @@ var Pregame=(function(){
     }
     var h=(j&&j.header)||{}, se=h.season||{}, wk=(h.week!=null?h.week:(h.competitions&&h.competitions[0]||{}).week);
     var key=se.year&&se.type&&wk?"?dates="+se.year+"&seasontype="+se.type+"&week="+wk:"";
-    if(key!==board.key){board.key=key;board.ev=null;board.at=0}
+    if(key!==board.key){board.key=key;board.ev=null;board.byes=null;board.at=0}
     if(!board.busy&&now-board.at>(board.ev?PRE_BOARD_MS:PRE_RETRY_MS)){
       board.busy=true;
-      getJSON(API+"/scoreboard"+key).then(function(sb){if(board.key===key){board.ev=sb.events||[];board.at=Date.now()}},
+      getJSON(API+"/scoreboard"+key).then(function(sb){if(board.key===key){board.ev=sb.events||[];board.byes=(((sb.week||{}).teamsOnBye)||[]).map(function(t){return t&&t.abbreviation}).filter(Boolean);board.at=Date.now()}},
         function(){board.at=Date.now()})
       .then(function(){board.busy=false;redraw()});
     }
@@ -243,7 +244,7 @@ var Pregame=(function(){
     function finalOk(e){return Delay.finalSafe(e.id)||now-Date.parse(e.date)>LONG_AGO}
     function nm(ab){return (window.NAMES&&NAMES[ab])||ab}
     var divs=[sa,sh&&(!sa||sh.title!==sa.title)?sh:null].filter(Boolean).map(function(s){
-      var shows=s.rows.map(function(r){return playing.indexOf(r.ab)>=0||recordShows(r.ab,board.ev,finalOk,teamPref)});
+      var shows=s.rows.map(function(r){return playing.indexOf(r.ab)>=0||recordShows(r.ab,board.ev,finalOk,teamPref,board.byes)});
       var safe=shows.every(Boolean), rs=s.rows.map(function(r,i){return {r:r,show:shows[i]}});
       if(!safe){hidden[s.title]=1;rs.sort(function(a,b){return nm(a.r.ab)<nm(b.r.ab)?-1:1})}
       return '<div class="card pg-div"><h3>'+esc(s.title||"Division")+'</h3><table class="pg-st">'+rs.map(function(x,i){
@@ -257,14 +258,18 @@ var Pregame=(function(){
     function hdrRec(c){var r=((c&&c.record)||[]).filter(function(x){return x.type==="total"})[0]||((c&&c.record)||[])[0];return r?(r.summary||r.displayValue||""):""}
     var rows=[["Record",myRec(sa,T.away.id)||hdrRec(awayComp),myRec(sh,T.home.id)||hdrRec(homeComp)],
       ["Division",place(sa,T.away.id),place(sh,T.home.id)]];
+    /* The chances move with other games' results too, so they show only when the league ranks may (no game this week
+       under way or ended less than one delay ago, no No spoilers team played). */
+    var oddsOk=ranksShow(board.ev,finalOk,teamPref);
+    if(!oddsOk){oa=null;oh=null}
     if(oa||oh){rows.push(["Make playoffs",pctTx(oa&&oa.playoff),pctTx(oh&&oh.playoff)]);rows.push(["Win division",pctTx(oa&&oa.div),pctTx(oh&&oh.div)])}
     var out=[];
     out.push('<p class="pg-hint">Kickoff soon. Start DAZN at kickoff, then match the first play with the delay buttons above. Tap a team for its schedule and roster.</p>');
     out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+tap(T.away.ab)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+tap(T.home.ab)+'>'+esc(T.home.ab)+'</span></div>'+
       rows.filter(function(r){return r[1]||r[2]}).map(function(r){return '<div class="crow"><div class="cvals"><b>'+esc(r[1]||"–")+'</b><span>'+esc(r[0])+'</span><i>'+esc(r[2]||"–")+'</i></div></div>'}).join("")+
-      (oa||oh?'<div class="pg-src">Chances: ESPN Football Power Index</div>':'')+'</div>');
+      (oa||oh?'<div class="pg-src">Chances: ESPN Football Power Index</div>':fpi.data&&board.ev&&!oddsOk?'<div class="pg-src">Playoff and division chances show once the games under way match your delay.</div>':'')+'</div>');
     if(j.boxscore&&typeof teamCmp==="function"){
-      var safe=ranksShow(board.ev,finalOk,teamPref), rt=rankTab(safe,j), ranks=ranksOf(rt.tab,j.boxscore);
+      var safe=oddsOk, rt=rankTab(safe,j), ranks=ranksOf(rt.tab,j.boxscore);
       var note=Object.keys(ranks).length?(rt.old?"Small numbers: rank among the 32 teams before this week's games":"Small numbers: rank among the 32 teams"):
         safe||!board.ev||(!rk.data&&!pre.data)?"":"League ranks show once the games under way match your delay.";
       out.push(teamCmp(j.boxscore,T,TC,true,ranks,note));

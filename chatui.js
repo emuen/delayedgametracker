@@ -203,6 +203,9 @@ var ChatUI = (function () {
     el("chatPanel").hidden = false; document.body.classList.add("chatopen"); moveCard(); el("chatBtn").setAttribute("aria-expanded", "true"); fit();
     drawGate(); dot(); ensure();
     var log = el("chatLog"); log.scrollTop = keep === true ? keptScroll : log.scrollHeight; drawPill();
+    /* Coming back after a sheet: the drive card is put back at the top in the same moment, and until the layout has
+       settled the list can be too short to hold the old position, so it is set again once the layout has settled. */
+    if (keep === true) { var back = keptScroll; requestAnimationFrame(function () { requestAnimationFrame(function () { if (panelOpen) log.scrollTop = back; }); }); }
     if (!myName()) el("chatNameIn").focus();
     /* The panel checks the clock too (it may open before kickoff and the chat opens while it is showing). */
     if (!timer) timer = setInterval(tick, CHATUI_TICK_MS);

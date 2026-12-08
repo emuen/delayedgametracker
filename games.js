@@ -95,20 +95,21 @@ function byeRecords(prev,abs,finalOk){
   });
   return out;
 }
-var BYE={recs:{},busy:{}};
+var BYE={sb:{},busy:{},fail:{}};
+var BYE_RETRY_MS=60000;   /* a failed fetch of the week before waits this long before the next try */
 function byeTeams(sb){return (((sb&&sb.week)||{}).teamsOnBye||[]).filter(function(t){return t&&t.abbreviation})}
 /* The records for week w's bye teams: from the cache, or null while the week before's scoreboard loads
    (the list redraws when it arrives). No week before in the calendar: no records. */
 function byeRecs(w,teams){
-  var k=wkKey(w); if(BYE.recs[k])return BYE.recs[k];
-  var i=weekIndex(w), p=i>0?LS.flat[i-1]:null;
-  if(!p){BYE.recs[k]={};return BYE.recs[k]}
-  if(!BYE.busy[k]){
+  /* The week before's scoreboard is kept; the records are worked out on every draw, so a game that reaches its
+     end one delay later gets its record without a reload. A failed fetch waits BYE_RETRY_MS before trying again. */
+  var k=wkKey(w), i=weekIndex(w), p=i>0?LS.flat[i-1]:null, abs=teams.map(function(t){return t.abbreviation}), now=Date.now();
+  if(!p)return {};
+  if(BYE.sb[k])return byeRecords(BYE.sb[k],abs,function(e){return lsFinalOk(e,now)});
+  if(!BYE.busy[k]&&!(now-(BYE.fail[k]||0)<BYE_RETRY_MS)){
     BYE.busy[k]=1;
-    var abs=teams.map(function(t){return t.abbreviation});
-    getJSON(API+"/scoreboard?dates="+p.year+"&seasontype="+p.type+"&week="+p.week).then(function(sb){
-      var now=Date.now(); BYE.recs[k]=byeRecords(sb,abs,function(e){return lsFinalOk(e,now)});
-    }).catch(function(){}).then(function(){delete BYE.busy[k];if(S.view==="list")renderList()});
+    getJSON(API+"/scoreboard?dates="+p.year+"&seasontype="+p.type+"&week="+p.week).then(function(sb){BYE.sb[k]=sb;delete BYE.fail[k]},function(){BYE.fail[k]=Date.now()})
+      .then(function(){delete BYE.busy[k];if(S.view==="list"&&BYE.sb[k])renderList()});
   }
   return null;
 }

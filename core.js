@@ -50,7 +50,7 @@ function simJump(q){
   if(!SIM.src){SIM.base=null;return}
   simStartAt(q);
   if(S.live)endLive(); if(S.replay&&typeof stopReplay==="function")stopReplay();
-  S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={};S.liveDone={};S.lastOk=0;
+  S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.keys={};S.liveDone={};S.lastOk=0;
   if(typeof dongSimJump==="function")dongSimJump();
   poll();
 }
@@ -64,7 +64,7 @@ var S={
   lagSamples:load("db_lag",[]), statTab:"team", wantWake:load("db_wake",false),
   pick:"", eventId:null, sum:null, sumVer:0, state:"pre",
   seen:{}, estimated:{}, shownAt:{}, texts:{}, synced:{}, loaded:false, lastOk:0, nextPollAt:0, snaps:[], err:"", schedule:[],
-  tab:"drives", openState:{}, keys:{}, crews:null
+  tab:"drives", keys:{}, crews:null
 };
 var $=function(id){return document.getElementById(id)};
 /* A file kept only in the site root (crews.json, players.json, the sounds; list: scripts/shared.sh):
@@ -105,7 +105,7 @@ function poll(){
   if(S.view!=="game"||!S.pick)return;
   var id=S.pick;
   Promise.resolve().then(function(){
-    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={};S.chartDrive=null}
+    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.keys={};S.chartDrive=null}
     if(SIM&&SIM.src&&SIM.id===id){if(!DG.sim)dongSimSetup(SIM.src);return simView()}
     return getJSON(API+"/summary?event="+id).then(function(j){if(!SIM)return j;SIM.src=null;SIM.id=id;SIM.base=null;return simView(j)});
   }).then(function(j){

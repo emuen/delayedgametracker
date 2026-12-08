@@ -100,13 +100,13 @@ function viewCache(name,j,key,make){
   return v;
 }
 function isDark(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)}
-/* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
 /* Makes a team badge open the team card (teamcard.js): the same data-team attributes TeamCard.attr writes. */
 function teamTap(el,ab){
   if(!el||typeof TeamCard==="undefined")return;
   if(ab&&TeamCard.idOf(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",(NAMES[ab]||ab)+": schedule and roster")}
   else{el.removeAttribute("data-team");el.removeAttribute("role");el.removeAttribute("tabindex");el.removeAttribute("aria-label")}
 }
+/* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
 function badgeColors(j,T){return viewCache("badges",j,isDark(),function(){return teamColors(j,T,true)})}
 
 function renderDrives(j,T,V,L){
