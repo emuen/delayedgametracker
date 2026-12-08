@@ -173,6 +173,8 @@ function driveSpec(L,size){
     var row=rows[i]; if(!row)return;
     row.los=row.fs; row.ltg=null;
     var st=(r.p||{}).start||{};
+    /* The play's full text, read below the card while stepping (the drive list no longer lists plays). */
+    if(r.p&&(i===0||L.rows[i-1].p!==r.p))row.full=aliasCodes(cleanText(dropNoise(r.p.text)))||((r.p.type||{}).text||"");
     if(r.addOn&&i>0)row.ltg=rows[i-1].ltg;
     else if(r.kind==="play"&&!r.place&&st.down>0&&+st.distance&&r.s+(+st.distance)<100)row.ltg=+F(r.s+(+st.distance)).toFixed(2);
     /* A kick (or a lost fumble) that has another row after it: its own result text stops before what follows. */

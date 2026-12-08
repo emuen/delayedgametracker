@@ -47,7 +47,7 @@ async function visit(b, address, act) {
 }
 /* What a test user does: taps a drive, a play's text goes to the console, then something breaks. */
 async function act(pg) {
-  const s = await pg.$('#drives summary'); if (s) await s.click().catch(() => {});
+  const s = await pg.$('#drives button.drive'); if (s) await s.click().catch(() => {});
   await pg.evaluate(t => {
     console.log(t);
     window.Monitor.problem('check-problem', { minutes: 3, status: 'STATUS_IN_PROGRESS', text: t, score: '21-14' });

@@ -37,7 +37,9 @@ function helpers() {
   window.__view = ids => {
     render();
     const t = window.__text(), plays = allPlays(S.sum), shown = {};
-    ids.forEach(id => { const p = plays.find(x => x.id === id); const s = aliasCodes(cleanText(dropNoise(p.text))).slice(0, 40); shown[id] = t.indexOf(s) >= 0; });
+    /* A play's full text is on the page or in the drive card, which shows it when the user steps to that play. */
+    const card = ((S.spec3d || {}).rows || []).map(r => r.full || '').join(' | ');
+    ids.forEach(id => { const p = plays.find(x => x.id === id); const s = aliasCodes(cleanText(dropNoise(p.text))).slice(0, 40); shown[id] = t.indexOf(s) >= 0 || card.indexOf(s) >= 0; });
     const result = [...document.querySelectorAll('#drives .dr')].map(e => e.textContent).join(',');
     return { score: $('awayPts').textContent + '-' + $('homePts').textContent, shown, result };
   };

@@ -3,17 +3,23 @@
 /* The drive card (drivecard.js) owns replay and stepping; S.replay is the card while it is busy. */
 function stopReplay(){var c=S.replay;S.replay=null;if(c)c.stop()}
 $("drives").addEventListener("click",function(e){
-  if(S.replay&&e.target.closest("summary")){stopReplay()}
-  if(S.live&&e.target.closest("summary")){endLive()}
   var b=e.target.closest("[data-sync]");
   if(b){
     var id=b.getAttribute("data-sync"), at=S.shownAt[id];
     if(at){S.synced[id]=1;setDelay(S.delay+Math.floor((Date.now()-at)/1000))}
     return;
   }
-  var s=e.target.closest("summary"); if(!s)return;
-  var d=s.parentNode; if(d&&d.dataset&&d.dataset.k!=null)S.openState[d.dataset.k]=!d.open;
-  if(d&&d.dataset&&d.dataset.k!=null){S.chartDrive=d.dataset.k;save("db_tapped",true);S.keys.drives=null;setTimeout(function(){render();var c=document.querySelector(".chart");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})},0)}
+  /* A drive row puts that drive in the chart and brings the chart into view; the newest drive means "live". */
+  var r=e.target.closest("button.drive"); if(!r||r.dataset.k==null)return;
+  if(S.replay)stopReplay(); if(S.live)endLive();
+  var rows=$("drives").querySelectorAll("button.drive"), newest=rows.length?rows[0].dataset.k:null;
+  S.chartDrive=r.dataset.k===newest?null:r.dataset.k;S.keys.drives=null;
+  setTimeout(function(){render();var c=document.querySelector(".tolive")||document.querySelector(".chart");if(c&&!(window.ChatUI&&ChatUI.hostsCard()))c.scrollIntoView({behavior:"smooth",block:"start"})},0);
+});
+/* Back to live drive (above the chart, in the game view or the chat's card). */
+document.addEventListener("click",function(e){
+  if(!e.target.closest("[data-live]"))return;
+  if(S.replay)stopReplay(); S.chartDrive=null; S.keys.drives=null; render();
 });
 function tab(t){S.tab=t;$("drives").hidden=t!=="drives";$("stats").hidden=t!=="stats";
   $("tabDrives").setAttribute("aria-selected",t==="drives");$("tabStats").setAttribute("aria-selected",t==="stats");if(t==="stats")markScrolls()}

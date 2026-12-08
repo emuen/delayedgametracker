@@ -215,7 +215,7 @@ const SCAN = async () => {
     await snap('teams', () => pg.click('#openTeams'));
     await pg.keyboard.press('Escape'); await pg.keyboard.press('Escape');
     await pg.goto(B.pageUrl(SUB, '#g-' + M.main));
-    await pg.waitForFunction(() => S.sum && document.querySelector('#drives details.drive') && document.querySelector('#drives .dcard'), null, { timeout: 30000 }); await B.settle(pg);
+    await pg.waitForFunction(() => S.sum && document.querySelector('#drives button.drive') && document.querySelector('#drives .dcard'), null, { timeout: 30000 }); await B.settle(pg);
     await snap('game view');
     /* Drive card behaviour (spec drive-card), once, in the light pass. */
     if (scheme === 'light') {
@@ -228,11 +228,13 @@ const SCAN = async () => {
         ok('drive card: the game view pauses while it replays', !!S.replay);
         rp.click(); await new Promise(f => setTimeout(f, 50));
         ok('drive card: Stop goes back to the still picture', /Replay drive/.test(rp.textContent) && !img.hidden && !S.replay, rp.textContent);
-        next.click(); const n1 = num.textContent; prev.click(); const n2 = num.textContent; next.click(); const n3 = num.textContent;
+        next.click(); const n1 = num.textContent; const tx = card.querySelector('.dc-tx'); prev.click(); const n2 = num.textContent; next.click(); const n3 = num.textContent;
+        ok('drive card: stepping shows the play\'s full text', !!tx && !tx.hidden && tx.textContent.length > 10, tx && tx.textContent);
         ok('drive card: the arrows step between plays', !!n1 && n1 !== n2 && n3 === n1 && /Whole drive/.test(rp.textContent), [n1, n2, n3].join(' / '));
         ok('drive card: the game view pauses while stepping', !!S.replay);
         rp.click();
         ok('drive card: Whole drive goes back to the still picture and the game view resumes', /Replay drive/.test(rp.textContent) && num.textContent === '' && !S.replay, rp.textContent);
+        ok('drive card: the full text hides on the still picture', tx.hidden);
         return out;
       });
       flags['light · drive card behaviour'] = r;
@@ -261,7 +263,7 @@ const SCAN = async () => {
         return out; }, M.scoring);
       flags['light · game view behaviour'] = r;
     }
-    await snap('drive list', () => pg.evaluate(() => { const d = document.querySelector('details.drive'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }));
+    await snap('drive list', () => pg.evaluate(() => { const d = document.querySelector('#drives .qhead'); if (d) d.scrollIntoView({ block: 'start' }); }));
     await snap('stepping', () => pg.evaluate(() => { scrollTo(0, 0); const n = document.querySelector('#drives .dc-prev'); if (n) n.click(); }));
     await pg.evaluate(() => { const r = document.querySelector('#drives .dc-rp'); if (r && r.textContent === 'Whole drive') r.click(); });
     await snap('ticker card', () => pg.evaluate(() => { const vis = allPlays(S.sum).filter(p => S.V.ids[p.id] && !isNonPlay(p)), ps = vis.filter(p => p.scoringPlay), p = ps.length ? ps[ps.length - 1] : vis[vis.length - 1]; if (p) dongOpen({ j: S.sum, p: p }); const n = document.querySelector('#dvChart .dc-next'); if (n) n.click(); }));
@@ -370,7 +372,7 @@ const SCAN = async () => {
     if (scheme === 'light') flags['light · chat wide behaviour'] = await pg.evaluate(() => { const out = [], q = id => document.getElementById(id), p = q('chatPanel').getBoundingClientRect(), main = document.querySelector('#gameView > main').getBoundingClientRect();
       if (p.left < innerWidth - 345 || p.height < innerHeight - 2) out.push('chat wide: not a column on the right (left ' + Math.round(p.left) + ')');
       if (main.right > p.left + 1 || main.width < 420) out.push('chat wide: the game view is squeezed or under the chat (' + Math.round(main.width) + ' px)');
-      if (!document.querySelector('.tabs').offsetParent || !document.querySelector('#drives details.drive').offsetParent) out.push('chat wide: the tabs or the drive list are hidden');
+      if (!document.querySelector('.tabs').offsetParent || !document.querySelector('#drives button.drive').offsetParent) out.push('chat wide: the tabs or the drive list are hidden');
       if (!document.querySelector('#drives .dcard') || document.querySelector('#chatCard .dcard')) out.push('chat wide: the drive card should stay in the game view');
       return out; });
     if (scheme === 'light') flags['light · chat wide alert'] = await pg.evaluate(async () => { const out = [], q = id => document.getElementById(id), wait = ms => new Promise(f => setTimeout(f, ms));
@@ -383,6 +385,21 @@ const SCAN = async () => {
       dongClose(); await wait(450); window.dockOpen = orig; return out; });
     await pg.setViewportSize({ width: 390, height: 844 });
     await pg.evaluate(() => ChatUI.close());
+    /* Drive list (owner's choice, Dec 2026): one row per drive; a row puts that drive in the chart, Back to live returns.
+       Run after the chat checks: while an earlier drive is in the chart the live animation waits, which would upset the checks above. */
+    if (scheme === 'light') flags['light · drive list behaviour'] = await pg.evaluate(async () => { const out = [], ok = (n, c, d) => { if (!c) out.push(n + (d ? ' (' + d + ')' : '')); };
+        const rows = [...document.querySelectorAll('#drives button.drive')];
+        ok('drive list: no play-by-play under the drives', !document.querySelector('#drives ol, #drives details'));
+        ok('drive list: the drive in the chart is marked', rows.length > 1 && rows[0].classList.contains('on'), rows.length);
+        if (rows.length > 1) {
+          const k = rows[rows.length - 1].dataset.k; rows[rows.length - 1].click(); await new Promise(f => setTimeout(f, 80));
+          const on = document.querySelector('#drives button.drive.on');
+          ok('drive list: tapping an earlier drive shows it in the chart with Back to live', S.chartDrive === k && !!on && on.dataset.k === k && !!document.querySelector('#drives .tolive'), S.chartDrive);
+          document.querySelector('#drives [data-live]').click(); await new Promise(f => setTimeout(f, 80));
+          ok('drive list: Back to live returns the chart to the newest drive', !S.chartDrive && !document.querySelector('.tolive') && document.querySelector('#drives button.drive').classList.contains('on'));
+          await new Promise(f => setTimeout(f, 700)); scrollTo(0, 0);
+        }
+      return out; });
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
     /* Pregame view (spec scoreboard-and-game-list): matchup, key players, standings; season averages in the stats tab. */
     const preId = Object.keys(M.sums).find(k => M.sums[k].fpi);

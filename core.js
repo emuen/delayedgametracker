@@ -105,7 +105,7 @@ function poll(){
   if(S.view!=="game"||!S.pick)return;
   var id=S.pick;
   Promise.resolve().then(function(){
-    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={}}
+    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={};S.chartDrive=null}
     if(SIM&&SIM.src&&SIM.id===id){if(!DG.sim)dongSimSetup(SIM.src);return simView()}
     return getJSON(API+"/summary?event="+id).then(function(j){if(!SIM)return j;SIM.src=null;SIM.id=id;SIM.base=null;return simView(j)});
   }).then(function(j){
