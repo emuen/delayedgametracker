@@ -5,6 +5,7 @@
    DSN), a live game is shown, a play is tapped, play text is written to the console, then an error and a
    quiet problem are raised. Every report that would leave the phone is caught and read: it must carry no
    play text, no taps or console lines, and no error text made from play text. The lab and a simulation must send nothing.
+   The chat must be off at the production address and on at beta and lab.
    Exits with code 1 if any check fails (spec: environments-and-release). */
 const fs = require('fs'), path = require('path');
 const B = require('./browser.js');
@@ -22,6 +23,7 @@ const plays = [];
 const secrets = [...new Set(plays.map(t => t.slice(0, 18)).filter(t => t.length >= 12))];
 
 /* Opens the page at a real address; returns the report bodies sent to Sentry. */
+let fbOn = false;   /* serve chat.js with a Firebase config, to test the chat failing to load */
 async function visit(b, address, act) {
   const errors = [], sent = [];
   const pg = await B.open(b, { errors, espn: u => /summary/.test(u) ? sum : B.EMPTY_SB });
@@ -31,9 +33,11 @@ async function visit(b, address, act) {
     if (!fs.existsSync(file)) file = path.join(__dirname, '..', rel);   /* shared root files */
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
     let body = fs.readFileSync(file);
+    if (rel === 'chat.js' && fbOn) body = String(body).replace('var CHAT_FIREBASE = null', 'var CHAT_FIREBASE = {apiKey:"x",databaseURL:"https://x.firebaseio.com"}');
     if (rel === 'monitor.js') body = String(body).replace(/var MON_DSN = "[^"]*"/, 'var MON_DSN = "' + DSN + '"').replace(/MON_LOAD_AFTER_MS = \d+/, 'MON_LOAD_AFTER_MS = 100');
     r.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body });
   });
+  await pg.route(/gstatic\.com\/firebasejs/, r => r.abort());
   await pg.route(/ingest\.sentry\.io/, r => { sent.push(r.request().postData() || ''); r.fulfill({ status: 200, body: '{}' }); });
   await pg.goto(address);
   await pg.waitForTimeout(1500);
@@ -44,7 +48,7 @@ async function visit(b, address, act) {
 }
 /* What a test user does: taps a drive, a play's text goes to the console, then something breaks. */
 async function act(pg) {
-  const s = await pg.$('#drives summary'); if (s) await s.click().catch(() => {});
+  const s = await pg.$('#drives button.drive'); if (s) await s.click().catch(() => {});
   await pg.evaluate(t => {
     console.log(t);
     window.Monitor.problem('check-problem', { minutes: 3, status: 'STATUS_IN_PROGRESS', text: t, score: '21-14' });
@@ -126,6 +130,34 @@ function events(sent) {
   res.push(['Lab: sends nothing', lab.sent.length === 0, lab.sent.length + ' requests']);
   const sim = await visit(b, base + '?sim=1&speed=16#g-' + id, act); errs.push(...sim.errors);
   res.push(['Simulation: sends nothing', sim.sent.length === 0, sim.sent.length + ' requests']);
+
+  /* The chat can't load Firebase: the page says "Chat unavailable", keeps working, and reports codes only (no names or text). */
+  fbOn = true; let txt = '';
+  const chat = await visit(b, base + 'beta/#g-' + id, async pg => {
+    await pg.evaluate(() => { localStorage.setItem('db_name', '"Secretname"'); ChatUI.open(); });
+    await pg.waitForFunction(() => /unavailable/i.test(document.getElementById('chatGate').textContent), null, { timeout: 8000 }).catch(() => {});
+    txt = await pg.evaluate(() => document.getElementById('chatGate').textContent + '|' + document.getElementById('mid').textContent);
+  }); errs.push(...chat.errors);
+  fbOn = false;
+  const cev = events(chat.sent).find(e => (e.tags || {}).problem === 'chat-load');
+  res.push(['Chat: when Firebase cannot load, the panel says "Chat unavailable" and the page keeps going', /Chat unavailable/.test(txt) && /Q\d|Final|Kickoff/.test(txt), txt]);
+  res.push(['…and reports chat-load with codes only, no name or message text', !!cev && !/Secretname/.test(chat.sent.join('\n')) && JSON.stringify((cev.contexts || {}).details || {}) === '{"step":"script","code":"load"}', cev ? JSON.stringify((cev.contexts || {}).details) : 'none']);
+
+  /* The chat is off on the production link until the owner launches it (chatui.js, CHATUI_ON_PRODUCTION); beta and lab keep it. */
+  const shown = pg => pg.evaluate(() => {
+    const vis = id => { const n = document.getElementById(id); return !!n && getComputedStyle(n).display !== 'none'; };
+    ChatUI.welcome(true); ChatUI.open();
+    return { btn: vis('chatBtn'), sect: vis('setChatSect'), welcome: !document.getElementById('nameSheet').hidden, panel: !document.getElementById('chatPanel').hidden };
+  });
+  let pc = null, bc = null, lc = null, sc = null;
+  await visit(b, base + '#g-' + id, async pg => { pc = await shown(pg); });
+  await visit(b, base + 'index.html?sim=1&speed=16#g-' + id, async pg => { sc = await shown(pg); });
+  await visit(b, base + 'beta/#g-' + id, async pg => { bc = await shown(pg); });
+  await visit(b, base + 'lab/#g-' + id, async pg => { lc = await shown(pg); });
+  const none = c => !!c && !c.btn && !c.sect && !c.welcome && !c.panel;
+  res.push(['Chat off on production: no Chat button, no chat name in Settings, no welcome sheet, the panel never opens', none(pc), JSON.stringify(pc)]);
+  res.push(['…a simulation on the production link too', none(sc), JSON.stringify(sc)]);
+  res.push(['…but beta and lab have the chat', !!bc && bc.btn && bc.sect && bc.panel && !!lc && lc.btn && lc.panel, JSON.stringify([bc, lc])]);
 
   await b.close();
   process.exitCode = B.report('reporting', res, errs, SUB) ? 1 : 0;

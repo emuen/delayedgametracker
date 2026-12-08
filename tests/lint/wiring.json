@@ -1,0 +1,139 @@
+{
+ "alerts.js": [
+  "chartspec.js",
+  "chatui.js",
+  "core.js",
+  "delay.js",
+  "drivecard.js",
+  "feed.js",
+  "games.js",
+  "players.js",
+  "playtext.js"
+ ],
+ "chart2d.js": [],
+ "chart3d.js": [],
+ "chartspec.js": [
+  "core.js",
+  "drivecard.js",
+  "feed.js",
+  "playtext.js",
+  "render.js"
+ ],
+ "chat.js": [
+  "core.js",
+  "delay.js",
+  "feed.js"
+ ],
+ "chatui.js": [
+  "alerts.js",
+  "chat.js",
+  "core.js",
+  "delay.js",
+  "feed.js",
+  "games.js",
+  "live.js",
+  "monitor.js",
+  "render.js"
+ ],
+ "core.js": [
+  "alerts.js",
+  "delay.js",
+  "feed.js",
+  "games.js",
+  "live.js",
+  "main.js",
+  "monitor.js",
+  "render.js"
+ ],
+ "delay.js": [
+  "core.js",
+  "feed.js",
+  "games.js"
+ ],
+ "drivecard.js": [
+  "core.js",
+  "feed.js",
+  "render.js"
+ ],
+ "drivecore.js": [],
+ "feed.js": [
+  "core.js",
+  "monitor.js"
+ ],
+ "games.js": [
+  "alerts.js",
+  "chatui.js",
+  "core.js",
+  "delay.js",
+  "feed.js",
+  "live.js",
+  "main.js",
+  "render.js",
+  "teamcard.js"
+ ],
+ "live.js": [
+  "alerts.js",
+  "chartspec.js",
+  "core.js",
+  "delay.js",
+  "feed.js",
+  "render.js"
+ ],
+ "main.js": [
+  "chatui.js",
+  "core.js",
+  "games.js",
+  "live.js",
+  "monitor.js",
+  "render.js",
+  "stats.js"
+ ],
+ "monitor.js": [],
+ "players.js": [
+  "core.js",
+  "monitor.js"
+ ],
+ "playtext.js": [
+  "feed.js"
+ ],
+ "pregame.js": [
+  "alerts.js",
+  "core.js",
+  "delay.js",
+  "feed.js",
+  "games.js",
+  "monitor.js",
+  "players.js",
+  "render.js",
+  "stats.js",
+  "teamcard.js"
+ ],
+ "render.js": [
+  "chartspec.js",
+  "chatui.js",
+  "core.js",
+  "delay.js",
+  "drivecard.js",
+  "feed.js",
+  "games.js",
+  "live.js",
+  "players.js",
+  "pregame.js",
+  "stats.js",
+  "teamcard.js"
+ ],
+ "stats.js": [
+  "core.js",
+  "delay.js",
+  "feed.js",
+  "teamcard.js"
+ ],
+ "teamcard.js": [
+  "alerts.js",
+  "core.js",
+  "feed.js",
+  "games.js",
+  "players.js",
+  "render.js"
+ ]
+}

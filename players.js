@@ -6,6 +6,7 @@
    Players.byId(espnId)         the player with this ESPN athlete id, or null
    Players.find(name, teams)    by "D.Achane" / "De'Von Achane", limited to a team code or list (["MIA","NYJ"]); null if unknown or ambiguous
    Players.warm(teams)          preload the active players' headshots (skill players first) for team codes (["LAR","SEA"]), once per team, a few at a time
+   Players.team(code)           a team's active players (the team card roster), [] until loaded
    Players.preload(names,teams) preload just these players' headshots (the faces a score is about to show)
    Players.imgOf(espnId)        a shared, CORS-enabled Image for drawing in the chart (starts loading if needed), or null
    Players.onChange(fn)         fn() runs (debounced) when the data or a photo arrives, so pictures can be redrawn
@@ -132,9 +133,11 @@ var Players=(function(){
         .sort(function(a,b){return rank(a)-rank(b)}).forEach(want);   /* both teams together, most likely to be named first */
       pump()});
   }
+  /* A team's active players (team card roster), or [] until the file has loaded. */
+  function team(ab){return D?Object.keys(D).map(function(id){return D[id]}).filter(function(p){return p.team===ab&&(!p.st||p.st==="ACT")}):[]}
   function preload(names,teams){
     ready(function(){var front=[];[].concat(names||[]).forEach(function(n){var p=find(n,teams),u=url(p);if(u){seen[u]=1;front.push(u)}});
       queue=front.concat(queue.filter(function(u){return front.indexOf(u)<0}));pump()});   /* these jump the queue */
   }
-  return {ready:ready,byId:byId,find:find,face:face,url:url,warm:warm,preload:preload,imgOf:imgOf,onChange:onChange,ver:function(){return VER}};
+  return {ready:ready,byId:byId,team:team,find:find,face:face,url:url,warm:warm,preload:preload,imgOf:imgOf,onChange:onChange,ver:function(){return VER}};
 })();

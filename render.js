@@ -35,14 +35,15 @@ function render(){
   var over=S.state==="post"&&allShown&&Delay.finalSafe(S.pick);
   var L=viewCache("drive",j,shownKey,function(){return latestDrive(j,T,V)});
   $("awayAb").textContent=T.away?T.away.ab:"AWAY"; $("homeAb").textContent=T.home?T.home.ab:"HOME";
+  teamTap($("awayAb"),T.away&&T.away.ab); teamTap($("homeAb"),T.home&&T.home.ab);
   var TCh=badgeColors(j,T);
   ["away","home"].forEach(function(k){
     var el=$(k+"Ab"), c=T[k]&&TCh[T[k].id], edge=!!(c&&c.edge);
     if(!c&&T[k]){   /* no readable colour: the team's own colour, with a light edge */
       var cc=(hdrComp(j).competitors||[]).filter(function(x){return x.homeAway===k})[0], col=cc&&cc.team&&cc.team.color;
-      if(col){c={bg:"#"+String(col).replace("#",""),ink:"#fff"};edge=true}
+      if(col){c={bg:"#"+String(col).replace("#",""),ink:DriveCore.role("team-ink-light")};edge=true}
     }
-    el.style.boxShadow=edge?"inset 0 0 0 1px rgba(255,255,255,.4)":"";
+    el.style.boxShadow=edge?"inset 0 0 0 1px var(--team-edge)":"";
     if(c){el.style.setProperty("--tc",c.bg);el.style.setProperty("--tci",c.ink)}
     else{el.style.removeProperty("--tc");el.style.removeProperty("--tci")}
   });
@@ -99,6 +100,12 @@ function viewCache(name,j,key,make){
   return v;
 }
 function isDark(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)}
+/* Makes a team badge open the team card (teamcard.js): the same data-team attributes TeamCard.attr writes. */
+function teamTap(el,ab){
+  if(!el||typeof TeamCard==="undefined")return;
+  if(ab&&TeamCard.idOf(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",(NAMES[ab]||ab)+": schedule and roster")}
+  else{el.removeAttribute("data-team");el.removeAttribute("role");el.removeAttribute("tabindex");el.removeAttribute("aria-label")}
+}
 /* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
 function badgeColors(j,T){return viewCache("badges",j,isDark(),function(){return teamColors(j,T,true)})}
 
@@ -120,23 +127,30 @@ function renderDrives(j,T,V,L){
     var desc=done?((allShown&&d.description)||nReal+" play"+(nReal===1?"":"s")):nReal+" play"+(nReal===1?"":"s")+" so far";
     var start=d.start||{}, sc=done&&dst.scored, sClock=clockText(start);
     var startTx=(start.text?"From "+start.text:"")+(sClock.q?" · "+sClock.q+" "+sClock.clk:"");
-    var userOpen=S.openState[d.id], open=userOpen===undefined?d.id===latestId:userOpen;
-    var tc=TC[String((d.team||{}).id)], style=tc?' style="--tc:'+tc.bg+';--tci:'+tc.ink+(tc.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':'';
+    var tc=TC[String((d.team||{}).id)], style=tc?' style="--tc:'+tc.bg+';--tci:'+tc.ink+(tc.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':'';
     var q=((d.start||{}).period||{}).number||((vis[0]||{}).period||{}).number||0;
-    var items=vis.slice().reverse().map(function(p){
-      var c=clockText(p), dd=((p.start||{}).down>0&&!isNonPlay(p))?((p.start||{}).shortDownDistanceText||""):"", yd="";
-      var ty=((p.type||{}).text||"");
-      var btn=p.id===syncId?'<button class="tvsync" data-sync="'+esc(p.id)+'">Just happened on TV</button>':'';
-      return '<li class="'+(p.scoringPlay?"spt":"")+(isNonPlay(p)?" np":"")+'"><div class="pc"><b>'+esc(c.q+" "+c.clk)+'</b>'+esc(dd)+'</div><div class="tx">'+esc(aliasCodes(cleanText(dropNoise(p.text)))||ty)+'</div>'+yd+btn+'</li>';
-    }).join("");
-    html.push({q:q,h:'<details class="drive'+(sc?" sc":"")+'" data-k="'+esc(d.id)+'"'+style+(open?" open":"")+'><summary><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":""):" live")+'">'+esc(res)+'</span></summary><ol class="plays">'+items+'</ol></details>'});
+    /* One row per drive (owner's choice, Dec 2026): the chart is where a drive is read, so a row only
+       picks which drive the chart shows. The row in the chart is marked. */
+    var on=!!(L&&L.d&&L.d.id===d.id);
+    html.push({q:q,h:'<button class="drive'+(sc?" sc":"")+(on?" on":"")+'" data-k="'+esc(d.id)+'"'+(on?' aria-current="true"':'')+style+'><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":""):" live")+'">'+esc(res)+'</span></button>'});
   });
-  var box=$("drives");
+  /* "Just happened on TV" for the newest play, under the card (it used to sit in the play list). */
+  var sync=syncId?'<div class="syncrow"><button class="tvsync" data-sync="'+esc(syncId)+'">Just happened on TV</button></div>':"";
+  /* Looking at an earlier drive: the chart stays on it (no live animation) until Back to live. */
+  var back=S.chartDrive&&L&&L.d&&L.d.id!==latestId?'<div class="tolive"><span>Earlier drive</span><button class="tolive-b" data-live>Back to live drive</button></div>':"";
+  var box=$("drives"), cc=$("chatCard"), inChat=!!(cc&&window.ChatUI&&ChatUI.hostsCard());
+  if(cc)cc.innerHTML="";
+  /* Before kickoff: one page (no Drives/Stats tabs), the game info below it. */
+  var pg=!html.length&&S.state==="pre"&&window.Pregame?Pregame.html(j,T):"";
+  box.closest("main").classList.toggle("pregame",!!pg);
+  if(pg){box.innerHTML=pg;return}
   if(!html.length){box.innerHTML='<div class="empty">'+(S.state==="pre"?"Kickoff soon. Start DAZN at kickoff, then match the first play using the delay buttons above.":"Holding plays back by "+fmtDelay(S.delay)+". The first one shows up when your stream reaches it.")+'</div>';return}
   var list=[], lastQ=null;
   html.reverse().forEach(function(x){if(x.q!==lastQ&&x.q){list.push('<h4 class="qhead">'+esc(qLabel(x.q))+'</h4>');lastQ=x.q}list.push(x.h)});
-  box.innerHTML=(L?fieldChart(L):"")+list.join("");
-  var cardEl=box.querySelector(".dcard");
+  /* With the chat open on a phone, the current drive card sits at the top of the chat sheet (chatui.js). */
+  if(inChat){box.innerHTML=sync+list.join("");cc.innerHTML=L?back+fieldChart(L):""}
+  else box.innerHTML=(L?back+fieldChart(L)+sync:sync)+list.join("");
+  var cardEl=(inChat?cc:box).querySelector(".dcard");
   if(cardEl&&S.spec3d)DriveCard.bind(cardEl,S.spec3d,{onBusy:function(on,card){
     if(on){if(S.live)endLive();S.replay=card}
     else{if(S.replay===card)S.replay=null;S.keys.drives=null;render()}}});

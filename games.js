@@ -2,7 +2,7 @@
 "use strict";
 /* ---------- game list (landing page) ----------
    Scores stay hidden unless you switch them on, so the list can't spoil a game. */
-var LS={cal:null, flat:[], cur:null, sel:null, data:null, timer:null, err:"", scores:load("db_scores",false)};
+var LS={cal:null, flat:[], cur:null, sel:null, data:null, timer:null, err:"", scores:load("db_scores",false), hist:null, histKey:null};
 var LIST_POLL_MS={error:15000,live:30000,other:120000};   /* the week's scoreboard is read again after this long */
 var LIST_KEEP_EXTRA_MS=2*60*1000;   /* saved scoreboards are kept this much longer than the delay */
 var LIST_REFRESH_MS=5000;           /* while scores show (or a Final waits), the list is redrawn this often */
@@ -63,7 +63,7 @@ function teamStyle(t,avoid){
   return c?{css:' style="--tc:rgb('+c.join(",")+');--tci:'+inkOn(c)+'"',rgb:c}:{css:"",rgb:null};
 }
 /* The colour mark of a team chip in the teams sheets. */
-function teamTc(ab){var c=teamStyle({team:{abbreviation:ab}}).rgb;return "--tc:"+(c?"rgb("+c.join(",")+")":"var(--line)")}
+function teamTc(ab){var c=teamStyle({team:{abbreviation:ab}}).rgb;return "--tc:"+(c?"rgb("+c.join(",")+")":"var(--page-line)")}
 /* Win-loss record. With the score hidden (hide), a finished game (st: ESPN's state) shows the records
    from before kickoff, so the updated record can't give the result away. Until the game ended at least
    one delay ago (safe), no record at all: ESPN may or may not have counted the result yet. Pure. */
@@ -79,6 +79,50 @@ function recordOf(t,opp,st,hide,safe){
   }
   if(n.length>2&&!n[2])n=n.slice(0,2);
   return n.join("-");
+}
+/* Teams on a bye this week (ESPN's week.teamsOnBye), with the record each took into the week: read from
+   the week before's scoreboard (cached per week), the same way the list reads records, so a game that
+   hasn't ended at least one delay ago (finalOk) gives no record. Pure apart from finalOk. */
+function byeRecords(prev,abs,finalOk){
+  var out={};
+  ((prev&&prev.events)||[]).forEach(function(e){
+    var cs=evComp(e).competitors||[];
+    cs.forEach(function(t){
+      var ab=t&&t.team&&t.team.abbreviation; if(!ab||abs.indexOf(ab)<0)return;
+      var opp=cs.filter(function(o){return o!==t})[0], st=evOff(e)?"pre":evState(e), safe=!!finalOk(e);
+      var r=recordOf(t,opp,st,st==="post"&&!safe,safe); if(r)out[ab]=r;
+    });
+  });
+  return out;
+}
+var BYE={sb:{},busy:{},fail:{}};
+var BYE_RETRY_MS=60000;   /* a failed fetch of the week before waits this long before the next try */
+function byeTeams(sb){return (((sb&&sb.week)||{}).teamsOnBye||[]).filter(function(t){return t&&t.abbreviation})}
+/* The records for week w's bye teams: from the cache, or null while the week before's scoreboard loads
+   (the list redraws when it arrives). No week before in the calendar: no records. */
+function byeRecs(w,teams){
+  /* The week before's scoreboard is kept; the records are worked out on every draw, so a game that reaches its
+     end one delay later gets its record without a reload. A failed fetch waits BYE_RETRY_MS before trying again. */
+  var k=wkKey(w), i=weekIndex(w), p=i>0?LS.flat[i-1]:null, abs=teams.map(function(t){return t.abbreviation}), now=Date.now();
+  if(!p)return {};
+  if(BYE.sb[k])return byeRecords(BYE.sb[k],abs,function(e){return lsFinalOk(e,now)});
+  if(!BYE.busy[k]&&!(now-(BYE.fail[k]||0)<BYE_RETRY_MS)){
+    BYE.busy[k]=1;
+    getJSON(API+"/scoreboard?dates="+p.year+"&seasontype="+p.type+"&week="+p.week).then(function(sb){BYE.sb[k]=sb;delete BYE.fail[k]},function(){BYE.fail[k]=Date.now()})
+      .then(function(){delete BYE.busy[k];if(S.view==="list"&&BYE.sb[k])renderList()});
+  }
+  return null;
+}
+/* The "Bye week" card at the bottom of the list: one line per team (logo, name, record); a tap opens its team card. */
+function byeBlock(w,sb){
+  var teams=byeTeams(sb); if(!teams.length)return "";
+  var recs=byeRecs(w,teams)||{};
+  teams=teams.slice().sort(function(a,b){return String(a.displayName||a.abbreviation).localeCompare(String(b.displayName||b.abbreviation))});
+  return '<h2 class="day">Bye week</h2><div class="game bye"><div class="teams">'+teams.map(function(tm){
+    var ab=tm.abbreviation, nm=tm.name||tm.shortDisplayName||tm.displayName||ab, rec=recs[ab]||"";
+    return '<div class="tr"'+TeamCard.attr(ab)+'>'+teamMark(tm,ab,teamStyle({team:tm}).css)+
+      '<span class="nm">'+esc(nm)+(isFavAb(ab)?'<span class="star" aria-label="Favourite">★</span>':'')+(rec?'<small>'+esc(rec)+'</small>':'')+'</span><span class="sc"></span></div>';
+  }).join("")+'</div></div>';
 }
 var NAMES={ARI:"Arizona Cardinals",ATL:"Atlanta Falcons",BAL:"Baltimore Ravens",BUF:"Buffalo Bills",CAR:"Carolina Panthers",CHI:"Chicago Bears",CIN:"Cincinnati Bengals",CLE:"Cleveland Browns",DAL:"Dallas Cowboys",DEN:"Denver Broncos",DET:"Detroit Lions",GB:"Green Bay Packers",HOU:"Houston Texans",IND:"Indianapolis Colts",JAX:"Jacksonville Jaguars",KC:"Kansas City Chiefs",LV:"Las Vegas Raiders",LAC:"Los Angeles Chargers",LAR:"Los Angeles Rams",MIA:"Miami Dolphins",MIN:"Minnesota Vikings",NE:"New England Patriots",NO:"New Orleans Saints",NYG:"New York Giants",NYJ:"New York Jets",PHI:"Philadelphia Eagles",PIT:"Pittsburgh Steelers",SF:"San Francisco 49ers",SEA:"Seattle Seahawks",TB:"Tampa Bay Buccaneers",TEN:"Tennessee Titans",WSH:"Washington Commanders"};
 /* ---------- settings sheet ----------
@@ -293,6 +337,7 @@ function renderList(){
     html.push('<h2 class="day">'+esc(label)+'</h2>'+byDay[k].map(row).join(""));
   });
   if(done.length)html.push('<h2 class="day">Finished</h2>'+done.map(row).join(""));
+  html.push(byeBlock(w,sb));
   var out=html.join(""); if(out!==LS.html||!box.firstChild){LS.html=out;box.innerHTML=out}
 }
 /* Delayed scores mature over time: refresh the list quietly while it shows scores, or while a
@@ -392,12 +437,12 @@ function route(){
     S.view="game"; clearTimeout(LS.timer);
     $("listView").hidden=true; $("gameView").hidden=false;
     $("back").setAttribute("href","#"+listHash);
-    if(S.pick!==m[1]){if(S.replay)stopReplay();if(S.live)endLive();S.pick=m[1];S.statTab="team";S.sum=null;S.keys={};tab("drives");dongReset()}   /* switching games: the old game's animation ends */
+    if(S.pick!==m[1]){if(S.replay)stopReplay();if(S.live)endLive();S.pick=m[1];S.statTab="team";S.sum=null;S.keys={};tab("drives");dongReset();ChatUI.reset()}   /* switching games: the old game's animation ends */
     if(SIM)simBar();
     window.scrollTo(0,0); render(); poll(); dongPollLive();
     return;
   }
-  S.view="list"; clearTimeout(timer); if(S.replay)stopReplay(); if(S.live)endLive(); dongReset(); dongClose(); dockRender();
+  S.view="list"; clearTimeout(timer); if(S.replay)stopReplay(); if(S.live)endLive(); dongReset(); dongClose(); dockRender(); ChatUI.reset();
   $("gameView").hidden=true; $("listView").hidden=false;
   listHash=h;
   if(LS.hist&&!lsFresh(LS.hist))LS.hist=[];
@@ -428,9 +473,11 @@ function sheet(open){$("sheet").hidden=!open;$("scrim").hidden=!open;if(!open){$
 $("openSettings").onclick=function(){sheet(true)};
 $("openSettings2").onclick=function(){sheet(true)};
 $("sheetDone").onclick=function(){sheet(false)};
-/* Closes the sheet on top: the week picker, Teams, Your teams, then Settings. The scrim (tapped
+/* Closes the sheet on top: the team card, the week picker, Teams, Your teams, then Settings. The scrim (tapped
    outside a sheet) always closes Settings last; Escape only if it is open. */
 function closeTopSheet(fromScrim){
+  if(ChatUI.closeTop(fromScrim))return;
+  if(typeof TeamCard!=="undefined"&&TeamCard.close())return;
   if(!$("weekSheet").hidden)weeksOpen(false);
   else if(!$("teamSheet").hidden)teamsOpen(false);
   else if(!$("favSheet").hidden)favsOpen(false);

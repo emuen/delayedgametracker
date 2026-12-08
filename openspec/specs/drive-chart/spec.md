@@ -28,11 +28,11 @@ Every change of possession SHALL get the same look: a red mark, the recovering t
 - **THEN** a red mark and a red banner name the interception, drawn in the intercepting team's colour
 
 ### Requirement: Defensive scores in the scoring team's colour
-A defensive or special teams score SHALL be drawn in the scoring team's colour. A safety is a defensive score: its chip and banner are in the defence's colour. Checked by: visual check.
+A defensive or special teams score SHALL show its banner (TOUCHDOWN, SAFETY ...) in the scoring team's colour. Chips are plain (see "Plain chips"); a safety's banner is in the defence's colour. Checked by: visual check.
 
 #### Scenario: Pick six
 - **WHEN** an interception is returned for a touchdown
-- **THEN** the return is drawn in the defence's team colour
+- **THEN** the banner is in the defence's team colour and the chip is plain
 
 #### Scenario: Safety
 - **WHEN** the offence is tackled in its own end zone
@@ -55,3 +55,10 @@ The chart SHALL be drawn in 3D, and fall back automatically to a flat drawing on
 #### Scenario: 3D drops out mid-game
 - **WHEN** the phone loses the 3D drawing
 - **THEN** the flat chart is shown instead of a black picture
+
+### Requirement: Plain chips
+Chips on the drive chart SHALL never use a team colour or a white ring; team colours belong to the banners. A big play (20+ yards) and a touchdown get a chip 1.4 times bigger from the start, with no grow-in (owner's choice, 6 Dec 2026). Checked by: visual check, unit check.
+
+#### Scenario: A 35-yard catch
+- **WHEN** a pass gains 35 yards
+- **THEN** its chip is plain and 1.4 times the normal size

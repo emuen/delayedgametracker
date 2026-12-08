@@ -6,6 +6,12 @@
    Each test loads the files fresh into their own sandbox, with the page's state S stood in. */
 const test = require('node:test'), assert = require('node:assert/strict');
 const vm = require('vm'), fs = require('fs'), path = require('path');
+/* The sabotage drill (scripts/drill.sh) plants one bug at a time and names it in this variable; every
+   sandbox below gets it, so the page files can switch the planted bug on. Normal runs are unaffected. */
+if (process.env.__STRYKER_ACTIVE_MUTANT__) {
+  const make = vm.createContext;
+  vm.createContext = ctx => { ctx.process = { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } }; return make(ctx); };
+}
 const sub = (process.argv.slice(2).find(a => /^(beta|lab)$/.test(a)) || '');
 const DIR = path.join(__dirname, '..', sub);
 
@@ -19,7 +25,7 @@ function page(state) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['feed.js', 'delay.js', 'playtext.js']) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['feed.js', 'delay.js', 'playtext.js', 'chat.js']) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 const sec = 1000, T0 = Date.parse('2026-11-29T18:00:00Z');
@@ -304,3 +310,359 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
   assert.equal(wc(shape.checkSummary({ drives: { previous: [] } }))[1], true, 'no plays yet: not judged');
   assert.equal(shape.checkBoard({ events: [] }).every(r => r[1]), true, 'no games this week: not judged');
 });
+
+/* ---------- GameDay chat (chat.js): the delay rule for messages ---------- */
+{
+  const { Chat } = page({});
+  const D = 60 * sec, me = 'u-me', m = (gt, uid = 'u-friend', id = 'm' + gt) => ({ id, uid, name: 'Tom', text: 'hi', gt });
+
+  test('Chat.stampFor: the live moment the sender sees is server time minus their delay', () => {
+    assert.equal(Chat.stampFor(T0, 10 * sec), T0 - 10 * sec);
+    assert.equal(Chat.stampFor(T0, 0), T0, 'delay 0: the live moment is now');
+  });
+  test('Chat.dueAt: gt plus the reader\'s delay; never for a message without a usable gt', () => {
+    assert.equal(Chat.dueAt(T0, D), T0 + D);
+    assert.equal(Chat.dueAt(undefined, D), Infinity);
+    assert.equal(Chat.dueAt(NaN, D), Infinity);
+    assert.equal(Chat.dueAt('5', D), Infinity);
+  });
+  test('Chat.isDue: normal case, a held message and a due one', () => {
+    const msg = m(T0);
+    assert.equal(Chat.isDue(msg, T0 + 30 * sec, D, me), false, 'sent at gt, reader needs a full delay');
+    assert.equal(Chat.isDue(msg, T0 + 70 * sec, D, me), true);
+  });
+  test('Chat.isDue: exactly at the boundary, and 1 ms either side', () => {
+    const msg = m(T0);
+    assert.equal(Chat.isDue(msg, T0 + D - 1, D, me), false);
+    assert.equal(Chat.isDue(msg, T0 + D, D, me), true);
+    assert.equal(Chat.isDue(msg, T0 + D + 1, D, me), true);
+  });
+  test('Chat.isDue: a reader ahead of the sender (smaller delay) sees it at once', () => {
+    const sent = T0, gt = Chat.stampFor(sent, 90 * sec);        /* sender 90 s behind live */
+    assert.equal(Chat.isDue({ uid: 'x', gt }, sent, 60 * sec, me), true);
+    const tom = Chat.stampFor(sent, 10 * sec);                  /* sender only 10 s behind: reader (60 s) waits 50 s */
+    assert.equal(Chat.isDue({ uid: 'x', gt: tom }, sent + 49 * sec, 60 * sec, me), false);
+    assert.equal(Chat.isDue({ uid: 'x', gt: tom }, sent + 50 * sec, 60 * sec, me), true);
+  });
+  test('Chat.isDue: your own message shows at once, even with no gt', () => {
+    assert.equal(Chat.isDue(m(T0 + 1e6, me), T0, D, me), true);
+    assert.equal(Chat.isDue({ uid: me, text: 'x' }, T0, D, me), true);
+  });
+  test('Chat.isDue: a message from someone else with no gt (or an empty message) never shows', () => {
+    assert.equal(Chat.isDue({ uid: 'x', text: 'x' }, T0 + 1e9, D, me), false);
+    assert.equal(Chat.isDue({ uid: 'x', gt: null }, T0 + 1e9, D, me), false);
+    assert.equal(Chat.isDue(null, T0, D, me), false);
+  });
+  test('Chat.isDue: delay 0 shows a message stamped now at once', () => {
+    assert.equal(Chat.isDue(m(T0), T0, 0, me), true);
+    assert.equal(Chat.isDue(m(T0 + 1), T0, 0, me), false);
+  });
+  test('Chat.pick: returns what has become due, in the order it reaches you, and holds the rest', () => {
+    const list = [m(T0 + 50 * sec, 'x', 'c'), m(T0, 'x', 'a'), m(T0 + 20 * sec, 'x', 'b'), m(T0 + 200 * sec, 'x', 'late')];
+    assert.deepEqual(plain(Chat.pick(list, T0 + D + 60 * sec, D, me, {}).map(x => x.id)), ['a', 'b', 'c']);
+  });
+  test('Chat.pick: a message is only returned once, at the bottom when it becomes due (never slotted into history)', () => {
+    const shown = {}, a = m(T0 + 30 * sec, 'x', 'a'), late = m(T0, 'x', 'late');   /* late: older game moment, arrives after a */
+    assert.deepEqual(plain(Chat.pick([a], T0 + 90 * sec, D, me, shown).map(x => x.id)), ['a']);
+    assert.deepEqual(plain(Chat.pick([a, late], T0 + 90 * sec, D, me, shown).map(x => x.id)), ['late'], 'older gt, but it is new: it goes below');
+    assert.deepEqual(plain(Chat.pick([a, late], T0 + 200 * sec, D, me, shown).map(x => x.id)), [], 'nothing twice');
+  });
+  test('Chat.pick: order = due order; ties by game moment, then ts, then id', () => {
+    const a = { id: 'a', uid: 'x', gt: T0 + 10 * sec, ts: 5 }, b = { id: 'b', uid: 'x', gt: T0 + 10 * sec, ts: 3 }, c = { id: 'c', uid: 'x', gt: T0 + 10 * sec, ts: 3 }, d = { id: 'd', uid: 'x', gt: T0 + 5 * sec, ts: 9 };
+    assert.deepEqual(plain(Chat.pick([a, b, c, d], T0 + 400 * sec, D, me, {}).map(x => x.id)), ['d', 'b', 'c', 'a']);
+  });
+  test('Chat.pick: your own message is returned at once, whatever its gt, and sorts by when you sent it', () => {
+    const own = { id: 'o', uid: me, gt: T0 + 1e6, ts: T0 + 5 * sec }, other = m(T0 - 10 * sec, 'x', 'p');   /* other due at T0 + 50 s */
+    assert.deepEqual(plain(Chat.pick([other, own], T0 + 5 * sec, D, me, {}).map(x => x.id)), ['o']);
+    assert.deepEqual(plain(Chat.pick([other, own], T0 + 70 * sec, D, me, {}).map(x => x.id)), ['o', 'p']);
+  });
+  test('Chat.pick: delay changed mid-game: shown messages stay shown, new ones follow the new delay', () => {
+    const shown = {}, a = m(T0, 'x', 'a'), b = m(T0 + 20 * sec, 'x', 'b'), now = T0 + 70 * sec;
+    assert.deepEqual(plain(Chat.pick([a, b], now, 30 * sec, me, shown).map(x => x.id)), ['a', 'b']);
+    assert.deepEqual(plain(Chat.pick([a, b], now, 90 * sec, me, shown).map(x => x.id)), [], 'raised to 90 s: nothing returned again, nothing taken away');
+    assert.ok(shown.a && shown.b);
+    const c = m(T0 + 60 * sec, 'x', 'c');                         /* new one: due at gt + 90 s, not at gt + 30 s */
+    assert.deepEqual(plain(Chat.pick([a, b, c], now + 40 * sec, 90 * sec, me, shown).map(x => x.id)), []);
+    assert.deepEqual(plain(Chat.pick([a, b, c], now + 80 * sec, 90 * sec, me, shown).map(x => x.id)), ['c']);
+    assert.deepEqual(plain(Chat.pick([a, b], now, 60 * sec, me, {}).map(x => x.id)), ['a'], 'a page that never showed them follows the new delay');
+    assert.deepEqual(plain(Chat.pick([a, b], now, 20 * sec, me, {}).map(x => x.id)), ['a', 'b'], 'lowered: more show');
+  });
+  test('Chat.needsTag: only when the sender was reacting to a play before the newest one you have seen', () => {
+    assert.equal(Chat.needsTag(T0 - 1, T0), true, 'before the snap');
+    assert.equal(Chat.needsTag(T0, T0), false, 'exactly at the snap: the same play');
+    assert.equal(Chat.needsTag(T0 + 1, T0), false, 'after the snap');
+    assert.equal(Chat.needsTag(T0 - 1, null), false, 'no plays (pregame)');
+    assert.equal(Chat.needsTag(undefined, T0), false, 'no game moment');
+    assert.equal(Chat.needsTag(NaN, T0), false);
+  });
+  test('Chat.playAt: the play the sender was watching at gt (the newest at or before it)', () => {
+    const pl = [{ t: T0, n: 1 }, { t: T0 + 30 * sec, n: 2 }, { t: T0 + 60 * sec, n: 3 }];
+    assert.equal(Chat.playAt(pl, T0 + 45 * sec).n, 2);
+    assert.equal(Chat.playAt(pl, T0 + 30 * sec).n, 2, 'exactly at a snap');
+    assert.equal(Chat.playAt(pl, T0 + 30 * sec - 1).n, 1);
+    assert.equal(Chat.playAt(pl, T0 - 1), null, 'before the first play');
+    assert.equal(Chat.playAt([], T0), null);
+    assert.equal(Chat.playAt(pl, undefined), null);
+  });
+  test('Chat.phase: before opening, open, and closed one hour after the end', () => {
+    const op = T0, end = T0 + 3 * 3600e3, h = 3600e3;
+    assert.equal(Chat.phase(op - 1, op, null), 'before');
+    assert.equal(Chat.phase(op, op, null), 'open');
+    assert.equal(Chat.phase(end + h - 1, op, end), 'open');
+    assert.equal(Chat.phase(end + h, op, end), 'closed');
+    assert.equal(Chat.phase(end + h + 1, op, end), 'closed');
+    assert.equal(Chat.phase(op - 1e6, null, null), 'open', 'no opening time known');
+  });
+  test('Chat.opensAt: 20 minutes before kickoff; none without a kickoff time', () => {
+    assert.equal(Chat.opensAt(T0), T0 - 20 * 60e3);
+    assert.equal(Chat.opensAt(null), null);
+    assert.equal(Chat.opensAt(NaN), null);
+  });
+  test('Chat.cleanName / cleanText: trimmed, 2 to 20 and 1 to 300 characters', () => {
+    assert.equal(Chat.cleanName('  Mads  '), 'Mads');
+    assert.equal(Chat.cleanName('M'), null);
+    assert.equal(Chat.cleanName('Mo'), 'Mo');
+    assert.equal(Chat.cleanName('x'.repeat(20)), 'x'.repeat(20));
+    assert.equal(Chat.cleanName('x'.repeat(21)), null);
+    assert.equal(Chat.cleanName('   '), null);
+    assert.equal(Chat.cleanName(null), null);
+    assert.equal(Chat.cleanText('  hi  '), 'hi');
+    assert.equal(Chat.cleanText('x'.repeat(300)).length, 300);
+    assert.equal(Chat.cleanText('x'.repeat(301)), null);
+    assert.equal(Chat.cleanText('   '), null);
+  });
+  test('Chat.canSend: slow mode, one message a second', () => {
+    assert.equal(Chat.canSend(0, T0), true);
+    assert.equal(Chat.canSend(undefined, T0), true);
+    assert.equal(Chat.canSend(T0, T0 + 999), false);
+    assert.equal(Chat.canSend(T0, T0 + 1000), true);
+    assert.equal(Chat.canSend(T0, T0 + 1001), true);
+  });
+  test('Chat.colorOf: the same person always gets the same colour, within the palette', () => {
+    assert.equal(Chat.colorOf('abc'), Chat.colorOf('abc'));
+    for (const k of ['a', 'bb', 'uid-123', '', null]) { const c = Chat.colorOf(k); assert.ok(c >= 0 && c < 8 && Number.isInteger(c)); }
+    assert.ok(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(Chat.colorOf)).size > 3, 'spread over several colours');
+  });
+  test('Chat.mentions: @name, any case, not inside a longer name', () => {
+    assert.equal(Chat.mentions('hey @Mads look', 'Mads'), true);
+    assert.equal(Chat.mentions('@mads!', 'Mads'), true);
+    assert.equal(Chat.mentions('hey @Madsen look', 'Mads'), false);
+    assert.equal(Chat.mentions('mail a@Mads', 'Mads'), false);
+    assert.equal(Chat.mentions('no mention', 'Mads'), false);
+    assert.equal(Chat.mentions('@Mads K', 'Mads K'), true);
+    assert.equal(Chat.mentions('', 'Mads'), false);
+    assert.equal(Chat.mentions('@Mads', ''), false);
+  });
+  test('Chat.suggest: names of people here that start with what follows the @', () => {
+    assert.deepEqual(plain(Chat.suggest('hi @ma', ['Mads', 'Mia', 'Tom'])), { at: 3, list: ['Mads'] });
+    assert.deepEqual(plain(Chat.suggest('@', ['Mads', 'Tom'])), { at: 0, list: ['Mads', 'Tom'] });
+    assert.equal(Chat.suggest('hi @zz', ['Mads']), null);
+    assert.equal(Chat.suggest('hi there', ['Mads']), null);
+    assert.equal(Chat.suggest('hi @ma and', ['Mads']), null, 'the @ must be the last word');
+  });
+  test('Chat.sysLines: join and rename show; a leave shows once 30 s old; leave + join within 30 s show nothing', () => {
+    const e = (id, type, at, uid = 'u1') => ({ id, type, uid, name: 'Tom', at });
+    const ids = (evs, now) => plain(Chat.sysLines(evs, now).map(x => x.id));
+    assert.deepEqual(ids([e('j', 'join', T0)], T0), ['j']);
+    assert.deepEqual(ids([e('r', 'rename', T0)], T0), ['r']);
+    assert.deepEqual(ids([e('l', 'leave', T0)], T0 + 29999), [], 'a leave is held until it is sure');
+    assert.deepEqual(ids([e('l', 'leave', T0)], T0 + 30000), ['l']);
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 29999)], T0 + 1e6), [], 'back within 30 s');
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 30000)], T0 + 1e6), [], 'exactly 30 s still counts as flapping');
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 30001)], T0 + 1e6), ['l', 'j'], 'back after 30.001 s');
+    assert.deepEqual(ids([e('l', 'leave', T0), e('j', 'join', T0 + 5000, 'u2')], T0 + 1e6), ['l', 'j'], 'someone else joining is not a rejoin');
+    assert.deepEqual(ids([], T0), []);
+  });
+  test('Chat.lineText: the small grey lines', () => {
+    assert.equal(Chat.lineText({ type: 'join', name: 'Mads' }), 'Mads joined the chat');
+    assert.equal(Chat.lineText({ type: 'leave', name: 'Mads' }), 'Mads left the chat');
+    assert.equal(Chat.lineText({ type: 'rename', name: 'Madsen', old: 'Mads' }), 'Mads is now Madsen');
+  });
+
+  /* ---------- the demo friends' replies ---------- */
+  const ctxT = { friends: ['TV-Tom', 'Laggy-Lise'], teams: [{ ab: 'TEN', nm: 'Titans', loc: 'Tennessee' }, { ab: 'JAX', nm: 'Jaguars', loc: 'Jacksonville' }], players: ['Allen', 'Pickens'] };
+  const topics = t => plain(Chat.matchTopics(t, ctxT));
+  test('Chat.readyAt: a friend reads a message at its game moment plus their own delay, never before it was sent', () => {
+    const msg = { gt: T0, ts: T0 + 70 * sec };                               /* sender 70 s behind, sent at T0+70 s */
+    assert.equal(Chat.readyAt(msg, 10 * sec), T0 + 70 * sec, 'friend ahead of the sender: at once (when it was sent)');
+    assert.equal(Chat.readyAt(msg, 90 * sec), T0 + 90 * sec, 'friend further behind waits for their stream');
+    assert.equal(Chat.readyAt(msg, 70 * sec), T0 + 70 * sec, 'exactly at the boundary');
+    assert.equal(Chat.readyAt({ gt: T0, ts: T0 + 70 * sec }, 70 * sec + 1), T0 + 70 * sec + 1, '1 ms later than the boundary');
+    assert.equal(Chat.readyAt({ ts: T0 }, 10 * sec), Infinity, 'no gt: never');
+    assert.equal(Chat.readyAt(null, 10 * sec), Infinity);
+  });
+  test('Chat.pauseMs: 2 s up to 6 s, longer for longer replies', () => {
+    assert.equal(Chat.pauseMs(''), 2000);
+    assert.ok(Chat.pauseMs('x'.repeat(10)) < Chat.pauseMs('x'.repeat(30)));
+    assert.equal(Chat.pauseMs('x'.repeat(500)), 6000);
+  });
+  test('Chat.canReply: one reply per 20 s per friend unless mentioned (boundary)', () => {
+    assert.equal(Chat.canReply(undefined, T0, false), true);
+    assert.equal(Chat.canReply(T0, T0 + 19999, false), false);
+    assert.equal(Chat.canReply(T0, T0 + 20000, false), true);
+    assert.equal(Chat.canReply(T0, T0 + 20001, false), true);
+    assert.equal(Chat.canReply(T0, T0 + 1, true), true, '@mentioned: always');
+  });
+  test('Chat.matchTopics: mentions, questions, greetings, teams, players and keywords', () => {
+    assert.deepEqual(topics('@TV-Tom what a play?'), ['mention:TV-Tom', 'question']);
+    assert.ok(topics('hey tom').includes('mention:TV-Tom') && topics('hey tom').includes('greet'), 'a plain first name counts');
+    assert.ok(topics('Lise, did you see that').includes('mention:Laggy-Lise'));
+    assert.deepEqual(topics('Titans are cooking'), ['team:TEN']);
+    assert.deepEqual(topics('JAX defense is bad'), ['team:JAX']);
+    assert.deepEqual(topics('Allen is great'), ['player:Allen']);
+    assert.deepEqual(topics('TOUCHDOWN!!'), ['td']);
+    assert.ok(topics('was that a flag? refs!').includes('flag') && topics('was that a flag? refs!').includes('refs') && topics('was that a flag? refs!').includes('question') === false, 'a question must end the message');
+    assert.deepEqual(topics('picked off'), ['pick']);
+    assert.deepEqual(topics('nice punt'), ['punt']);
+    assert.deepEqual(topics('bye all'), ['bye']);
+    assert.deepEqual(topics('haha'), ['lol']);
+    assert.deepEqual(topics('what is the score?'), ['question']);
+    assert.deepEqual(topics('the weather is nice'), [], 'nothing to react to');
+    assert.deepEqual(topics('tent'), [], 'a name inside another word does not count');
+    assert.deepEqual(topics(''), []);
+  });
+  test('Chat.playerNames: surnames from play text', () => {
+    assert.deepEqual(plain(Chat.playerNames(['J.Allen pass to C.Kirk for 12 yards', 'K. Walker III rush', null])), ['Allen', 'Kirk', 'Walker']);
+  });
+  test('Chat.chooseLine: never repeats a line until the group is used up, then none', () => {
+    const used = {}, list = ['a', 'b', 'c'], got = [];
+    for (let i = 0; i < 3; i++) got.push(Chat.chooseLine(list, used, 1));
+    assert.deepEqual(plain(got.slice().sort()), ['a', 'b', 'c']);
+    assert.equal(Chat.chooseLine(list, used, 1), null);
+    assert.equal(Chat.chooseLine(['a', 'b'], {}, 0, k => k === 'b'), 'b', 'a line that cannot be filled is skipped');
+  });
+  test('Chat.replyFor: in character, fills the placeholders, never repeats a line within a game', () => {
+    const used = { tom: {}, lise: {} }, base = k => ({ key: k, me: 'Mads', fav: 'TEN', play: 'that 3rd & 7 play', used: used[k], seed: 0 });
+    assert.ok(/TEN/.test(Chat.replyFor(['team:TEN'], base('tom'))), 'backs their team');
+    assert.ok(/JAX/.test(Chat.replyFor(['team:JAX'], base('lise'))), 'jabs at the other team');
+    const seen = new Set(); let line;
+    while ((line = Chat.replyFor(['td'], base('tom')))) { assert.ok(!seen.has(line), 'repeat: ' + line); seen.add(line); }
+    assert.ok(seen.size >= 3, 'several templates per trigger');
+    assert.equal(Chat.replyFor([], base('lise')), null);
+    assert.equal(Chat.replyFor(['question'], Object.assign(base('lise'), { play: '' })) !== null, true, 'works with no play known (pregame)');
+    const noPlay = []; const u2 = {}; let l2; while ((l2 = Chat.replyFor(['question', 'mention:TV-Tom'], { key: 'tom', me: 'M', play: '', used: u2, seed: 0 }))) noPlay.push(l2);
+    assert.ok(noPlay.every(x => !/\{|that .* play/.test(x)), 'no {play} line without a play');
+  });
+  test('Chat.templates: every line only uses placeholders that exist', () => {
+    for (const k of Object.keys(Chat.templates)) for (const g of Object.keys(Chat.templates[k])) for (const t of Chat.templates[k][g])
+      assert.ok(!(t.replace(/\{(me|team|player|play|other)\}/g, '').match(/[{}]/)), k + '.' + g + ': ' + t);
+    assert.ok(Object.keys(Chat.templates.tom).join() === Object.keys(Chat.templates.lise).join(), 'both friends cover the same triggers');
+  });
+}
+
+/* ---------- pregame league ranks (pregame.js, spec scoreboard-and-game-list) ---------- */
+{
+  const ctx = { console, Date, Math, JSON, localStorage: { getItem() { return null; }, setItem() {} } };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DIR, 'pregame.js'), 'utf8') + '\nthis.Pregame=Pregame;', ctx, { filename: 'pregame.js' });
+  const P = ctx.Pregame;
+  /* ESPN's league table: 32 teams, own and opponent sides; team i scores 30-i a game and allows 10+i. */
+  const DEFS = [{ name: 'passing', names: ['yardsPerGame', 'netPassingYardsPerGame', 'totalPointsPerGame'] }, { name: 'rushing', names: ['rushingYards', 'rushingYardsPerGame'] }];
+  const table = (n = 32, tweak = {}) => ({ categories: DEFS, teams: Array.from({ length: n }, (_, i) => ({ team: { id: String(i + 1) }, categories: [
+    { name: 'passing', splitId: '0', displayName: 'Own Passing', values: [300 + i, 200 + i, tweak[i + 1] != null ? tweak[i + 1] : 30 - i] },
+    { name: 'passing', splitId: '900', displayName: 'Opponent Passing', values: [250 + i, 180 + i, 10 + i] },
+    { name: 'rushing', splitId: '0', displayName: 'Own Rushing', values: [1000, 100 + i] }] })) });
+  const box = (a, h) => ({ teams: [{ team: { id: '1' }, statistics: a }, { team: { id: '5' }, statistics: h }] });
+  const st = (name, v) => ({ name, label: name, displayValue: String(v) });
+
+  test('Pregame.rankTable: reads both sides, needs (nearly) all 32 teams', () => {
+    const t = P.rankTable(table());
+    assert.equal(t['own:passing.totalPointsPerGame']['1'], 30);
+    assert.equal(t['opp:passing.totalPointsPerGame']['5'], 14);
+    assert.equal(P.rankTable(table(29)), null, 'too few teams');
+    assert.ok(P.rankTable(table(30)));
+    assert.equal(P.rankTable(null), null); assert.equal(P.rankTable({}), null);
+  });
+  test('Pregame.rankTx: higher is better, lower for allowed stats, ties shared, ordinals', () => {
+    const col = { a: 30, b: 28, c: 28, d: 10 };
+    assert.equal(P.rankTx(col, 'a', false), '1st');
+    assert.equal(P.rankTx(col, 'b', false), 'T-2nd');
+    assert.equal(P.rankTx(col, 'd', false), '4th');
+    assert.equal(P.rankTx(col, 'd', true), '1st');
+    assert.equal(P.rankTx({ a: 25.04, b: 25.01 }, 'a', false), 'T-1st', 'equal at one decimal');
+    const many = {}; for (let i = 0; i < 32; i++) many['t' + i] = 100 - i;
+    assert.deepEqual(['t0', 't1', 't2', 't3', 't10', 't11', 't12', 't20', 't21', 't22', 't31'].map(k => P.rankTx(many, k, false)),
+      ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '32nd']);
+  });
+  test('Pregame.ranksOf: ranks a stat only when a column matches both teams\' numbers', () => {
+    const t = P.rankTable(table());
+    const r = plain(P.ranksOf(t, box([st('totalPointsPerGame', '30.0'), st('totalPointsPerGameAllowed', '10.0'), st('passingYardsPerGame', '200.0'), st('rushingYardsPerGame', '100.0'), st('yardsPerGame', '300.0')],
+      [st('totalPointsPerGame', '26.0'), st('totalPointsPerGameAllowed', '14.0'), st('passingYardsPerGame', '204.0'), st('rushingYardsPerGame', '104.0'), st('yardsPerGame', '304.0')])));
+    assert.deepEqual(r.totalPointsPerGame, { 1: '1st', 5: '5th' });
+    assert.deepEqual(r.totalPointsPerGameAllowed, { 1: '1st', 5: '5th' }, 'fewest allowed is 1st');
+    assert.deepEqual(r.passingYardsPerGame, { 1: '32nd', 5: '28th' }, 'net passing column matched');
+    assert.deepEqual(r.rushingYardsPerGame, { 1: '32nd', 5: '28th' });
+    assert.deepEqual(r.yardsPerGame, { 1: '32nd', 5: '28th' });
+    const off = plain(P.ranksOf(t, box([st('totalPointsPerGame', '31.0')], [st('totalPointsPerGame', '26.0')])));
+    assert.deepEqual(off, {}, 'numbers that don\'t match the table get no rank');
+    assert.deepEqual(plain(P.ranksOf(t, box([st('turnovers', '1')], [st('turnovers', '2')]))), {}, 'unknown stat');
+    assert.deepEqual(plain(P.ranksOf(null, box([st('totalPointsPerGame', '30')], [st('totalPointsPerGame', '26')]))), {}, 'no table');
+    assert.deepEqual(plain(P.ranksOf(t, { teams: [] })), {});
+  });
+  test('Pregame.ranksShow: only when every team playing this week may show its record', () => {
+    const ev = (st, ab1, ab2, extra) => Object.assign({ id: ab1, date: '2026-11-29T18:00:00Z', competitions: [{ status: { type: { state: st } }, competitors: [{ team: { abbreviation: ab1 } }, { team: { abbreviation: ab2 } }] }] }, extra);
+    const ok = () => true, no = () => false, pref = () => '';
+    assert.equal(P.ranksShow(null, ok, pref), false, 'who is playing not known yet');
+    assert.equal(P.ranksShow([], ok, pref), true);
+    assert.equal(P.ranksShow([ev('pre', 'KC', 'LAR'), ev('post', 'SF', 'SEA')], ok, pref), true);
+    assert.equal(P.ranksShow([ev('pre', 'KC', 'LAR'), ev('in', 'SF', 'SEA')], ok, pref), false, 'a game under way');
+    assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], no, pref), false, 'ended less than a delay ago');
+    assert.equal(P.ranksShow([ev('post', 'SF', 'SEA')], ok, ab => ab === 'SEA' ? 'x' : ''), false, 'a No spoilers team played');
+  });
+  test('Pregame.recordShows: byes, unknown teams and No spoilers fail closed', () => {
+    const ev = (st, ab1, ab2) => ({ id: ab1, date: '2026-11-29T18:00:00Z', competitions: [{ status: { type: { state: st } }, competitors: [{ team: { abbreviation: ab1 } }, { team: { abbreviation: ab2 } }] }] });
+    const ok = () => true, no = () => false, pref = () => '', evs = [ev('in', 'SF', 'SEA'), ev('pre', 'KC', 'LAR'), ev('post', 'DAL', 'NYG')];
+    assert.equal(P.recordShows('KC', evs, ok, pref, []), true, 'not started yet');
+    assert.equal(P.recordShows('SF', evs, ok, pref, []), false, 'under way');
+    assert.equal(P.recordShows('DAL', evs, ok, pref, []), true, 'ended a delay ago');
+    assert.equal(P.recordShows('DAL', evs, no, pref, []), false, 'ended less than a delay ago');
+    assert.equal(P.recordShows('DAL', evs, ok, ab => ab === 'DAL' ? 'x' : '', []), false, 'No spoilers team played');
+    assert.equal(P.recordShows('KC', evs, ok, ab => ab === 'KC' ? 'x' : '', []), true, 'No spoilers team not played yet');
+    assert.equal(P.recordShows('ARI', evs, ok, pref, ['ARI']), true, 'on a bye');
+    assert.equal(P.recordShows('ARI', evs, ok, pref, []), false, 'not in this week\'s games nor on a bye: held back');
+    assert.equal(P.recordShows('ARI', evs, ok, pref, null), false, 'bye list not known');
+    assert.equal(P.recordShows('', evs, ok, pref, ['']), false, 'no team code');
+    assert.equal(P.recordShows('KC', null, ok, pref, []), false, 'who is playing not known yet');
+  });
+}
+
+/* ---------- league ranks from before this week (scripts/ranks.js, pregame.js) ---------- */
+{
+  const R = require(path.join(__dirname, '..', 'scripts', 'ranks.js'));
+  const ctx = { console, Date, Math, JSON }; ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DIR, 'pregame.js'), 'utf8') + '\nthis.Pregame=Pregame;', ctx, { filename: 'pregame.js' });
+  const P = ctx.Pregame;
+  const board = (...states) => ({ season: { year: 2026, type: 2 }, week: { number: 13 }, events: states.map(s => ({ competitions: [{ status: { type: { state: s } } }] })) });
+  test('ranks.js weekOf: saves only between weeks', () => {
+    assert.deepEqual(R.weekOf(board('pre', 'pre')), { season: 2026, type: 2, week: 13 }, 'nothing started: before this week');
+    assert.deepEqual(R.weekOf(board('post', 'post')), { season: 2026, type: 2, week: 14 }, 'all over: before next week');
+    assert.equal(R.weekOf(board('post', 'pre')), null, 'Thursday game played, the rest to come');
+    assert.equal(R.weekOf(board('in', 'pre')), null, 'a game under way');
+    assert.equal(R.weekOf(board()), null, 'no games');
+    assert.equal(R.weekOf({}), null); assert.equal(R.weekOf(null), null);
+  });
+  const espn = n => ({ categories: [{ name: 'passing', names: ['totalPointsPerGame'] }, { name: 'rushing', names: ['rushingYardsPerGame'] }, { name: 'kicking', names: ['fieldGoalPct'] }],
+    teams: Array.from({ length: n }, (_, i) => ({ team: { id: i + 1 }, categories: [{ name: 'passing', splitId: '0', values: [20 + i] }, { name: 'passing', splitId: '900', values: [30 - i] }, { name: 'kicking', splitId: '0', values: [80] }] })) });
+  test('ranks.js cut: keeps passing and rushing, both sides, needs (nearly) all teams', () => {
+    const c = R.cut(espn(32));
+    assert.deepEqual(c.categories.map(x => x.name), ['passing', 'rushing']);
+    assert.equal(c.teams.length, 32); assert.equal(c.teams[0].team.id, '1');
+    assert.deepEqual(c.teams[0].categories.map(x => x.splitId), ['0', '900'], 'kicking dropped, opponent side kept');
+    assert.equal(R.cut(espn(29)), null); assert.equal(R.cut(null), null);
+    assert.equal(P.rankTable(c)['opp:passing.totalPointsPerGame']['3'], 28, 'the page reads the cut table');
+  });
+  const sum = (year, type, week) => ({ header: { season: { year, type }, week } });
+  test('Pregame.weekKey and preTable: the before-this-week table only for this game\'s week', () => {
+    assert.deepEqual(plain(P.weekKey(sum(2026, 2, 13))), { season: 2026, type: 2, week: 13 });
+    assert.deepEqual(plain(P.weekKey({ header: { season: { year: 2026, type: 2 }, competitions: [{ week: 4 }] } })), { season: 2026, type: 2, week: 4 });
+    assert.equal(P.weekKey({}), null);
+    const snap = { season: 2026, type: 2, week: 13, table: R.cut(espn(32)) };
+    assert.ok(P.preTable(snap, sum(2026, 2, 13)));
+    assert.equal(P.preTable(snap, sum(2026, 2, 14)), null, 'last week\'s snapshot');
+    assert.equal(P.preTable(snap, sum(2026, 3, 13)), null, 'other season type');
+    assert.equal(P.preTable(snap, sum(2025, 2, 13)), null, 'other season');
+    assert.equal(P.preTable({ season: 0, type: 0, week: 0, table: null }, sum(2026, 2, 13)), null, 'the repo\'s empty sample');
+    assert.equal(P.preTable(null, sum(2026, 2, 13)), null);
+    assert.equal(P.preTable(Object.assign({}, snap, { table: R.cut(espn(32)) && { categories: [], teams: [] } }), sum(2026, 2, 13)), null, 'empty table');
+  });
+}

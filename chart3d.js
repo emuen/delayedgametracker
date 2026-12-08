@@ -61,7 +61,7 @@
         x.fillText(nm, 0, size * 0.04); x.restore();
       }
       ez(spec.away, 0, false); ez(spec.home, 110, true);
-      x.strokeStyle = "rgba(255,255,255,0.92)";
+      x.strokeStyle = K.role("chart-marking");
       for (var f = 0; f <= 100; f += 5) {
         x.lineWidth = (f === 0 || f === 100 ? 0.4 : f % 10 === 0 ? 0.24 : 0.16) * PX;
         x.beginPath(); x.moveTo((10 + f) * PX, 0); x.lineTo((10 + f) * PX, H); x.stroke();
@@ -73,7 +73,7 @@
           x.beginPath(); x.moveTo((10 + f) * PX, (z - 0.55) * PX); x.lineTo((10 + f) * PX, (z + 0.55) * PX); x.stroke();
         });
       }
-      x.fillStyle = "rgba(255,255,255,0.95)"; x.textAlign = "center"; x.textBaseline = "alphabetic";
+      x.fillStyle = K.role("chart-marking"); x.textAlign = "center"; x.textBaseline = "alphabetic";
       x.font = "italic 800 " + (8 * PX) + "px " + DISPLAY;
       for (f = 10; f < 100; f += 10) { x.save(); x.translate((10 + f) * PX, H - 2.6 * PX); x.scale(0.78, 1); x.fillText(String(f <= 50 ? f : 100 - f), 0, 0); x.restore(); }
       x.font = "italic 800 " + (5 * PX) + "px " + DISPLAY;
@@ -87,7 +87,7 @@
       var c = cvs(512, 512), x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 512);
       g.addColorStop(0, pal.sky[0]); g.addColorStop(0.55, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
       x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-      x.fillStyle = "rgba(255,255,255,0.45)";
+      x.fillStyle = K.role("chart-glare");
       [[90, 120, 70, 14], [330, 80, 95, 12], [250, 190, 60, 10], [440, 210, 50, 9]].forEach(function (e) {
         x.beginPath(); x.ellipse(e[0], e[1], e[2], e[3], 0, 0, Math.PI * 2); x.fill();
       });
@@ -98,7 +98,7 @@
   function backDrawing() {
     return kept("back", function () {
       var gc = cvs(4, 64), gx = gc.getContext("2d"), gr = gx.createLinearGradient(0, 0, 0, 64);
-      gr.addColorStop(0, "rgba(43,93,41,0)"); gr.addColorStop(1, "rgba(43,93,41,0.55)"); gx.fillStyle = gr; gx.fillRect(0, 0, 4, 64);
+      gr.addColorStop(0, K.role("chart-haze-top")); gr.addColorStop(1, K.role("chart-haze")); gx.fillStyle = gr; gx.fillRect(0, 0, 4, 64);
       return gc;
     });
   }
@@ -215,7 +215,7 @@
     function cyl(r1, r2, h, m, seg) { var me = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg || 14), m); me.castShadow = true; return me; }
     function box(w, h, d, m) { var me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.castShadow = true; return me; }
     function makeHurt() {
-      var root = new THREE.Group(), jers = std("#888888"), helm = std("#888888", 0.35), pants = std("#ecebe6"), skin = std("#3a2a20");
+      var root = new THREE.Group(), jers = std(K.COL.mat.jersey), helm = std(K.COL.mat.jersey, 0.35), pants = std(K.COL.mat.pants), skin = std(K.COL.mat.skin);
       /* The player: built standing on his feet at the origin, lying along +x when rotation.z = 0. */
       var man = new THREE.Group(), body = new THREE.Group(); man.add(body);
       var torso = cyl(0.62, 0.5, 1.5, jers); torso.rotation.z = Math.PI / 2; torso.position.set(2.05, 0.55, 0); body.add(torso);
@@ -226,12 +226,12 @@
         var arm = cyl(0.17, 0.15, 1.1, jers); arm.rotation.z = Math.PI / 2; arm.position.set(2.2, 0.35, z * 3); body.add(arm);
       });
       var head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), helm); head.castShadow = true; head.position.set(3.35, 0.55, 0); body.add(head);
-      var mask = box(0.12, 0.42, 0.55, std("#cfcfcf")); mask.position.set(3.35, 1.0, 0); body.add(mask);
+      var mask = box(0.12, 0.42, 0.55, std(K.COL.mat.mask)); mask.position.set(3.35, 1.0, 0); body.add(mask);
       body.position.x = -1.75; root.add(man);
       /* Crew: stretcher between two robots; it travels along z (toward / away from the camera). */
-      var crew = new THREE.Group(), shell = std("#f4f3ef", 0.3), dark = std("#2b2b2b", 0.7), yel = new THREE.MeshBasicMaterial({ color: lin("#f2c230") }), wheels = [];
-      var bed = box(4.4, 0.1, 1.5, std("#ffffff", 0.8)); bed.position.y = 1.15; crew.add(bed);
-      [-0.78, 0.78].forEach(function (z) { var pole = cyl(0.07, 0.07, 6.2, std("#9a9a9a", 0.3), 8); pole.rotation.z = Math.PI / 2; pole.position.set(0, 1.15, z); crew.add(pole); });
+      var crew = new THREE.Group(), shell = std(K.COL.mat.cart, 0.3), dark = std(K.COL.mat.tyre, 0.7), yel = new THREE.MeshBasicMaterial({ color: lin(K.COL.posts) }), wheels = [];
+      var bed = box(4.4, 0.1, 1.5, std(K.COL.white, 0.8)); bed.position.y = 1.15; crew.add(bed);
+      [-0.78, 0.78].forEach(function (z) { var pole = cyl(0.07, 0.07, 6.2, std(K.COL.mat.pole, 0.3), 8); pole.rotation.z = Math.PI / 2; pole.position.set(0, 1.15, z); crew.add(pole); });
       [-3.25, 3.25].forEach(function (x) {
         var bot = new THREE.Group();
         var b = box(1.1, 1.0, 1.25, shell); b.position.y = 1.05; bot.add(b);
@@ -252,7 +252,7 @@
       if (!hurt) hurt = makeHurt();
       var H2 = hurt, E = K.EASE, nearZ = (FIELD_W / 2 + 34 - at.z) / HS, side = 2.6;
       H2.root.visible = true; H2.root.position.set(at.x, 0.02, at.z);
-      H2.jers.color.copy(lin(col || "#888888")); H2.helm.color.copy(lin(col || "#888888"));
+      H2.jers.color.copy(lin(col || K.COL.mat.jersey)); H2.helm.color.copy(lin(col || K.COL.mat.jersey));
       /* He goes down (0-450 ms), with a small bounce. */
       var fall = E.inOut ? E.inOut(K.ramp(t, 0, 450)) : K.ramp(t, 0, 450);
       H2.man.rotation.z = (1 - fall) * Math.PI / 2; H2.man.position.set(0, 0, 0);
@@ -365,7 +365,7 @@
         }
         /* Where possession changed on a fumble or muff: a red ring with a white rim, flat on the turf. */
         function ring(p) {
-          var rg = new THREE.Group(), rm = mat(K.COL.red), wm = mat("#ffffff"); mats.push(rm, wm);
+          var rg = new THREE.Group(), rm = mat(K.COL.red), wm = mat(K.COL.white); mats.push(rm, wm);
           /* Tilted toward the camera so it reads as a ring at this angle, not a flat line. */
           var tw = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.6, 8, 40), wm); tw.position.z = -0.45; rg.add(tw);
           var tr = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.44, 10, 40), rm); tr.position.z = 0.3; rg.add(tr);
@@ -398,7 +398,7 @@
           });
           if (fp.end === "cross") {
             /* A larger red X with a white outline, so it shows on any end-zone colour. */
-            var xr = mat(K.COL.red), xw = mat("#ffffff"), xg = new THREE.Group(); mats.push(xr, xw);
+            var xr = mat(K.COL.red), xw = mat(K.COL.white), xg = new THREE.Group(); mats.push(xr, xw);
             [Math.PI / 4, -Math.PI / 4].forEach(function (a) {
               var bw = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.95, 0.3), xw); bw.rotation.z = a; xg.add(bw);
               var br = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.5, 0.5), xr); br.rotation.z = a; br.position.z = 0.25; xg.add(br);
@@ -473,7 +473,7 @@
          After a touchback, a dashed line runs from the end zone to the start line. */
       var startAt = null;
       if (spec.start && spec.start.f != null) {
-        var sx = wx(spec.start.f), scol = lin(spec.start.color || "#ffffff");
+        var sx = wx(spec.start.f), scol = lin(spec.start.color || K.COL.white);
         var stripe = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, FIELD_W), new THREE.MeshBasicMaterial({ color: scol }));
         stripe.position.set(sx, 0.035, 0); addOwn(stripe);
         /* Label sits at the near end of the stripe; no flag. */

@@ -55,6 +55,55 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live safety-net (review)
 
+### M-042 Failures caught and only written to the console
+- Where: drivecore.js `still`, chartspec.js, drivecard.js (replay, step render, lane hits), live.js, players.js (`flush`, `changed`), alerts.js (scoring drive), main.js
+- What: ten `catch` blocks write the error with `console.log` and carry on. Nobody sees the console on a phone, so these failures never reach the owner; only some of them also call `Monitor.problem`. Found by the lint check (8 Dec 2026), which lists them as known problems.
+- Suggestion: for each, decide: a quiet problem the owner should hear about gets `Monitor.problem(key, codes)`; the rest use `console.warn`. Then `node tests/lint.js --accept` to shrink the known list.
+- Size: small
+- From: lint check, 8 Dec 2026
+
+### M-043 Unused leftovers found by the lint check
+- Where: chart2d.js (`CONE`, `u`), feed.js (`m` in the punt reader), chartspec.js (`los`), chat.js (`other`), chatui.js (`welcomeShown`, written but never read)
+- What: names that are set and never used mislead the next reader.
+- Suggestion: remove them (play, visual, UI checks show no change), then `node tests/lint.js --accept`.
+- Size: small
+- From: lint check, 8 Dec 2026
+
+### M-044 State objects gain fields the code never declares
+- Where: `S` (core.js), `DG` (alerts.js), `LS` (games.js), chart specs and a few result objects
+- What: most of the type check's 342 known problems are one pattern: an object is created with some fields and others are added later from other files. The type check can't tell such a field from a typo, so typos on those objects go unnoticed.
+- Suggestion: list every field in the object where it is created (with `null` or a default; `LS.hist` is done), file by file, then `node tests/types.js --accept`. Start with `S` and `DG`.
+- Size: medium
+- From: type check, 8 Dec 2026
+
+### M-045 Tests that let planted bugs through (sabotage drill)
+- Where: tests/unit.js, for delay.js (`checkFinal`'s `ok`, `delayedState`, `fetchEarly`, `endedDue`, `earlyOf`) and playtext.js (`scrub`, `outcomeOf`, `driveStory`, `tally`, `scoreDetail`)
+- What: the first drill (8 Dec 2026) caught 45% of the bugs planted in delay.js and 18% in playtext.js with the unit check alone. Some of these are covered by the browser checks, but a spoiler-rule gap found only in the browser is slower to pin down. Details: openspec/maintenance/drill.md.
+- Suggestion: add unit tests function by function, delay.js first (Final and a game's early state guard spoilers), rerun the drill and note the new score. Aim for 80% on delay.js.
+- Size: medium
+- From: sabotage drill, 8 Dec 2026
+
+### M-046 Colour roles are read from the page's CSS on every call, including every animation frame
+- Where: drivecore.js `role` (called in `drawFx`, `drawBanner`, the info box, line labels, the doink burst), chart2d.js/chart3d.js `K.role(...)`, feed.js `inkOn`, chartspec.js
+- What: each `role()` call runs `getComputedStyle(document.documentElement).getPropertyValue(...)`. During the live animation that happens several times per frame, and `inkOn` does it for every team badge on each list redraw (every 5 s with scores on). That is extra work on a phone during the busiest moment. It also adds a hidden link from feed.js, which the new architecture rules count as pure logic, to the page's styles through DriveCore.
+- Suggestion: resolve every role once per light/dark mode inside `makePal` (as the palette already does) and read the cached values (`pal().role[name]`); give `inkOn` its two inks as constants read once.
+- Size: small
+- From: go-live pregame-and-harness (review)
+
+### M-047 pregame.js and teamcard.js re-implement helpers that already exist
+- Where: pregame.js (`esc`, `finalOk`, the event-state reading in `recordShows`, `sty`, the week key built again in `need` next to `weekKey`); teamcard.js (`esc`, `comp`, `stateOf`); stats.js and render.js (two more copies of the team-colour style attribute)
+- What: the same ideas appear in different forms. Each module has its own `esc` that shadows core.js's (and doesn't escape `'`). `finalOk` copies `lsFinalOk`, which is a spoiler rule, so the copies could drift apart. Reading an event's state duplicates games.js `evComp`/`evState`. The `--tc/--tci/team-edge` style string is built four ways. A change to any of these rules has to be found and made in each place.
+- Suggestion: use core.js `esc`, games.js `lsFinalOk`/`evComp`/`evState`, and call `weekKey(j)` in `need`; add one `teamCss(c)` helper next to `badgeColors` and use it in all four places.
+- Size: small
+- From: go-live pregame-and-harness (review)
+
+### M-048 Team identity tables are spread across three files
+- Where: teamcard.js `IDS`/`ABS` (ESPN id ↔ code), games.js `NAMES` (code → name), pregame.js `ABS` (name → code, built lazily from `NAMES`)
+- What: three lookups describe the same 32 teams in different files, and pregame.js reaches into TeamCard to turn standings ids into codes. A relocation or code change means editing several places, and a missed one silently breaks the spoiler match in finding 4.
+- Suggestion: put the id column next to `NAMES` in games.js (one `TEAMS` table: code, id, name) and derive `idOf`/`abOf`/name lookups from it; drop pregame's name-based `abOf` fallback.
+- Size: small
+- From: go-live pregame-and-harness (review)
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)

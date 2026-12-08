@@ -3,7 +3,8 @@
    how the card opens and what sits around it, never what you can do with it:
    - still picture at rest, Replay drive / Stop,
    - step through plays: the arrow buttons, a sideways swipe on the chart, or a tap on a lane,
-   - "Whole drive" (the Replay button while stepping) goes back to the full drive. */
+   - "Whole drive" (the Replay button while stepping) goes back to the full drive,
+   - while stepping, the play's full text shows under the controls. */
 "use strict";
 var DriveCard = (function () {
   /* Plays as row ranges: a kick and its return (or a play and its added-on penalty) are one play. */
@@ -30,6 +31,7 @@ var DriveCard = (function () {
       '<div class="dc-c"' + (id ? ' id="' + id + '"' : '') + '><img src="' + url + '" alt="' + esc(L.offAb) + ' drive chart" style="display:block;width:100%;height:auto;border-radius:6px"></div>' +
       '<div class="legend gc rp dc-ctl"><button class="replaybtn dc-rp">▶ Replay drive</button>' +
       '<span class="dc-steps"><button class="dc-step dc-prev" aria-label="Previous play">◀</button><span class="dc-n" aria-live="polite"></span><button class="dc-step dc-next" aria-label="Next play">▶</button></span></div>' +
+      '<p class="dc-tx" aria-live="polite" hidden></p>' +
       (load("db_stepped", false) ? '' : '<small class="dc-hint">Tap a play to see it</small>') + '</div>';
   }
 
@@ -37,7 +39,7 @@ var DriveCard = (function () {
   function bind(root, spec, opts) {
     opts = opts || {};
     var holder = root.querySelector(".dc-c"), img = holder.querySelector("img"), rp = root.querySelector(".dc-rp");
-    var prev = root.querySelector(".dc-prev"), next = root.querySelector(".dc-next"), num = root.querySelector(".dc-n");
+    var prev = root.querySelector(".dc-prev"), next = root.querySelector(".dc-next"), num = root.querySelector(".dc-n"), tx = root.querySelector(".dc-tx");
     var P = plays(spec), restUrl = img.getAttribute("src"), mode = "rest", idx = -1, ctrl = null, doneTimer = 0, shown = spec, hitCache = null, busy = false;
     var card = { stop: function () { toRest(true); }, root: root };
     function setBusy(on, quiet) { if (on === busy) return; busy = on; if (opts.onBusy && !(quiet && !on)) opts.onBusy(on, card); }
@@ -47,6 +49,9 @@ var DriveCard = (function () {
       rp.textContent = mode === "replay" ? "■ Stop" : mode === "step" ? "Whole drive" : "▶ Replay drive";
       rp.classList.toggle("on", mode === "replay");
       num.textContent = mode === "step" ? label(idx) : "";
+      /* Stepping: the play's full text under the controls, the one place a play is read word for word. */
+      var full = mode === "step" ? (spec.rows[P[idx][0]].full || "") : "";
+      if (tx && tx.textContent !== full) { tx.textContent = full; tx.hidden = !full; }
       /* While the drive replays, stepping is off: Stop first. */
       prev.disabled = mode === "replay" || (mode === "step" && idx <= 0); next.disabled = mode === "replay" || (mode === "step" && idx >= P.length - 1);
     }

@@ -50,7 +50,7 @@ function simJump(q){
   if(!SIM.src){SIM.base=null;return}
   simStartAt(q);
   if(S.live)endLive(); if(S.replay&&typeof stopReplay==="function")stopReplay();
-  S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={};S.liveDone={};S.lastOk=0;
+  S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.keys={};S.liveDone={};S.lastOk=0;
   if(typeof dongSimJump==="function")dongSimJump();
   poll();
 }
@@ -64,7 +64,7 @@ var S={
   lagSamples:load("db_lag",[]), statTab:"team", wantWake:load("db_wake",false),
   pick:"", eventId:null, sum:null, sumVer:0, state:"pre",
   seen:{}, estimated:{}, shownAt:{}, texts:{}, synced:{}, loaded:false, lastOk:0, nextPollAt:0, snaps:[], err:"", schedule:[],
-  tab:"drives", openState:{}, keys:{}, crews:null
+  tab:"drives", keys:{}, crews:null
 };
 var $=function(id){return document.getElementById(id)};
 /* A file kept only in the site root (crews.json, players.json, the sounds; list: scripts/shared.sh):
@@ -105,7 +105,7 @@ function poll(){
   if(S.view!=="game"||!S.pick)return;
   var id=S.pick;
   Promise.resolve().then(function(){
-    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.openState={};S.keys={}}
+    if(id!==S.eventId){lastNewPlayAt=0;feedFails=0;S.eventId=id;S.sum=null;S.seen={};S.estimated={};S.shownAt={};S.texts={};S.synced={};S.loaded=false;S.snaps=[];S.keys={};S.chartDrive=null}
     if(SIM&&SIM.src&&SIM.id===id){if(!DG.sim)dongSimSetup(SIM.src);return simView()}
     return getJSON(API+"/summary?event="+id).then(function(j){if(!SIM)return j;SIM.src=null;SIM.id=id;SIM.base=null;return simView(j)});
   }).then(function(j){
@@ -122,7 +122,8 @@ function poll(){
     S.state=(((hdrComp(j).status||{}).type||{}).state)||"pre";
     /* Box scores for the stats tabs, kept with when they arrived; a box score that didn't change since
        the last one isn't kept again (the stats tab shows the same numbers either way). */
-    if(j.boxscore){
+    /* Before kickoff ESPN's box score holds season averages, not this game's stats: not kept (the stats tab shows them as season averages). */
+    if(j.boxscore&&S.state!=="pre"){
       var bk=JSON.stringify(j.boxscore), lastSnap=S.snaps[S.snaps.length-1];
       if(!lastSnap||lastSnap.key!==bk)S.snaps.push({t:now,box:j.boxscore,key:bk});
     }
@@ -159,3 +160,41 @@ function crewFor(j,T){
   });
   return m[0]||null;
 }
+
+/* ---------- sheets: one component ----------
+   Every .sheet (and the ticker view, .dongview) gets the same grab handle and swipe-down-to-close, whatever its content.
+   Its header is .sheethead (✕ top left, title, actions top right); the sheet's own ✕ does the closing (the ticker view
+   closes whole, even from a drawing). A drag starts only on the handle or the header, never on the content, so lists keep
+   scrolling. Past 30% of its height, or a fast flick, it closes with the usual slide; otherwise it snaps back. */
+var SHEET_DRAG_FRACTION=0.3, SHEET_FLICK_PX_PER_MS=0.6;
+document.querySelectorAll(".sheet,.dongview").forEach(function(sh){
+  var host=sh.classList.contains("dongview")?sh.firstElementChild:sh;
+  var g=document.createElement("div"); g.className="grip"; g.setAttribute("aria-hidden","true"); host.insertBefore(g,host.firstChild);
+  var d=null;
+  function dismiss(){if(typeof sh._dismiss==="function")sh._dismiss();else{var x=sh.querySelector(".sx");if(x)x.click()}}
+  function start(e){
+    if(sh.hidden||e.target.closest("button")||getComputedStyle(g).display==="none")return;
+    d={y:e.clientY,dy:0,id:e.pointerId,last:e.clientY,lt:e.timeStamp,v:0};
+    try{e.currentTarget.setPointerCapture(e.pointerId)}catch(x){}
+    sh.classList.add("drag");
+  }
+  function move(e){
+    if(!d||e.pointerId!==d.id)return;
+    d.dy=Math.max(0,e.clientY-d.y);
+    var dt=e.timeStamp-d.lt; if(dt>0)d.v=(e.clientY-d.last)/dt;
+    d.last=e.clientY; d.lt=e.timeStamp;
+    sh.style.transform="translateY("+d.dy+"px)";
+  }
+  function end(e){
+    if(!d||e.pointerId!==d.id)return;
+    var go=d.dy>sh.getBoundingClientRect().height*SHEET_DRAG_FRACTION||d.v>SHEET_FLICK_PX_PER_MS;
+    sh.classList.remove("drag"); d=null;
+    if(go)dismiss();
+    sh.style.transform="";
+  }
+  [g,sh.querySelector(".sheethead,.dvh")].forEach(function(h){
+    if(!h)return;
+    h.addEventListener("pointerdown",start); h.addEventListener("pointermove",move);
+    h.addEventListener("pointerup",end); h.addEventListener("pointercancel",end);
+  });
+});

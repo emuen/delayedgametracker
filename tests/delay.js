@@ -37,7 +37,9 @@ function helpers() {
   window.__view = ids => {
     render();
     const t = window.__text(), plays = allPlays(S.sum), shown = {};
-    ids.forEach(id => { const p = plays.find(x => x.id === id); const s = aliasCodes(cleanText(dropNoise(p.text))).slice(0, 40); shown[id] = t.indexOf(s) >= 0; });
+    /* A play's full text is on the page or in the drive card, which shows it when the user steps to that play. */
+    const card = ((S.spec3d || {}).rows || []).map(r => r.full || '').join(' | ');
+    ids.forEach(id => { const p = plays.find(x => x.id === id); const s = aliasCodes(cleanText(dropNoise(p.text))).slice(0, 40); shown[id] = t.indexOf(s) >= 0 || card.indexOf(s) >= 0; });
     const result = [...document.querySelectorAll('#drives .dr')].map(e => e.textContent).join(',');
     return { score: $('awayPts').textContent + '-' + $('homePts').textContent, shown, result };
   };
@@ -273,6 +275,14 @@ function screenChecks(fixtures) {
   ok('Record: a finished game with the score hidden shows no record until it ended a delay ago, then the record from before kickoff',
     rec('post', true, false) === '' && rec('post', true, true) === '4-3' && rec('post', false, true) === '5-3' && rec('in', true, false) === '5-3',
     [rec('post', true, false), rec('post', true, true), rec('post', false, true), rec('in', true, false)].join(' / '));
+
+  const pe = (id, st, a, b) => ({ id, competitions: [{ status: { type: { state: st } }, competitors: [
+    { homeAway: 'home', score: '20', team: { abbreviation: a }, records: [{ type: 'total', summary: '7-5' }] },
+    { homeAway: 'away', score: '10', team: { abbreviation: b }, records: [{ type: 'total', summary: '3-9' }] }] }] });
+  const prev = { events: [pe('p1', 'post', 'LAR', 'SEA'), pe('p2', 'post', 'DAL', 'NYG'), pe('p3', 'in', 'KC', 'LV')] };
+  const by = byeRecords(prev, ['LAR', 'NYG', 'KC', 'BUF'], e => e.id !== 'p2');
+  ok('Bye week: each bye team shows the record it took into the week, nothing while the week before\'s game hasn\'t ended a delay ago, nothing when not found',
+    by.LAR === '7-5' && !('NYG' in by) && by.KC === '7-5' && !('BUF' in by) && !('SEA' in by) && Object.keys(byeRecords(null, ['LAR'], () => true)).length === 0, JSON.stringify(by));
   return out;
 }
 
@@ -354,6 +364,48 @@ function screenChecks(fixtures) {
     v = await pg.evaluate(ids => __view(ids), [td]);
     ok('… and it shows once it is 90 s old', v.score === after && v.shown[td], desc(v));
     await pg.evaluate(() => setDelay(45));
+  });
+
+  /* GameDay chat (spec: delay-and-spoilers, chat): a friend's message appears at its game moment plus your delay, never before. */
+  await run('Chat: held messages', async () => {
+    const t = await pnow(); ids('8804');
+    await open('8804', liveGame('8804', t, () => 300));
+    await pg.evaluate(() => { setDelay(45); ChatUI.open(); });
+    await pg.waitForFunction(() => ChatUI.debug.state().connected, null, { timeout: 10000 });
+    const see = txt => pg.evaluate(txt => { ChatUI.refresh(); return __text().indexOf(txt) >= 0; }, txt);
+    const now = await pnow();
+    await pg.evaluate(n => ChatUI.debug.conn().say(0, 'ZZHELD marker', n - 40000), now);   /* the sender saw it 40 s ago; due in 5 s at a 45 s delay */
+    ok('Chat: a message stamped ahead of your delayed moment is not in the page at all', !(await see('ZZHELD')));
+    ok('Chat: …and the Chat button gives no hint of it (no unread dot, no count)', await pg.evaluate(() => $('chatDot').hidden && !/\d/.test($('chatBtn').textContent)));
+    await pg.evaluate(t => __at(t), now + 4000);
+    ok('Chat: 1 s before it is due it is still not in the page', !(await see('ZZHELD')));
+    await pg.evaluate(t => __at(t), now + 5000);
+    ok('Chat: exactly when it is due it shows', await see('ZZHELD'));
+    await pg.evaluate(() => { $('chatInput').value = 'ZZOWN line'; $('chatForm').requestSubmit(); });
+    ok('Chat: your own message shows at once', await see('ZZOWN'));
+    await pg.evaluate(() => setDelay(90));
+    ok('Chat: raising the delay does not take away a message already shown', await see('ZZHELD') && await see('ZZOWN'));
+    const t2 = await pnow();
+    await pg.evaluate(n => ChatUI.debug.conn().say(1, 'ZZNEW marker', n - 60000), t2);        /* due at 45 s, not at 90 s */
+    ok('Chat: after raising the delay a new message waits for the new delay', !(await see('ZZNEW')));
+    await pg.evaluate(t => __at(t), t2 + 30000);
+    ok('Chat: …and shows 30 s later', await see('ZZNEW'));
+    ok('Chat: a message that arrives late with an older game moment goes at the bottom, not into the history', await pg.evaluate(n => {
+      ChatUI.debug.conn().say(0, 'ZZOLD marker', n - 200000); ChatUI.refresh(); const t = document.getElementById('chatLog').textContent;
+      return t.indexOf('ZZOLD') > t.indexOf('ZZNEW') && t.indexOf('ZZNEW') > t.indexOf('ZZOWN'); }, t2));
+    /* Other games' alerts in the chat come out exactly when the ticker's would: not before the delay. */
+    const t3 = await pnow();
+    await pg.evaluate(async fx => {
+      setDelay(45); S.dongMode = 'sound'; window.mainHot = () => 0; DG.flash = {}; DG.queue = []; DG.pending = [];
+      const g = fx.game, sp = allPlays(g).filter(p => p.scoringPlay).pop();
+      DG.queue = [{ j: g, p: sp, gid: 'chatalert', seenAt: Date.now() - 10000 }]; dongTick();
+    }, FX.find(f => f.type === 'pass_td'));
+    ok('Chat alert: 10 s after the other game scored (45 s delay) there is no alert line and no banner', await pg.evaluate(() => !document.querySelector('#chatLog .ca') && !document.getElementById('chatBanner').classList.contains('on')));
+    await pg.evaluate(t => { __at(t); dongTick(); }, t3 + 36000);
+    ok('Chat alert: it appears with the ticker\'s chime, once the delay has passed (line and banner)', await pg.evaluate(() => !!document.querySelector('#chatLog .ca') && document.getElementById('chatBanner').classList.contains('on') && !!DG.flash.chatalert));
+    await pg.evaluate(t => { __at(t); DG.flash = {}; DG.queue = []; DG.pending = []; }, t3);
+    await pg.evaluate(() => { setDelay(45); ChatUI.close(); });
+    ok('Chat: closing the panel while a message waits keeps it out of the page', await pg.evaluate(n => { ChatUI.debug.conn().say(0, 'ZZLATE marker', Date.now() - 10000); ChatUI.refresh(); return __text().indexOf('ZZLATE') < 0 && $('chatDot').hidden; }, t2));
   });
 
   await run('Stats, other games and the game list', async () => { res.push(...await pg.evaluate(screenChecks, FX)); });

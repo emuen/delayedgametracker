@@ -4,10 +4,13 @@
    node tests/visual.js --accept   saves this run as known good (finish.sh does this at go-live, like the play check)
    Runs in the session only, not on GitHub: pictures depend on the machine's fonts and graphics, and the sessions all
    use the same machine image, so comparing there is steady. Covers the drawing and styling rules (drive-chart,
-   info-box placement and styling, chips, cards, team colours); a flagged change is shown to the owner at go-live. */
+   info-box placement and styling, chips, cards, team colours); a flagged change is shown to the owner at go-live.
+   On GitHub it compares against production drawn on the same machine in the same run (VISUAL_GOLD = the folder
+   production's pictures were saved to), so the machine's fonts and graphics cancel out; there it only lists
+   changes and keeps the diff images as a download (checks.yml). */
 const B = require('./browser');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const DIR = __dirname, OUT = path.join(DIR, 'out'), GOLD = path.join(DIR, 'visual'), DIFF = path.join(OUT, 'visual-diff');
+const DIR = __dirname, OUT = path.join(DIR, 'out'), GOLD = process.env.VISUAL_GOLD || path.join(DIR, 'visual'), DIFF = path.join(OUT, 'visual-diff');
 const ACCEPT = process.argv.includes('--accept');
 /* One example per drawing rule: score, change of possession, defensive score, safety, a play wiped out by a penalty,
    a kick return, a field goal, a note line, a long play, several players. */

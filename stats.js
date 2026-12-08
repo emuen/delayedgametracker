@@ -33,8 +33,8 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
   var side=S.statTab==="away"||S.statTab==="home"?S.statTab:"team";
   [["segAway","away"],["segHome","home"],["segTeam","team"]].forEach(function(x){$(x[0]).setAttribute("aria-selected",side===x[1])});
   /* The box score as it stood one delay ago (the final one once the game view shows Final). */
-  var now=Date.now(), snap=over&&j.boxscore?{t:"final",box:j.boxscore}:Delay.newestDue(S.snaps,now);
-  var el=$("statsBody");
+  var now=Date.now(), el=$("statsBody");
+  var snap=over&&j.boxscore?{t:"final",box:j.boxscore}:Delay.newestDue(S.snaps,now);
   if(!snap){
     var first=S.snaps[0], wait=first?Math.max(0,Math.ceil(Delay.waitMs(first.t,now)/1000)):S.delay;
     S.keys.stats=null;
@@ -43,30 +43,9 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
   var key=snap.t+"|"+S.statTab;
   if(S.keys.stats===key)return; S.keys.stats=key;
   var box=snap.box, out=[], TC=teamColors(j,T,true);
-  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)':'')+'"':''}
+  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':''}
   if(side==="team"){
-    var teams=box.teams||[], A=null, H=null;
-    teams.forEach(function(t){var id=String((t.team||{}).id);if(T.away&&id===T.away.id)A=t;else if(T.home&&id===T.home.id)H=t});
-    if(!A||!H){A=teams[0];H=teams[1]}
-    if(A&&H){
-      var hs={}; (H.statistics||[]).forEach(function(s){hs[s.name||s.label]=s});
-      var KEY=["totalYards","netPassingYards","rushingYards","firstDowns","thirdDownEff","redZoneAttempts","turnovers","possessionTime"];
-      var LOWER=/turnovers|fumblesLost|interceptions|totalPenaltiesYards|sacksYardsLost/;
-      var ca=(TC[T.away&&T.away.id]||{}).bg||"var(--muted)", ch=(TC[T.home&&T.home.id]||{}).bg||"var(--fg)";
-      var rows=(A.statistics||[]).map(function(s){
-        var nm=s.name||s.label, h=hs[nm]||{}, av=statNum(s.displayValue,nm), hv=statNum(h.displayValue,nm);
-        var tot=av+hv, sh=tot>0&&av>=0&&hv>=0?av/tot:0.5, lower=LOWER.test(nm);
-        var aw=av!==hv&&(lower?av<hv:av>hv), hw=av!==hv&&!aw;
-        return {nm:nm,h:'<div class="crow"><div class="cvals"><b class="'+(aw?"win":"")+'">'+esc(s.displayValue)+'</b><span>'+esc(s.label||nm)+'</span><i class="'+(hw?"win":"")+'">'+esc(h.displayValue)+'</i></div>'+
-          '<div class="cbar"><em style="width:'+(sh*100).toFixed(1)+'%;background:'+ca+'"></em><em style="flex:1;background:'+ch+'"></em></div></div>'};
-      });
-      var key=[], rest=[];
-      KEY.forEach(function(k){rows.forEach(function(r){if(r.nm===k)key.push(r.h)})});
-      rows.forEach(function(r){if(KEY.indexOf(r.nm)<0)rest.push(r.h)});
-      if(!key.length){key=rest;rest=[]}
-      out.push('<div class="cmp"><div class="cmphead"><span class="badge"'+sty(T.away)+'>'+esc(T.away?T.away.ab:"")+'</span><span class="lbl">Team stats</span><span class="badge"'+sty(T.home)+'>'+esc(T.home?T.home.ab:"")+'</span></div>'+
-        key.join("")+(rest.length?'<details class="more"><summary></summary>'+rest.join("")+'</details>':'')+'</div>');
-    }
+    out.push(teamCmp(box,T,TC,false));
   }else{
     var want=T[side], players=box.players||[], tp=null;
     players.forEach(function(x){if(want&&String((x.team||{}).id)===want.id)tp=x});
@@ -83,6 +62,33 @@ function renderStats(j,T,over){   /* over: the game view shows Final (see render
   }
   el.innerHTML=out.join("")||'<div class="empty">No stats in the feed yet.</div>';
   markScrolls();
+}
+/* Both teams side by side, with a share bar per stat. season: ESPN's pregame box score (season per game).
+   ranks (optional): {statName: {teamId: "4th"}}, shown small under each number; note: a line at the bottom. */
+function teamCmp(box,T,TC,season,ranks,note){
+  function sty(t){var c=t&&TC[t.id];return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':''}
+  function tap(t){return t&&typeof TeamCard!=="undefined"?TeamCard.attr(t.ab):""}
+  var teams=(box&&box.teams)||[], A=null, H=null;
+  teams.forEach(function(t){var id=String((t.team||{}).id);if(T.away&&id===T.away.id)A=t;else if(T.home&&id===T.home.id)H=t});
+  if(!A||!H){A=teams[0];H=teams[1]}
+  if(!A||!H)return "";
+  var hs={}; (H.statistics||[]).forEach(function(s){hs[s.name||s.label]=s});
+  var KEY=season?["totalPointsPerGame","totalPointsPerGameAllowed","yardsPerGame","yardsPerGameAllowed","passingYardsPerGame","rushingYardsPerGame"]:["totalYards","netPassingYards","rushingYards","firstDowns","thirdDownEff","redZoneAttempts","turnovers","possessionTime"];
+  var LOWER=/turnovers|fumblesLost|interceptions|totalPenaltiesYards|sacksYardsLost|Allowed/;
+  var ca=(TC[T.away&&T.away.id]||{}).bg||"var(--text-muted)", ch=(TC[T.home&&T.home.id]||{}).bg||"var(--text-main)";
+  var rows=(A.statistics||[]).map(function(s){
+    var nm=s.name||s.label, h=hs[nm]||{}, rr=(ranks&&ranks[nm])||{}, ra=rr[String((A.team||{}).id)], rh=rr[String((H.team||{}).id)], av=statNum(s.displayValue,nm), hv=statNum(h.displayValue,nm);
+    var tot=av+hv, sh=tot>0&&av>=0&&hv>=0?av/tot:0.5, lower=LOWER.test(nm);
+    var aw=av!==hv&&(lower?av<hv:av>hv), hw=av!==hv&&!aw;
+    return {nm:nm,h:'<div class="crow"><div class="cvals"><b class="'+(aw?"win":"")+'">'+esc(s.displayValue)+(ra?'<small class="rk">'+esc(ra)+'</small>':'')+'</b><span>'+esc(s.label||nm)+'</span><i class="'+(hw?"win":"")+'">'+esc(h.displayValue)+(rh?'<small class="rk">'+esc(rh)+'</small>':'')+'</i></div>'+
+      '<div class="cbar"><em style="width:'+(sh*100).toFixed(1)+'%;background:'+ca+'"></em><em style="flex:1;background:'+ch+'"></em></div></div>'};
+  });
+  var key=[], rest=[];
+  KEY.forEach(function(k){rows.forEach(function(r){if(r.nm===k)key.push(r.h)})});
+  rows.forEach(function(r){if(KEY.indexOf(r.nm)<0)rest.push(r.h)});
+  if(!key.length){key=rest;rest=[]}
+  return '<div class="cmp"><div class="cmphead"><span class="badge"'+sty(T.away)+tap(T.away)+'>'+esc(T.away?T.away.ab:"")+'</span><span class="lbl">'+(season?"Season per game":"Team stats")+'</span><span class="badge"'+sty(T.home)+tap(T.home)+'>'+esc(T.home?T.home.ab:"")+'</span></div>'+
+    key.join("")+(rest.length?'<details class="more"><summary></summary>'+rest.join("")+'</details>':'')+(note?'<div class="pg-src">'+esc(note)+'</div>':'')+'</div>';
 }
 /* Number behind a stat for the comparison bar: 28:30 -> seconds, 4-12 efficiency -> rate, 6-45 -> first number. */
 function statNum(v,name){

@@ -27,6 +27,36 @@ const SUMMARY = [
   ['drives.previous[].plays[].statYardage', 0.8], ['drives.previous[].plays[].start.yardsToEndzone', 0.8],
   ['drives.previous[].plays[].end.yardsToEndzone', 0.8], ['drives.previous[].plays[].start.downDistanceText', 0.5],
 ];
+/* Before kickoff (the pregame view, pregame.js): season leaders and division standings in the summary,
+   and ESPN's FPI chances (projections values: 0 wins, 4 win division %, 5 make playoffs %). */
+const PREGAME = [
+  ['leaders[].team.id', 1], ['leaders[].leaders[].name', 1], ['leaders[].leaders[].leaders[].athlete.id', 0.9],
+  ['leaders[].leaders[].leaders[].mainStat.value', 0.9], ['standings.groups[].standings.entries[].id', 1],
+  ['standings.groups[].standings.entries[].stats[].name', 1],
+];
+const FPI_URL = 'https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en';
+function checkFpi(f) {
+  const res = check(f, [['teams[].team.id', 1], ['teams[].categories[].name', 1]]);
+  const vals = (f.teams || []).map(t => ((t.categories || []).find(c => c.name === 'projections') || {}).values).filter(Boolean);
+  const pct = x => typeof x === 'number' && x >= 0 && x <= 100;
+  const good = vals.filter(v => pct(v[5]) && pct(v[4]) && v[4] <= v[5] + 0.5 && typeof v[0] === 'number' && v[0] >= 0 && v[0] <= 17.5).length;
+  res.push(['teams[].categories[projections] chances in place', vals.length >= 30 && good / vals.length >= 0.9, good + '/' + vals.length]);
+  return res;
+}
+/* ESPN's league team stats table (pregame league ranks, pregame.js): all teams, own and opponent sides,
+   and the columns the pregame per-game stats are ranked by. */
+const RANKS_URL = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=40';
+function checkRanks(d) {
+  const res = check(d, [['teams[].team.id', 1], ['teams[].categories[].values', 1], ['categories[].names', 1]]);
+  const n = (d.teams || []).length;
+  res.push(['teams: (nearly) all 32', n >= 30, String(n)]);
+  const names = Object.fromEntries((d.categories || []).map(c => [c.name, c.names || []]));
+  [['passing', 'totalPointsPerGame'], ['passing', 'yardsPerGame'], ['passing', 'netPassingYardsPerGame'], ['rushing', 'rushingYardsPerGame']]
+    .forEach(([c, nm]) => res.push(['categories ' + c + '.' + nm, (names[c] || []).includes(nm), '']));
+  const opp = (d.teams || []).filter(t => (t.categories || []).some(c => String(c.splitId) === '900' || /^opponent/i.test(c.displayName || ''))).length;
+  res.push(['teams[].categories opponent side', n > 0 && opp / n >= 0.9, opp + '/' + n]);
+  return res;
+}
 /* Values at a path; a list in the middle of a path ([]) contributes one value per item. */
 function valuesAt(obj, path) {
   let cur = [obj];
@@ -66,6 +96,12 @@ async function main() {
     const pick = ev.find(e => st(e) === 'in') || ev.filter(e => st(e) === 'post').pop();
     live = (ev.find(e => st(e) === 'in') || {}).id || '';
     gameId = pick && pick.id;
+    const pre = ev.find(e => st(e) === 'pre');
+    if (pre) check(await get(API + '/summary?event=' + pre.id), PREGAME).forEach(r => res.push(['pregame ' + pre.id + ' ' + r[0], r[1], r[2]]));
+    try { checkFpi(await get(FPI_URL)).forEach(r => res.push(['fpi ' + r[0], r[1], r[2]])); }
+    catch (e) { res.push(['fpi could be read', false, e.message]); }
+    try { checkRanks(await get(RANKS_URL)).forEach(r => res.push(['league ranks ' + r[0], r[1], r[2]])); }
+    catch (e) { res.push(['league ranks could be read', false, e.message]); }
   }
   if (gameId) checkSummary(await get(API + '/summary?event=' + gameId)).forEach(r => res.push(['summary ' + gameId + ' ' + r[0], r[1], r[2]]));
   else res.push(['a game to check the summary on', true, 'none this week yet']);
@@ -76,4 +112,4 @@ async function main() {
   process.exitCode = fail ? 1 : 0;
 }
 if (require.main === module) main().catch(e => { console.log('  FAIL  ESPN could not be read: ' + e.message + '\nlive='); process.exitCode = 1; });
-module.exports = { valuesAt, check, checkBoard, checkSummary, BOARD, SUMMARY };
+module.exports = { valuesAt, check, checkBoard, checkSummary, checkFpi, checkRanks, BOARD, SUMMARY, PREGAME };

@@ -23,7 +23,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
           npm init -y >/dev/null
-          npm i -s playwright three@0.128.0
+          # Pinned, so a check never turns red because a tool updated itself; update them as a beta change.
+          npm i -s playwright@1.63.0 three@0.128.0 typescript@6.0.2 eslint@10.1.0
           npx playwright install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           echo "THREE_JS=$RUNNER_TEMP/tools/node_modules/three/build/three.min.js" >> "$GITHUB_ENV"
@@ -34,14 +35,24 @@ jobs:
             if [ -f "$f" ]; then node --check "$f" || fail=1; fi
           done
           exit $fail
-      - name: Shared data files are readable (players.json, crews.json)
+      - name: Shared data files are readable (players.json, crews.json, ranks.json)
         if: always()
         run: |
           python3 -c "import json; d=json.load(open('players.json')); n=len(d['players']); print(n, 'players'); assert n >= 1700, 'players.json looks incomplete'"
           python3 -c "import json; json.load(open('crews.json')); print('crews.json ok')"
+          python3 -c "import json; d=json.load(open('ranks.json')); assert d['season']==0, 'ranks.json in the repo must stay the empty sample (season 0); the live one is on the data branch'; print('ranks.json ok')"
       - name: Unit check
         if: always()
         run: node tests/unit.js
+      - name: Design check
+        if: always()
+        run: node tests/design.js
+      - name: Type check
+        if: always()
+        run: node tests/types.js
+      - name: Lint check
+        if: always()
+        run: node tests/lint.js
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
@@ -67,3 +78,21 @@ jobs:
       - name: Reporting check
         if: always()
         run: node tests/monitor.js
+      # Pictures: production (main) is drawn on this same machine first, so fonts and graphics cancel out, then
+      # this commit is compared with it. Listed only (a go-live's changes are intended); the diff images are kept
+      # as a download ("visual-diff") for the go-live. Main's own run has nothing to compare and skips it.
+      - name: Visual check (listed, compared with production drawn here)
+        if: always() && github.ref_name != 'main'
+        run: |
+          git fetch -q --depth=1 origin main
+          git worktree add -q "$RUNNER_TEMP/prod" FETCH_HEAD
+          (cd "$RUNNER_TEMP/prod" && CHECK_PORT=8766 node tests/visual.js --accept >/dev/null 2>&1) || true
+          VISUAL_GOLD="$RUNNER_TEMP/prod/tests/visual" node tests/visual.js || true
+      - name: Keep the picture differences
+        if: always() && github.ref_name != 'main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff
+          path: tests/out/visual-diff/
+          if-no-files-found: ignore
+          retention-days: 14

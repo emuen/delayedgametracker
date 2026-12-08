@@ -1,0 +1,18 @@
+{
+  "//": "Type check settings for tests/types.js, which picks the page scripts from index.html (they share one global scope and are checked together).",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2022",
+    "lib": [
+      "es2022",
+      "dom",
+      "dom.iterable"
+    ],
+    "strict": false,
+    "skipLibCheck": true,
+    "types": [],
+    "noImplicitAny": true
+  }
+}
