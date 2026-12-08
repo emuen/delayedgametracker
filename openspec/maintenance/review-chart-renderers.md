@@ -8,31 +8,31 @@ Reviewed: 2026-11-29 · 2 files · No spoiler risk (the renderers only draw the 
 - Severity: bug
 - Where: chart2d.js and chart3d.js, font preload at the top of each file (plus `DISPLAY` in drivecore.js, which both use)
 - What: Both renderers wait for "Barlow Condensed" and "Inter", and draw end-zone names and yard numbers in `K.DISPLAY` = "Barlow Condensed". Since the Ballpark × Station look went live, index.html only loads Big Shoulders Display and Work Sans. So the yard numbers, end-zone names, chips and banners on every chart fall back to Arial Narrow or the phone's plain sans-serif instead of the display font. Also, `document.fonts.load` for a font that isn't declared finishes at once, so "fonts ready" fires before Work Sans and Big Shoulders have actually arrived. The first pictures drawn after opening can then use fallback fonts, and they stay cached under the same key until the drive changes.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 2. Still pictures stay in the old look after the phone switches between light and dark
 - Severity: bug
 - Where: chart2d.js `render` and `background`; chart3d.js `render`, `fieldTexture`, `skyTexture`, `build` (ground colour)
 - What: Dark or light is read from `matchMedia` while a picture is drawn, but the picture cache key (`JSON.stringify(spec)` + photo version) doesn't include the mode. When the phone switches automatically at sunset, which is common during evening games, the page switches to dark but up to 20 cached drive pictures stay light (or the other way round) until their drive changes. The visual-style spec requires the charts to use the dark look in dark mode. Fixing this needs the mode in the cache key, plus a re-render when the mode changes (no listener exists anywhere).
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 3. A lost 3D context gives black drive pictures with no switch to the flat chart
 - Severity: risk
 - Where: chart3d.js `renderer`, `render`
 - What: All still pictures share one WebGL renderer. If the phone's browser drops that context (iOS does this under memory pressure or after a long time in the background, which is likely over a long game with the screen kept on), three.js doesn't throw. It just draws nothing, and `render` copies an empty canvas into a JPEG. The result is a black chart with only the info box on top, and it gets cached. The fallback to the flat chart in chartspec.js only happens on an exception, so it never kicks in. There is no `webglcontextlost` handling.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 4. In 3D still pictures, the farthest lane of a long drive loses its fade when plays are dimmed
 - Severity: tidy
 - Where: chart3d.js `render` (dimming block after `hasFocus`)
 - What: The still picture first sets each lane's fade (`row.alpha`, fractional for the last lane before the info box, and 0.4 × alpha for an offsetting-fouls ghost). The dim block for a drive in progress (`dimFrom`) or a picked play (`focus`) then overwrites `opacity` without multiplying by `row.alpha`. On long drives the farthest lane jumps to a stronger opacity when the live animation hands over to the still picture, and while stepping. The replay's `setDim` and the flat chart both multiply by alpha.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 5. The injury scene isn't in any spec and only exists in 3D
 - Severity: tidy
 - Where: chart3d.js `makeHurt` / `hurtFrame` (and the live-only `spec.easter` flag from live.js)
 - What: During live animation, a player-down scene with medic robots plays for about 8 seconds in the hold after a play with `hurt`. No spec mentions it (nor the "gdd" easter egg). The flat chart has no equivalent, so phones without 3D just get the long hold with nothing moving, which conflicts with the "same information" rule of the flat fallback. Either add it to the drive-chart spec (and say what the flat chart does), or decide it's 3D-only on purpose.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 6. Leftover code
 - Severity: tidy
@@ -44,7 +44,7 @@ Reviewed: 2026-11-29 · 2 files · No spoiler risk (the renderers only draw the 
   - Unused: `Chart2D.ready` and `Chart3D.ready`, `ci` in 3D `render`, `mainF`, `n`, `tz`, the overwritten first assignment in 2D `stub`, and the one-line `B0`.
   - The chart3d.js header still says "(test)", and its spec comment (types, `los`) is out of date.
   - The 3D `split` guess for passes with a run after the catch (`parts.length === 3 && QuadraticBezierCurve3`) does what the 2D `hasRun` branch does in one explicit line.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 7. The drawing decisions for each play are written twice
 - Severity: craft

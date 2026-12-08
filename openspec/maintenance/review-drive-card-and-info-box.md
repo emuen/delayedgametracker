@@ -8,43 +8,43 @@ Reviewed: 2026-11-29 · 3 files · Works and passes all checks; one visible layo
 - Severity: bug
 - Where: drivecore.js `drawOverlay` (the `if (c.note)` block)
 - What: The head line ("2nd & 7 · LAC 43  (Q1 3:53)") is never shortened or squeezed, and any note is written straight after it. Notes like "challenge by LAC: reversed", "after review: upheld" or "after LAR timeout #2" run past the box's right edge into the space kept for photo cards, so the cards cover them or they run off the chart. Seen in the play check picture for `rev_chal_rev#0`: the note sits outside the box, over the sky. This breaks the fixed-size box rule (info-box spec) and the "no cut-off text without an ellipsis" rule (visual-style spec). It happens on every reviewed play, every fake punt or fake field goal, and on the pre-snap beat after every timeout.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 2. Review rulings and try results can show before the stream gets there
 - Severity: risk
 - Where: chartspec.js `noteOf` / `calloutOf` (review note), the try note in `fieldChart3D` (`tryNote`, TD banner `sub`, label "TD · 2-pt failed"); the text comes from feed.js `ftext` / `reviewNote`
 - What: The delay is timed from when a play first arrives, but the chart always uses ESPN's latest text for that play. When ESPN later edits an already-shown play (a challenge or booth review is decided, or the extra point / two-point result is added to the touchdown play), the change appears on the page straight away, up to one delay ahead of the stream. Example: an incompletion is shown, the challenge is decided a few minutes later, and "challenge by LAC: reversed" with the new 31-yard result appears about 45 s before the referee announces it on DAZN. The same goes for "PAT missed" / "2-pt failed" on the TD chip, label and banner, in the game view and the ticker sheet. I couldn't check against live ESPN data from the sandbox how often ESPN edits play text like this, so check that first. A possible fix is to keep each play's text as it was one delay ago (like the stats snapshots in `S.snaps`).
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 3. A finished replay's leftover timer can stop the next replay
 - Severity: tidy
 - Where: drivecard.js `bind` → `replay` (the `onDone` timeout)
 - What: When a replay ends, a timer waits for the replay pause and then returns the card to rest if it is still replaying. It doesn't check that it is still the same replay. If the user taps Stop and then Replay during that pause, the old timer goes off and stops the new replay right at its start. Fix: keep the timer id and clear it in `stopCtrl`, or give each replay a number and compare it.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 4. A failed roster fetch is never tried again
 - Severity: tidy
 - Where: chartspec.js `rosterLoad`
 - What: `ROSTER[id]` is set to an empty list before the fetch, and stays empty if the fetch fails (for example a weak phone signal when the game opens). For the rest of the session, players who aren't in the box score yet (early in a game, most defenders and backups) get no number plate and no photo card. Fix: on failure, delete `ROSTER[id]` (perhaps with a short back-off) so the next render tries again.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 5. Red and rust-red used outside changes of possession
 - Severity: tidy
 - Where: drivecore.js `chipFor` (sack and loss chips `#b4441d`, blocked kick and missed field goal chips `#c62828`), `overlayState` fallback banner; chartspec.js safety banner (`RED`) and the sack chip
 - What: The drive-chart spec says red is used only for changes of possession, and the visual-style spec says no browns. Sacks and lost yards get a rust-red chip, and a safety gets a red banner, but neither changes possession on that play. A missed field goal does hand over the ball, so it arguably fits the rule. This is the owner's call: either make sack and loss chips neutral (like "No gain") and the safety banner the scoring team's colour, or write the exceptions into the spec.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 6. Chart text uses a font the page never loads
 - Severity: tidy
 - Where: drivecore.js `DISPLAY` (also used by chart2d.js and chart3d.js)
 - What: Chips, banners, lane labels, number plates and photo-card numbers on the chart ask for "Barlow Condensed". The page only loads Big Shoulders Display and Work Sans, so on the phone this text falls back to Arial Narrow or the system sans-serif, not the page's display type. Fix: point `DISPLAY` at "Big Shoulders Display" (it is already loaded) and check the chip widths in the picture sheet.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 7. The injury scene and its shout are not in any spec
 - Severity: tidy
 - Where: drivecore.js `plan` / `overlayState` / `doinkWatch` (`HURT`, "PLAYER DOWN" banner, `onHurt`); chartspec.js `row.hurt`
 - What: The live animation shows a "PLAYER DOWN" banner with the injured player's name, and plays a shout through `onHurt`. The other-games spec lists the only sounds allowed (chime, doink, Colts sack shout), and no spec mentions the injury scene. Either add it to the specs at the next go-live or remove it.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 8. Leftovers: dead code, flags and stale comments
 - Severity: tidy
@@ -59,7 +59,7 @@ Reviewed: 2026-11-29 · 3 files · Works and passes all checks; one visible layo
   - The goal-posts comment has come apart from `GOAL` (the `HURT` line sits between them), and two comment lines in a row describe the hold before `emph`.
 
   Remove or correct each.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026), per its release notes
 
 ### 9. Play-text clean-up is a long chain of dense patterns
 - Severity: craft

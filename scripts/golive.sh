@@ -23,6 +23,8 @@ node tests/visual.js > tests/out/golive-visual.txt 2>&1; visual=$?
 node tests/load.js > tests/out/golive-load.txt 2>&1; load=$?
 node tests/ui.js > tests/out/golive-ui.txt 2>&1; ui=$?
 node tests/monitor.js > tests/out/golive-monitor.txt 2>&1; monitor=$?
+node tests/types.js > tests/out/golive-types.txt 2>&1; types=$?
+node tests/lint.js > tests/out/golive-lint.txt 2>&1; lint=$?
 node tests/design.js > tests/out/golive-design.txt 2>&1; design=$?
 [ -n "$started" ] && kill "$started"
 
@@ -37,6 +39,10 @@ echo "Load check:  $(res $load)   $(grep -o '[0-9]* load checks · [0-9]* failed
 echo "UI check:    $(res $ui)   $(grep -o '[0-9]* screens · [0-9]* flags · [0-9]* page errors' tests/out/golive-ui.txt)"
 echo "Design check: $(res $design)  $(grep -o '[0-9]* design checks · [0-9]* failed' tests/out/golive-design.txt)"
 echo "Reporting check: $(res $monitor)   $(grep -o '[0-9]* reporting checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-monitor.txt)"
+echo "Type check:  $(res $types)   $(grep -o '[0-9]* new problems · [0-9]* known' tests/out/golive-types.txt)"
+echo "Lint check:  $(res $lint)   $(grep -o '[0-9]* new problems · [0-9]* known · [0-9]* new links' tests/out/golive-lint.txt)"
+findings=$(./scripts/open-findings.sh); echo "Review records: $([ -z "$findings" ] && echo "pass   no bug, risk or tidy finding open" || echo "FAIL   findings still open (finish.sh refuses):")"
+[ -n "$findings" ] && echo "$findings"
 echo
 # Errors (including page errors) on any check must be fixed on beta first.
 grep -h 'ERROR' tests/out/golive-play.txt tests/out/golive-delay.txt tests/out/golive-rules.txt tests/out/golive-ui.txt tests/out/golive-monitor.txt
@@ -54,7 +60,9 @@ fi
 [ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt | grep -v 'PAGE ERROR'
 [ "$design" -ne 0 ] && grep 'FAIL' tests/out/golive-design.txt
 [ "$monitor" -ne 0 ] && grep 'FAIL' tests/out/golive-monitor.txt | grep -v 'PAGE ERROR'
+[ "$types" -ne 0 ] && grep 'FAIL' tests/out/golive-types.txt
+[ "$lint" -ne 0 ] && grep 'FAIL' tests/out/golive-lint.txt
 [ "$ui" -ne 0 ] && sed -n '/^$/,$p' tests/out/golive-ui.txt | grep -v 'PAGE ERROR' | head -40
 # A "FAIL" on the play check is expected when there are differences: they are what the owner confirms.
-# Errors, page errors, delay, rules and design failures and UI flags must be fixed on beta first.
+# Errors, page errors, delay, rules, design, type and lint failures and UI flags must be fixed on beta first.
 exit 0

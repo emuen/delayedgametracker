@@ -17,6 +17,8 @@ outcomes=$(grep -c '^- Outcome: ' "$review")
 open=$(grep -c '^- Outcome: open' "$review")
 if [ "$findings" -ne "$outcomes" ]; then echo "Stopped: $findings findings but $outcomes outcomes in $review."; exit 1; fi
 if [ "$open" -ne 0 ]; then echo "Stopped: $open finding(s) still open in $review."; awk '/^### /{t=$0} /^- Outcome: open/{print t}' "$review"; exit 1; fi
+# Full reviews of existing code: every bug, risk and tidy finding must have an outcome too.
+left=$(./scripts/open-findings.sh) || { echo "Stopped: findings still open in the full reviews (fix them on beta, then write what was done in place of 'Outcome: open'):"; echo "$left"; exit 1; }
 OPENSPEC_TELEMETRY=0 openspec validate "$name" --strict || exit 1
 
 started=""

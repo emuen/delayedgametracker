@@ -23,7 +23,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
           npm init -y >/dev/null
-          npm i -s playwright three@0.128.0
+          # Pinned, so a check never turns red because a tool updated itself; update them as a beta change.
+          npm i -s playwright@1.63.0 three@0.128.0 typescript@6.0.2 eslint@10.1.0
           npx playwright install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           echo "THREE_JS=$RUNNER_TEMP/tools/node_modules/three/build/three.min.js" >> "$GITHUB_ENV"
@@ -46,6 +47,12 @@ jobs:
       - name: Design check
         if: always()
         run: node tests/design.js
+      - name: Type check
+        if: always()
+        run: node tests/types.js
+      - name: Lint check
+        if: always()
+        run: node tests/lint.js
       - name: Serve the site
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &

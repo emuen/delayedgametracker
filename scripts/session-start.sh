@@ -5,6 +5,9 @@
 cd "$(dirname "$0")/.."
 export OPENSPEC_TELEMETRY=0
 command -v openspec >/dev/null 2>&1 || npm i -g @fission-ai/openspec@latest >/dev/null 2>&1 || echo "! openspec install failed"
+# The type and lint checks' tools, at the versions GitHub uses (.github/workflows/checks.yml).
+tsc -v 2>/dev/null | grep -q "Version 6\.0\.2" || npm i -g typescript@6.0.2 >/dev/null 2>&1 || echo "! TypeScript install failed"
+eslint -v 2>/dev/null | grep -q "v10\.1\.0" || npm i -g eslint@10.1.0 >/dev/null 2>&1 || echo "! ESLint install failed"
 T=/home/claude/test3d
 [ -f "$T/node_modules/three/build/three.min.js" ] || { mkdir -p "$T" && cd "$T" && npm init -y >/dev/null && npm i -s three@0.128.0 >/dev/null 2>&1; cd - >/dev/null; } || echo "! three.js install failed"
 # Work happens on the beta branch; production (main) changes only through a go-live pull request.

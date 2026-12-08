@@ -120,7 +120,7 @@ function pruneSnaps(){
    collected is your delay old (other games in the list and ticker). EARLY caches it per game. */
 var EARLY={};
 function delayedState(j){
-  var now=Date.now(), best=null;
+  var now=Date.now(), best=/** @type {any} */(null);
   allPlays(j).forEach(function(p){
     var w=Date.parse(p.wallclock);
     if(!isNaN(w)&&happenedDue(w,now)&&p.homeScore!=null)best=p;
@@ -134,7 +134,7 @@ function fetchEarly(id,done){
   var E=EARLY[id]; if(E&&(E.loading||Date.now()-E.t<EARLY_RETRY_MS))return;
   EARLY[id]={loading:1};
   getJSON(API+"/summary?event="+id).then(function(j){
-    var d=delayedState(j); if(!d){delete EARLY[id];return}
+    var d=/** @type {any} */(delayedState(j)); if(!d){delete EARLY[id];return}
     d.t=Date.now(); EARLY[id]=d; if(done)done(j);
   }).catch(function(){delete EARLY[id]});
 }

@@ -10,31 +10,31 @@ Scope: full review of feed.js, core.js, live.js, stats.js, main.js as they are o
 - Severity: bug
 - Where: live.js `liveTick` / `liveFrame` (fixed reveal time in `S.live`); games.js `setDelay` (doesn't touch `S.live`); main.js sync tap
 - What: The page lines up the live animation of the next play from about 11 s before it is due, and fixes the moment the result lands (`tReveal = playTime + delay`) at that point. If the user raises the delay in that window (+5, +30, or "Just happened on TV"), the animation still lands the result at the old time, up to the added seconds ahead of the stream. When the animation ends, `render()` applies the new delay and the play disappears again. That is a spoiler, and it breaks "The delay is made longer: plays that are now newer than the delay disappear again". Lowering the delay the other way round shows the play straight away in the list and the still chart, then plays it again as "live" a few seconds later. The delay check doesn't cover the live animation, so this goes unnoticed.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 2. A play with no ESPN timestamp skips the delay after opening or a gap, and so do all the plays before it
 - Severity: bug
 - Where: feed.js `playTime` (estimated branch: `isNaN(w)?0:...`) together with `visibleIds`
 - What: When the page opens a game, or comes back after more than 30 s without an update (phone locked, offline, a failed poll or two), the new plays are timed from ESPN's `wallclock`. If a play has no `wallclock`, `playTime` returns 0, so the play counts as due straight away. `visibleIds` shows everything up to the newest due play, so if that play is the newest one, every play is shown at once with no delay. I checked this in the page: five plays that happened 10 s ago were all hidden, and removing the timestamp from the newest one made all five show. ESPN does leave the timestamp out: 4 of the 1,865 plays in `tests/fixtures.json` have none, including a strip-sack fumble, a fumble recovery and a defensive two-point return, exactly the plays that matter most. Fix: when there is no timestamp, use the time the page received the play (`seen`) instead of 0. Add a case to `tests/delay.js`.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 3. "Final" in the game view relies on ESPN sending an "End of Game" entry
 - Severity: risk
 - Where: render.js `render` (`S.state==="post"&&allShown`), used by stats.js `renderStats` (final box score) and by the score bug; the state comes from core.js `poll`
 - What: The game view shows "Final", "Game over. Everything is shown.", the final box score and hides the timeouts as soon as ESPN says the game is over and every play in the feed is showing. Nothing checks *when* the game ended. This only holds the delay because ESPN usually adds an "End of Game" entry, which is held back like a play. If ESPN flips the game to over before that entry arrives, or never sends it, "Final" appears right after the last kneel-down or the last tie-game play is shown. That is up to one delay early, which breaks "Final is only shown once the stream has reached the end" (Checked by: by eye only). Fix: note when the page first saw the game as over and also require that moment to be one delay old. Add a check to `tests/delay.js`.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 4. The 3D chart's version number is in main.js, not index.html
 - Severity: tidy
 - Where: main.js startup (`ld("chart3d.js?v=38g", ...)`)
 - What: CLAUDE.md and the reviewer both say to bump `?v=` in index.html for every changed JS file. chart3d.js is the one file loaded from main.js, so a change to it that follows the rule without bumping here leaves phones running the cached old 3D chart against new drivecore.js. Either load chart3d.js from index.html like the others, or add one line to CLAUDE.md that its number lives in main.js.
-- Outcome: open
+- Outcome: kept on purpose; the project guide says chart3d.js's version number lives in main.js and to bump main.js's too (checked 8 Dec 2026)
 
 ### 5. Leftover unused pattern and a comment that has drifted from its code
 - Severity: tidy
 - Where: feed.js `NOYARD` and the comment above `ballAfter`
 - What: `NOYARD` is defined and never used. The comment "Timeouts, quarter breaks and warnings: listed, but not plays." sits above `ballAfter` but describes `isNonPlay` further down. Delete `NOYARD` and move the comment next to `isNonPlay`.
-- Outcome: open
+- Outcome: fixed in release review-fixes (live 29 Nov 2026); checked in the code and tests 8 Dec 2026
 
 ### 6. The delay rule is written in several places, mixed in with feed parsing
 - Severity: craft

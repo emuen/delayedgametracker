@@ -2,7 +2,7 @@
 "use strict";
 /* ---------- game list (landing page) ----------
    Scores stay hidden unless you switch them on, so the list can't spoil a game. */
-var LS={cal:null, flat:[], cur:null, sel:null, data:null, timer:null, err:"", scores:load("db_scores",false)};
+var LS={cal:null, flat:[], cur:null, sel:null, data:null, timer:null, err:"", scores:load("db_scores",false), hist:null, histKey:null};
 var LIST_POLL_MS={error:15000,live:30000,other:120000};   /* the week's scoreboard is read again after this long */
 var LIST_KEEP_EXTRA_MS=2*60*1000;   /* saved scoreboards are kept this much longer than the delay */
 var LIST_REFRESH_MS=5000;           /* while scores show (or a Final waits), the list is redrawn this often */

@@ -177,6 +177,7 @@ var PlayText=(function(){
 
   /* ---------- other games: the scoring line ---------- */
   /* The first pattern that matches gives the line: [pattern, line from the match]. */
+  /** @type {Array<[RegExp, function(RegExpMatchArray): string]>} */
   var SCORE_LINES=[
     [new RegExp(NM+" (\\d+) yard field goal","i"), function(m){return m[1]+", "+ydStr(+m[2])}],
     [new RegExp("INTERCEPTED by "+NM+"(?:.*? for (-?\\d+) yards?)?"), function(m){return "Intercepted by "+m[1]+(m[2]?", "+ydStr(+m[2],"return"):"")}],

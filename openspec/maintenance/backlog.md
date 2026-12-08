@@ -55,6 +55,27 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live safety-net (review)
 
+### M-042 Failures caught and only written to the console
+- Where: drivecore.js `still`, chartspec.js, drivecard.js (replay, step render, lane hits), live.js, players.js (`flush`, `changed`), alerts.js (scoring drive), main.js
+- What: ten `catch` blocks write the error with `console.log` and carry on. Nobody sees the console on a phone, so these failures never reach the owner; only some of them also call `Monitor.problem`. Found by the lint check (8 Dec 2026), which lists them as known problems.
+- Suggestion: for each, decide: a quiet problem the owner should hear about gets `Monitor.problem(key, codes)`; the rest use `console.warn`. Then `node tests/lint.js --accept` to shrink the known list.
+- Size: small
+- From: lint check, 8 Dec 2026
+
+### M-043 Unused leftovers found by the lint check
+- Where: chart2d.js (`CONE`, `u`), feed.js (`m` in the punt reader), chartspec.js (`los`), chat.js (`other`), chatui.js (`welcomeShown`, written but never read)
+- What: names that are set and never used mislead the next reader.
+- Suggestion: remove them (play, visual, UI checks show no change), then `node tests/lint.js --accept`.
+- Size: small
+- From: lint check, 8 Dec 2026
+
+### M-044 State objects gain fields the code never declares
+- Where: `S` (core.js), `DG` (alerts.js), `LS` (games.js), chart specs and a few result objects
+- What: most of the type check's 342 known problems are one pattern: an object is created with some fields and others are added later from other files. The type check can't tell such a field from a typo, so typos on those objects go unnoticed.
+- Suggestion: list every field in the object where it is created (with `null` or a default; `LS.hist` is done), file by file, then `node tests/types.js --accept`. Start with `S` and `DG`.
+- Size: medium
+- From: type check, 8 Dec 2026
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)
