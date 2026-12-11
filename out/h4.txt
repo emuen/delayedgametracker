@@ -1,0 +1,11 @@
+HTTP/2 500 
+content-type: application/json;charset=UTF-8
+content-length: 72
+access-control-allow-origin: *
+access-control-allow-methods: GET,PUT,POST,DELETE,OPTIONS,HEAD
+access-control-expose-headers: content-length,location
+content-encoding: gzip
+vary: Accept-Encoding
+cache-control: max-age=5
+date: Fri, 11 Dec 2026 07:58:40 GMT
+

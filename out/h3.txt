@@ -1,0 +1,10 @@
+HTTP/2 500 
+date: Fri, 11 Dec 2026 07:58:40 GMT
+content-type: application/json;charset=UTF-8
+access-control-allow-origin: *
+access-control-allow-methods: GET,PUT,POST,DELETE,OPTIONS,HEAD
+access-control-expose-headers: content-length,location
+via: 1.1 22b7749da47a (Varnish/7.5)
+cache-control: max-age=5
+vary: Accept-Encoding
+
