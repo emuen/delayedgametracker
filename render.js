@@ -79,8 +79,8 @@ function render(){
       :S.state==="pre"&&!V.plays.length?"Pre-game · checking every minute"
       :"Live · in sync";
   }
-  var dk=S.sumVer+"|"+V.last+"|"+S.state+"|"+Math.floor(now/30000);
-  if(S.keys.drives!==dk&&!S.replay&&!(S.live&&S.live.attached)){S.keys.drives=dk;renderDrives(j,T,V,L)}
+  var dk=S.sumVer+"|"+V.last+"|"+S.state+"|"+over+"|"+Math.floor(now/30000);
+  if(S.keys.drives!==dk&&!S.replay&&!(S.live&&S.live.attached)){S.keys.drives=dk;renderDrives(j,T,V,L,over)}
   liveTick(j,T,V);
   if(S.keys.info!==S.sumVer){S.keys.info=S.sumVer;renderInfo(j)}
   renderStats(j,T,over);
@@ -109,7 +109,7 @@ function teamTap(el,ab){
 /* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
 function badgeColors(j,T){return viewCache("badges",j,isDark(),function(){return teamColors(j,T,true)})}
 
-function renderDrives(j,T,V,L){
+function renderDrives(j,T,V,L,over){
   var drives=drivesOf(j), cur=(j.drives||{}).current, html=[], now=Date.now(), TC=badgeColors(j,T);
   var newest=null, syncId=null;
   for(var k=V.last;k>=0;k--){if(!isNonPlay(V.plays[k])){newest=V.plays[k];break}}
@@ -136,9 +136,11 @@ function renderDrives(j,T,V,L){
   });
   /* "Just happened on TV" for the newest play, under the card (it used to sit in the play list). */
   var sync=syncId?'<div class="syncrow"><button class="tvsync" data-sync="'+esc(syncId)+'">Just happened on TV</button></div>':"";
-  /* Looking at an earlier drive: the chart stays on it (no live animation) until Back to live. */
-  var back=S.chartDrive&&L&&L.d&&L.d.id!==latestId?'<div class="tolive"><span>Earlier drive</span><button class="tolive-b" data-live>Back to live drive</button></div>':"";
+  /* Looking at an earlier drive: the chart stays on it (no live animation) until Back to live.
+     Once the game is over on screen (a delay after the end) there is no live drive, so no bar (owner, Dec 2026). */
+  var back=!over&&S.chartDrive&&L&&L.d&&L.d.id!==latestId?'<div class="tolive"><span>Earlier drive</span><button class="tolive-b" data-live>Back to live drive</button></div>':"";
   var box=$("drives"), cc=$("chatCard"), inChat=!!(cc&&window.ChatUI&&ChatUI.hostsCard());
+  var keepH=chartImgHeight(box);
   if(cc)cc.innerHTML="";
   /* Before kickoff: one page (no Drives/Stats tabs), the game info below it. */
   var pg=!html.length&&S.state==="pre"&&window.Pregame?Pregame.html(j,T):"";
@@ -149,11 +151,23 @@ function renderDrives(j,T,V,L){
   html.reverse().forEach(function(x){if(x.q!==lastQ&&x.q){list.push('<h4 class="qhead">'+esc(qLabel(x.q))+'</h4>');lastQ=x.q}list.push(x.h)});
   /* With the chat open on a phone, the current drive card sits at the top of the chat sheet (chatui.js). */
   if(inChat){box.innerHTML=sync+list.join("");cc.innerHTML=L?back+fieldChart(L):""}
-  else box.innerHTML=(L?back+fieldChart(L)+sync:sync)+list.join("");
+  /* The card sticks to the top once scrolled there and the drive list scrolls under it (owner, Dec 2026). */
+  else{box.innerHTML=chartPin(box,L,back,sync)+list.join("");holdChartHeight(box,keepH)}
   var cardEl=(inChat?cc:box).querySelector(".dcard");
   if(cardEl&&S.spec3d)DriveCard.bind(cardEl,S.spec3d,{onBusy:function(on,card){
     if(on){if(S.live)endLive();S.replay=card}
     else{if(S.replay===card)S.replay=null;S.keys.drives=null;render()}}});
+}
+
+/* A new chart picture takes a moment to decode: its holder keeps the old picture's height meanwhile, so the
+   page (and the list under the pinned chart) doesn't jump on every redraw. */
+/* The card, its Back to live bar and "Just happened on TV", pinned at the top once scrolled there (stays "stuck" across redraws). */
+function chartPin(box,L,back,sync){return '<div class="chartpin'+(box.querySelector(".chartpin.stuck")?" stuck":"")+'">'+(L?back+fieldChart(L):"")+sync+'</div>'}
+function chartImgHeight(box){var i=/** @type {HTMLImageElement|null} */(box.querySelector("#c3d img"));return i?i.offsetHeight:0}
+function holdChartHeight(box,h){
+  var img=/** @type {HTMLImageElement|null} */(box.querySelector("#c3d img")); if(!h||!img||img.complete)return;
+  var hold=/** @type {HTMLElement} */(img.parentNode), free=function(){hold.style.minHeight=""};
+  hold.style.minHeight=h+"px"; img.addEventListener("load",free,{once:true}); img.addEventListener("error",free,{once:true});
 }
 
 /* Drive chart in the style of the newer NFL Game Center: the field seen at an angle,

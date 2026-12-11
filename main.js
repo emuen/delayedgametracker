@@ -9,13 +9,18 @@ $("drives").addEventListener("click",function(e){
     if(at){S.synced[id]=1;setDelay(S.delay+Math.floor((Date.now()-at)/1000))}
     return;
   }
-  /* A drive row puts that drive in the chart and brings the chart into view; the newest drive means "live". */
+  /* A drive row puts that drive in the chart; the newest drive means "live". The page doesn't jump (owner, Dec 2026):
+     the chart is pinned at the top (.chartpin), and the tapped row stays where it was under the finger. */
   var r=e.target.closest("button.drive"); if(!r||r.dataset.k==null)return;
   if(S.replay)stopReplay(); if(S.live)endLive();
-  var rows=$("drives").querySelectorAll("button.drive"), newest=rows.length?rows[0].dataset.k:null;
-  S.chartDrive=r.dataset.k===newest?null:r.dataset.k;S.keys.drives=null;
-  setTimeout(function(){render();var c=document.querySelector(".tolive")||document.querySelector(".chart");if(c&&!(window.ChatUI&&ChatUI.hostsCard()))c.scrollIntoView({behavior:"smooth",block:"start"})},0);
+  var rows=$("drives").querySelectorAll("button.drive"), newest=rows.length?rows[0].dataset.k:null, k=r.dataset.k, y0=r.getBoundingClientRect().top;
+  S.chartDrive=k===newest?null:k;S.keys.drives=null;
+  setTimeout(function(){render();var n=$("drives").querySelector('button.drive[data-k="'+CSS.escape(k)+'"]');if(n)window.scrollBy(0,n.getBoundingClientRect().top-y0);pinCheck()},0);
 });
+/* The pinned chart gets a shadow once it is stuck at the top, so the rows clearly pass under it. */
+function pinCheck(){var p=document.querySelector("#drives .chartpin");if(!p)return;
+  p.classList.toggle("stuck",getComputedStyle(p).position==="sticky"&&window.scrollY>0&&p.getBoundingClientRect().top<=parseFloat(getComputedStyle(p).top)+0.5)}
+window.addEventListener("scroll",pinCheck,{passive:true});
 /* Back to live drive (above the chart, in the game view or the chat's card). */
 document.addEventListener("click",function(e){
   if(!e.target.closest("[data-live]"))return;

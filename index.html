@@ -165,6 +165,14 @@ button.drive.on{border-color:var(--signal-fill);box-shadow:inset 0 0 0 1px var(-
 .dr::after{content:" ▸";color:var(--text-muted)}
 button.drive.on .dr::after{content:" ●";color:var(--signal-fill)}
 .syncrow{margin:-4px 0 12px}
+/* The drive card sticks to the top once scrolled there; the drive list scrolls under it (owner, Dec 2026).
+   Not on short screens (landscape phones), where the card would leave no room for the list. */
+.chartpin{display:flow-root;position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--page-bg);margin:0 calc(-1 * max(14px,env(safe-area-inset-left,0px)));padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px));transition:box-shadow .2s}
+.chartpin.stuck{box-shadow:0 6px 12px -6px var(--shadow-soft)}
+.chartpin.stuck::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--page-bg)}
+.chartpin>.syncrow{margin-top:-4px;padding-bottom:12px;margin-bottom:0}
+.chartpin+.qhead{margin-top:0}
+@media (max-height:520px){.chartpin{position:static}}
 .tolive{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:4px 4px 4px 12px;border:1px solid var(--signal-fill);border-radius:var(--r);font:700 14px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 .tolive-b{min-height:44px;padding:0 14px;border-radius:var(--rs);border:0;background:var(--signal-fill);color:var(--signal-ink);font:800 15px var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .dc-tx{margin:8px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
@@ -623,7 +631,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="core.js?v=9pbp"></script>
 <script src="delay.js?v=2ty"></script>
 <script src="feed.js?v=13rsmwecr"></script>
-<script src="render.js?v=9pbp"></script>
+<script src="render.js?v=10pbp"></script>
 <script src="playtext.js?v=3ty"></script>
 <script src="chartspec.js?v=11pbp"></script>
 <script src="drivecard.js?v=4pbp"></script>
@@ -636,6 +644,6 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="alerts.js?v=22prsmwxr"></script>
 <script src="chat.js?v=3"></script>
 <script src="chatui.js?v=11r"></script>
-<script src="main.js?v=11pbp"></script>
+<script src="main.js?v=12pbp"></script>
 </body>
 </html>
