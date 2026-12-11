@@ -1,6 +1,10 @@
 /* Delay Booth · The pregame view (one page before kickoff, no Drives/Stats tabs): each team's season so far.
    - Matchup: record, place in the division, ESPN's chances to make the playoffs and win the division.
-   - Key players: ESPN's season leaders for each team (passing, rushing, receiving, sacks, tackles).
+   - Key players: ESPN's season leaders for each team (passing, rushing, receiving, sacks, tackles), each
+     with the player's rank in the league for that stat (ESPN's league leaders, top 100; held back like the
+     team ranks: while other games this week can't show yet, the ranks from before this week, ranks.json).
+   - Injury report: a button under the key players opens a sheet with both teams' injured players
+     (ESPN's injury list in the summary; only entries from before kickoff).
    - Season per game: ESPN's pregame box score, side by side (stats.js teamCmp), with each team's rank
      among the 32 teams under every number (from ESPN's league team stats table, ranked here; while other
      games this week can't show yet, the table from before this week's games, ranks.json).
@@ -35,11 +39,18 @@ var Pregame=(function(){
     passingYardsPerGame:[["passing","netPassingYardsPerGame"],["passing","passingYardsPerGame"]],
     rushingYardsPerGame:[["rushing","rushingYardsPerGame"]]};
   var rk={at:0,data:null,busy:false}, pre={at:0,data:null,busy:false};
+  /* Player ranks: ESPN's league leaders for the game's season and season type (top 100 per stat). */
+  var PRE_LEAD_URL="https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/{y}/types/{t}/leaders?limit=100";
+  var ld={at:0,data:null,busy:false,key:""};
+  /* Injury statuses, most serious for this game first; ESPN's long names shortened. */
+  var INJ_ORDER=["Out","Doubtful","Questionable","Day-To-Day","Injured Reserve","Physically Unable to Perform","Suspension"];
+  var INJ_SHORT={"Injured Reserve":"IR","Physically Unable to Perform":"PUP","Day-To-Day":"Day to day"};
 
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
   /* ---------- reading ESPN (pure) ---------- */
-  /* A team's season leaders: [{cat, id, name, pos, num, stat, label, line}] in CATS order. */
+  /* A team's season leaders: [{cat, key, id, name, pos, num, stat, val, label, line}] in CATS order
+     (stat as ESPN shows it, val the number). */
   function leadersOf(j,teamId){
     var t=((j&&j.leaders)||[]).filter(function(x){return String(((x.team||{}).id))===String(teamId)})[0];
     if(!t)return [];
@@ -47,8 +58,8 @@ var Pregame=(function(){
     CATS.forEach(function(c){
       var cat=(t.leaders||[]).filter(function(x){return x.name===c[0]})[0], l=cat&&(cat.leaders||[])[0], a=l&&l.athlete;
       if(!a)return;
-      var ms=l.mainStat||{};
-      out.push({cat:c[1],id:String(a.id||""),name:a.displayName||a.fullName||a.shortName||"",short:a.shortName||a.displayName||"",
+      var ms=l.mainStat||{}, val=typeof l.value==="number"?l.value:parseFloat(String(ms.value==null?"":ms.value).replace(/,/g,""));
+      out.push({cat:c[1],key:c[0],val:isFinite(val)?val:null,id:String(a.id||""),name:a.displayName||a.fullName||a.shortName||"",short:a.shortName||a.displayName||"",
         pos:((a.position||{}).abbreviation)||"",num:a.jersey||"",stat:ms.value!=null?String(ms.value):String(l.value==null?"":l.value),
         label:ms.label||"",line:l.summary||""});
     });
@@ -161,16 +172,60 @@ var Pregame=(function(){
     });
     return out;
   }
+  /* ESPN's league leaders (top 100 per stat) into {stat: {athleteId: value}} for the key players'
+     stats; a stat with only a few names is left out. null if none. Pure. */
+  function leaderCols(d){
+    var out={}, n=0;
+    ((d&&d.categories)||[]).forEach(function(c){
+      if(!c||!CATS.some(function(x){return x[0]===c.name})||out[c.name])return;
+      var col={}, k=0;
+      (c.leaders||[]).forEach(function(l){
+        var m=/athletes\/(\d+)/.exec(String(((l&&l.athlete)||{}).$ref||""));
+        if(m&&typeof l.value==="number"&&isFinite(l.value)&&!(m[1] in col)){col[m[1]]=l.value;k++}
+      });
+      if(k>=20){out[c.name]=col;n++}
+    });
+    return n?out:null;
+  }
+  /* A key player's league rank for the stat shown ("4th", "T-12th"), or "" when the player isn't among
+     the leaders or the number there isn't the one shown (another season type, a late update). Pure. */
+  function playerRank(cols,p){
+    var col=cols&&p&&cols[p.key];
+    if(!col||!(p.id in col)||typeof p.val!=="number"||Math.abs(col[p.id]-p.val)>=0.051)return "";
+    return rankTx(col,p.id,false);
+  }
+  /* A team's injury report: [{id, name, pos, num, status, tag, what, back}], most serious first. Only
+     entries dated before kickoff (kick, ms; 0 = unknown): a player hurt in the game itself never shows. Pure. */
+  function injuriesOf(j,teamId,kick){
+    var t=((j&&j.injuries)||[]).filter(function(x){return String(((x&&x.team)||{}).id)===String(teamId)})[0];
+    var out=((t&&t.injuries)||[]).filter(function(x){
+      if(!x||!x.athlete||!x.status)return false;
+      var d=Date.parse(x.date||"");
+      return !kick||(isFinite(d)&&d<kick);
+    }).map(function(x){
+      var a=x.athlete, dt=x.details||{};
+      return {id:String(a.id||""),name:a.displayName||a.fullName||a.shortName||"",pos:((a.position||{}).abbreviation)||"",num:a.jersey||"",
+        status:String(x.status),tag:INJ_SHORT[x.status]||String(x.status),what:String(dt.type||""),back:String(dt.returnDate||"")};
+    });
+    function ord(s){var i=INJ_ORDER.indexOf(s);return i<0?INJ_ORDER.length:i}
+    out.sort(function(a,b){return ord(a.status)-ord(b.status)||(a.name<b.name?-1:a.name>b.name?1:0)});
+    return out;
+  }
   /* The game's season, season type and week, from its summary header. Pure. */
   function weekKey(j){
     var h=(j&&j.header)||{}, se=h.season||{}, wk=(h.week!=null?h.week:(h.competitions&&h.competitions[0]||{}).week);
     return se.year&&se.type&&wk?{season:+se.year,type:+se.type,week:+wk}:null;
   }
   /* The before-this-week table (ranks.json) for this game, or null if it is for another week. Pure. */
-  function preTable(snap,j){
+  function snapFits(snap,j){
     var k=weekKey(j);
-    if(!k||!snap||+snap.season!==k.season||+snap.type!==k.type||+snap.week!==k.week)return null;
-    return rankTable(snap.table);
+    return !!(k&&snap&&+snap.season===k.season&&+snap.type===k.type&&+snap.week===k.week);
+  }
+  function preTable(snap,j){return snapFits(snap,j)?rankTable(snap.table):null}
+  /* The before-this-week player leaders (ranks.json "players": {stat: {athleteId: value}}), or null. Pure. */
+  function prePlayers(snap,j){
+    var p=snapFits(snap,j)&&snap.players;
+    return p&&typeof p==="object"&&Object.keys(p).length?p:null;
   }
   /* May league ranks show? Other teams' numbers move them, so: only while every team playing this
      week may show its record (recordShows); not while who is playing is unknown. Pure. */
@@ -182,6 +237,7 @@ var Pregame=(function(){
 
   /* ---------- fetching ---------- */
   function report(why,e){if(typeof Monitor!=="undefined")Monitor.problem("pregame-odds",{why:why},e)}
+  function reportLeaders(why,e){if(typeof Monitor!=="undefined")Monitor.problem("pregame-leaders",{why:why},e)}
   function reportRanks(why,e){if(typeof Monitor!=="undefined")Monitor.problem("pregame-ranks",{why:why},e)}
   /* The ranks to use now: the live table while ranks may show; otherwise the one from before this
      week (ranks.json), marked old; otherwise none. */
@@ -212,6 +268,14 @@ var Pregame=(function(){
       getJSON(rootUrl("ranks.json")+"?t="+now).then(function(d){pre.data=d;pre.at=Date.now()},function(){pre.at=Date.now()})
       .then(function(){pre.busy=false;redraw()});
     }
+    var wkk=weekKey(j), lkey=wkk?PRE_LEAD_URL.replace("{y}",String(wkk.season)).replace("{t}",String(wkk.type)):"";
+    if(lkey!==ld.key){ld.key=lkey;ld.data=null;ld.at=0}
+    if(lkey&&!ld.busy&&now-ld.at>(ld.data?PRE_RANK_MS:PRE_RETRY_MS)){
+      ld.busy=true;
+      getJSON(lkey).then(function(d){if(ld.key===lkey){ld.data=d;ld.at=Date.now();if(!leaderCols(d))reportLeaders("shape")}},
+        function(e){ld.at=Date.now();reportLeaders("fetch",e)})
+      .then(function(){ld.busy=false;redraw()});
+    }
     var h=(j&&j.header)||{}, se=h.season||{}, wk=(h.week!=null?h.week:(h.competitions&&h.competitions[0]||{}).week);
     var key=se.year&&se.type&&wk?"?dates="+se.year+"&seasontype="+se.type+"&week="+wk:"";
     if(key!==board.key){board.key=key;board.ev=null;board.byes=null;board.at=0}
@@ -230,6 +294,32 @@ var Pregame=(function(){
     if(!window.Players)return "";
     var r=Players.byId(p.id)||{name:p.name,pos:p.pos,num:p.num};
     return Players.face(r,{size:44,num:p.num,bg:c&&c.bg,ink:c&&c.ink});
+  }
+  /* The two key players cards, each player with his league rank for the stat shown. */
+  function keysHtml(j,T,TC,oddsOk){
+    var parts=[];
+    /* Player ranks move with other games too: live only while the team ranks may show, else from before this week. */
+    var pc=oddsOk&&ld.data?leaderCols(ld.data):null, pold=false;
+    if(!pc){pc=prePlayers(pre.data,j);pold=!!pc}
+    var pwait=!pc&&!oddsOk&&board.ev&&(ld.data||pre.data);
+    [[T.away,TC[T.away.id]],[T.home,TC[T.home.id]]].forEach(function(x){
+      var L=leadersOf(j,x[0].id); if(!L.length)return;
+      var any=false;
+      parts.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
+        var r=playerRank(pc,p); if(r)any=true;
+        return '<li>'+face(p,x[1])+'<div class="pg-who"><small>'+esc(p.cat)+'</small><b>'+esc(p.short)+'</b><span>'+esc([p.pos,p.line].filter(Boolean).join(" · "))+'</span></div>'+
+          '<div class="pg-num"><b>'+esc(p.stat)+'</b><small>'+esc(p.label)+'</small>'+(r?'<small class="rk">'+esc(r)+' in NFL</small>':'')+'</div></li>'}).join("")+'</ul>'+
+        (any&&pold?'<div class="pg-src">NFL rank before this week\'s games</div>':pwait?'<div class="pg-src">NFL ranks show once the games under way match your delay.</div>':'')+'</div>');
+    });
+    return parts.join("");
+  }
+  /* The injury report button (the sheet itself is drawn by drawInj). */
+  function injButton(j,T,TC){
+    if(!j.injuries)return "";
+    var kick=Date.parse(hdrComp(j).date||"")||0;
+    inj={j:j,T:T,TC:TC,kick:kick};
+    if(injOpen())drawInj();
+    return '<button type="button" class="replaybtn pg-inj" aria-haspopup="dialog">Injury report<small>'+esc(T.away.ab)+' '+injuriesOf(j,T.away.id,kick).length+' · '+esc(T.home.ab)+' '+injuriesOf(j,T.home.id,kick).length+'</small></button>';
   }
   function html(j,T){
     if(!T.away||!T.home)return "";
@@ -274,15 +364,49 @@ var Pregame=(function(){
         safe||!board.ev||(!rk.data&&!pre.data)?"":"League ranks show once the games under way match your delay.";
       out.push(teamCmp(j.boxscore,T,TC,true,ranks,note));
     }
-    [[T.away,ca],[T.home,ch]].forEach(function(x){
-      var L=leadersOf(j,x[0].id); if(!L.length)return;
-      out.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
-        return '<li>'+face(p,x[1])+'<div class="pg-who"><small>'+esc(p.cat)+'</small><b>'+esc(p.short)+'</b><span>'+esc([p.pos,p.line].filter(Boolean).join(" · "))+'</span></div>'+
-          '<div class="pg-num"><b>'+esc(p.stat)+'</b><small>'+esc(p.label)+'</small></div></li>'}).join("")+'</ul></div>');
-    });
+    out.push(keysHtml(j,T,TC,oddsOk), injButton(j,T,TC));
     out.push(divs.join(""));
     return out.join("");
   }
-  return {html:html,leadersOf:leadersOf,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,
+  /* ---------- injury report sheet ---------- */
+  var inj=null, injFrom=null;
+  function injOpen(){return !$("injSheet").hidden}
+  function drawInj(){
+    if(!inj)return;
+    var T=inj.T, parts=[];
+    [T.away,T.home].forEach(function(t){
+      var L=injuriesOf(inj.j,t.id,inj.kick), c=inj.TC[t.id]||{};
+      parts.push('<h3 class="tc-h">'+esc((window.NAMES&&NAMES[t.ab])||t.ab)+'</h3>');
+      if(!L.length){parts.push('<div class="tc-wait">No injuries reported.</div>');return}
+      parts.push('<ul class="pg-pl inj-l">'+L.map(function(p){
+        var back=p.back?new Date(p.back+"T12:00:00Z"):null, bt=back&&!isNaN(back.getTime())?"back "+back.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" (est.)":"";
+        return '<li>'+face({id:p.id,name:p.name,pos:p.pos,num:p.num},c)+'<div class="pg-who"><b>'+esc(p.name)+'</b><span>'+esc([p.pos,p.what,bt].filter(Boolean).join(" · "))+'</span></div>'+
+          '<span class="inj-st'+(INJ_ORDER.indexOf(p.status)>=0&&INJ_ORDER.indexOf(p.status)<2?' out':'')+'">'+esc(p.tag)+'</span></li>'}).join("")+'</ul>');
+    });
+    parts.push('<div class="pg-src">ESPN injury report, from before kickoff</div>');
+    $("injBody").innerHTML=parts.join("");
+  }
+  function openInj(from){
+    if(!inj)return;
+    injFrom=from||null;
+    $("injSheet").hidden=false;$("scrim").hidden=false;
+    $("injBody").scrollTop=0;$("injSheet").scrollTop=0;
+    drawInj();
+    if(window.Players&&Players.ready)Players.ready(function(){if(injOpen())drawInj()});
+    $("injDone").focus();
+  }
+  function closeInj(){
+    if($("injSheet").hidden)return false;
+    $("injSheet").hidden=true;
+    if($("sheet").hidden)$("scrim").hidden=true;
+    if(injFrom&&injFrom.isConnected&&injFrom.focus)injFrom.focus();
+    return true;
+  }
+  if(typeof document!=="undefined"){
+    document.addEventListener("click",function(ev){var t=/** @type {Element} */(ev.target), b=t&&t.closest&&t.closest(".pg-inj");if(b)openInj(b)});
+    $("injDone").onclick=closeInj;
+  }
+
+  return {html:html,closeInj:closeInj,injOpen:injOpen,leadersOf:leadersOf,leaderCols:leaderCols,playerRank:playerRank,injuriesOf:injuriesOf,prePlayers:prePlayers,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,
     rankTable:rankTable,rankTx:rankTx,ranksOf:ranksOf,ranksShow:ranksShow,weekKey:weekKey,preTable:preTable};
 })();

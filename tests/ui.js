@@ -49,8 +49,10 @@ function pregame(sum, c, liveEv) {
   const ids = Object.keys(R), ofTeam = ab => ids.filter(id => (R[id].team || R[id].t) === ab);
   const rival = liveEv.competitions[0].competitors[0].team;
   const lines = [['passingYards', 'YDS', '2,763', '264/395, 19 TD, 11 INT'], ['rushingYards', 'YDS', '812', '171 CAR, 4.7 AVG, 6 TD'], ['receivingYards', 'YDS', '1,024', '71 REC, 14.4 AVG, 7 TD'], ['sacks', 'SACK', '9.5', '9.5 SACK, 31 TOT'], ['totalTackles', 'TOT', '88', '88 TOT, 52 SOLO']];
-  sum.leaders = c.competitors.map(t => ({ team: t.team, leaders: lines.map((l, i) => { const id = ofTeam(t.team.abbreviation)[i] || '9' + i;
-    return { name: l[0], displayName: l[0], leaders: [{ value: 1, displayValue: l[3], summary: l[3], mainStat: { value: l[2], label: l[1] },
+  /* The second team's leaders have smaller numbers (0.8x), so the two cards show different ranks. */
+  sum.leaders = c.competitors.map((t, k) => ({ team: t.team, leaders: lines.map((l, i) => { const id = ofTeam(t.team.abbreviation)[i] || '9' + i;
+    const v = Math.round(+l[2].replace(',', '') * (k ? 8 : 10)) / 10;
+    return { name: l[0], displayName: l[0], leaders: [{ value: v, displayValue: l[3], summary: l[3], mainStat: { value: v.toLocaleString('en-US'), label: l[1] },
       athlete: { id, displayName: 'Christian McCaffrey-Longname ' + i, shortName: 'C. McCaffrey' + i, jersey: String(10 + i), position: { abbreviation: ['QB', 'RB', 'WR', 'DE', 'LB'][i] } } }] }; }) }));
   /* ESPN's standings rows carry the id and only the city as "team". */
   const entry = (tm, w, l) => ({ team: tm.location || String(tm.displayName).split(' ').slice(0, -1).join(' '), id: String(tm.id), stats: [{ name: 'wins', value: w }, { name: 'losses', value: l }, { name: 'overall', summary: w + '-' + l, displayValue: w + '-' + l }] });
@@ -63,7 +65,21 @@ function pregame(sum, c, liveEv) {
   const st = [['totalPointsPerGame', 'Points Per Game', '25.6', '22.1'], ['yardsPerGame', 'Total Yards', '390.8', '344.0'], ['passingYardsPerGame', 'Yards Passing', '262.1', '240.5'],
     ['rushingYardsPerGame', 'Yards Rushing', '128.7', '103.5'], ['totalPointsPerGameAllowed', 'Points Allowed Per Game', '16.0', '21.4'], ['yardsPerGameAllowed', 'Yards Allowed', '309.7', '330.2']];
   sum.boxscore = { teams: c.competitors.map((t, k) => ({ team: t.team, statistics: st.map(s => ({ name: s[0], label: s[1], displayValue: s[2 + k] })) })), players: [] };
+  /* The injury report: the away team has three (one hurt after kickoff, which must never show), the home team none. */
+  const kick = Date.parse(sum.header.competitions[0].date), hurt = (n, status, ago, type) => ({ status, date: new Date(kick - ago).toISOString(),
+    athlete: { id: ofTeam(away.abbreviation)[n] || '8' + n, displayName: 'Injured Player-Longname ' + n, jersey: String(80 + n), position: { abbreviation: 'WR' } }, details: { type, returnDate: '2026-12-27' } });
+  sum.injuries = [{ team: away, injuries: [hurt(5, 'Injured Reserve', 9e8, 'Knee - ACL'), hurt(6, 'Questionable', 9e7, 'Hamstring'), hurt(7, 'Out', 2e8, 'Ankle'), hurt(8, 'Out', -6e4, 'Concussion')] }, { team: home, injuries: [] }];
   sum.fpi = { teams: c.competitors.map((t, k) => ({ team: { id: t.team.id, abbreviation: t.team.abbreviation }, categories: [{ name: 'projections', values: k ? [12.006, 4.979, 6.8, null, 44.4, 99.8, 63.4, 18.7, 8.8, 34.5] : [10.388, 6.592, 3.2, null, 0.3, 62.5, 41.7, 10.1, 5.3, 20.0] }] })) };
+}
+
+/* ESPN's league leaders (top 100 per stat) with the pregame game's key players at their numbers. */
+function leagueLeaders(M) {
+  const pre = Object.values(M.sums).find(s => s.fpi);
+  return { categories: ['passingYards', 'rushingYards', 'receivingYards', 'sacks', 'totalTackles'].map((name, i) => {
+    const mine = pre.leaders.map(t => t.leaders[i].leaders[0]).map(l => ({ id: l.athlete.id, value: l.value }));
+    const all = Array.from({ length: 60 }, (_, k) => ({ id: '77' + k, value: Math.round(mine[0].value * (1.4 - (k + 0.37) / (30 + 15 * i)) * 10) / 10 })).concat(mine).sort((a, b) => b.value - a.value);
+    return { name, leaders: all.map(x => ({ value: x.value, athlete: { $ref: 'http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/' + x.id + '?lang=en' } })) };
+  }) };
 }
 
 /* ESPN's league team stats table (byteam) for 32 teams, the pregame game's two teams with their pregame numbers. */
@@ -159,13 +175,15 @@ const SCAN = async () => {
     const pg = await B.open(b, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true, three: 'real', fonts: 'allow', errors,
       espn: u => { const ts = u.match(/teams\/(\d+)\/schedule/); if (ts) return teamSchedule(ts[1]);
         if (/statistics\/byteam/.test(u)) return leagueTable(M);
+        if (/\/leaders\?/.test(u)) return leagueLeaders(M);
         if (/powerindex/.test(u)) return Object.values(M.sums).find(s => s.fpi).fpi; const m = u.match(/event=(\d+)/); return m ? M.sums[m[1]] || {} : sbTxt; },
       init: fav => { localStorage.clear(); localStorage.setItem('db_delay', '45'); localStorage.setItem('db_fav', fav); localStorage.setItem('db_scores', 'true'); },
       initArg: M.sb.events[0].competitions[0].competitors[0].team.abbreviation });
     await pg.addInitScript('window.__FLAGS = ' + FLAGS.toString());
     /* The league table from before this week (ranks.json from the data branch), for the pregame game's week. */
     await pg.route(/\/ranks\.json/, r => { const h = Object.values(M.sums).find(s => s.fpi).header || {};
-      r.fulfill({ contentType: 'application/json', body: JSON.stringify({ season: +h.season.year, type: +h.season.type, week: +(h.week != null ? h.week : h.competitions[0].week), table: leagueTable(M) }) }); });
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify({ season: +h.season.year, type: +h.season.type, week: +(h.week != null ? h.week : h.competitions[0].week), table: leagueTable(M),
+        players: Object.fromEntries(leagueLeaders(M).categories.map(c => [c.name, Object.fromEntries(c.leaders.map(l => [l.athlete.$ref.match(/athletes\/(\d+)/)[1], l.value]))])) }) }); });
     const snap = async (label, prep) => {
       if (prep) await prep(); await B.settle(pg);
       const f = path.join(OUT, 'ui-' + scheme + '-' + label + '.png'); await pg.screenshot({ path: f });
@@ -417,8 +435,28 @@ const SCAN = async () => {
       if (!/Season per game/.test(tx)) out.push('pregame: season per game missing');
       if (d.querySelectorAll('.cmp:not(.pg-match) .cvals .rk').length < 12) out.push('pregame: league ranks from before this week missing (a game is under way, so these should show)');
       if (!/before this week's games/.test(tx)) out.push('pregame: the ranks should say they are from before this week\'s games');
+      const prk = [...d.querySelectorAll('.pg-keys .pg-num .rk')];
+      if (prk.length !== 10 || !prk.every(r => /^(T-)?\d+(st|nd|rd|th) in NFL$/.test(r.textContent))) out.push('pregame: each key player should show his NFL rank (' + prk.length + ' of 10)');
+      if (![...d.querySelectorAll('.pg-keys .pg-src')].every(n => /before this week's games/.test(n.textContent))) out.push('pregame: key players\' ranks should say they are from before this week\'s games (a game is under way)');
+      const ib = d.querySelector('.pg-inj');
+      if (!ib) out.push('pregame: no injury report button');
+      else if (!/ 3 · .* 0$/.test(ib.textContent)) out.push('pregame: injury button should count 3 and 0 (one was hurt after kickoff): "' + ib.textContent + '"');
       if (!document.getElementById('info').offsetParent) out.push('pregame: game info missing');
       if (rows.filter(r => r.hasAttribute('data-team')).length !== rows.length) out.push('pregame: standings rows should open the team card');
+      return out; });
+    await snap('pregame key players', () => pg.evaluate(() => { const k = document.querySelectorAll('#drives .pg-keys')[1]; scrollTo(0, k.getBoundingClientRect().bottom + scrollY - innerHeight + 190); }));
+    /* Injury report: a sheet from the button; most serious first, nobody hurt after kickoff; the ✕ closes it. */
+    await snap('injury report', async () => { await pg.evaluate(() => document.querySelector('#drives .pg-inj').click());
+      await pg.waitForFunction(() => !document.getElementById('injSheet').hidden && document.querySelector('#injBody .inj-l'), null, { timeout: 15000 }); });
+    if (scheme === 'light') flags['light · injury report behaviour'] = await pg.evaluate(() => { const out = [], b = document.getElementById('injBody'), el = document.getElementById('injSheet');
+      const st = [...b.querySelectorAll('.inj-st')].map(x => x.textContent);
+      if (st.join(',') !== 'Out,Questionable,IR') out.push('injury report: expected Out, Questionable, IR in that order (' + st.join(',') + ')');
+      if (/Concussion/.test(b.textContent)) out.push('injury report: a player hurt after kickoff shows');
+      if (!/No injuries reported/.test(b.textContent)) out.push('injury report: the team without injuries should say so');
+      if (!el.querySelector('.grip')) out.push('injury report: no grab handle (not the shared sheet)');
+      document.getElementById('injDone').click();
+      if (!el.hidden) out.push('injury report: ✕ does not close it');
+      if (!document.getElementById('scrim').hidden) out.push('injury report: the dimmed background stays after closing');
       return out; });
     /* Team card: tap a team; results wait for the delay; not inside another sheet. */
     await snap('team card', async () => { await pg.evaluate(() => document.getElementById('awayAb').click());

@@ -33,6 +33,9 @@ const PREGAME = [
   ['leaders[].team.id', 1], ['leaders[].leaders[].name', 1], ['leaders[].leaders[].leaders[].athlete.id', 0.9],
   ['leaders[].leaders[].leaders[].mainStat.value', 0.9], ['standings.groups[].standings.entries[].id', 1],
   ['standings.groups[].standings.entries[].stats[].name', 1],
+  ['leaders[].leaders[].leaders[].value', 0.9],
+  ['injuries[].team.id', 1], ['injuries[].injuries[].status', 0.9], ['injuries[].injuries[].date', 0.9],
+  ['injuries[].injuries[].athlete.id', 0.9], ['injuries[].injuries[].athlete.displayName', 0.9],
 ];
 const FPI_URL = 'https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en';
 function checkFpi(f) {
@@ -83,6 +86,18 @@ function check(obj, rules) {
 }
 const checkBoard = b => check(b, BOARD);
 const checkSummary = s => check(s, SUMMARY);
+/* ESPN's league leaders (pregame key players' rank, pregame.js leaderCols): the five stats, athlete links, numbers. */
+const LEADERS_URL = y => 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/' + y.year + '/types/' + y.type + '/leaders?limit=100';
+function checkLeaders(d) {
+  const res = check(d, [['categories[].name', 1], ['categories[].leaders[].value', 0.95], ['categories[].leaders[].athlete.$ref', 0.95]]);
+  ['passingYards', 'rushingYards', 'receivingYards', 'sacks', 'totalTackles'].forEach(nm => {
+    const c = (d.categories || []).find(x => x.name === nm), n = ((c && c.leaders) || []).length;
+    res.push(['categories ' + nm, n >= 20, String(n)]);
+  });
+  const refs = (d.categories || []).flatMap(c => (c.leaders || []).map(l => String(((l.athlete || {}).$ref) || '')));
+  res.push(['athlete links carry the id', refs.length > 0 && refs.filter(r => /athletes\/\d+/.test(r)).length / refs.length >= 0.95, refs.length + ' links']);
+  return res;
+}
 
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url); return r.json(); }
 async function main() {
@@ -100,6 +115,10 @@ async function main() {
     if (pre) check(await get(API + '/summary?event=' + pre.id), PREGAME).forEach(r => res.push(['pregame ' + pre.id + ' ' + r[0], r[1], r[2]]));
     try { checkFpi(await get(FPI_URL)).forEach(r => res.push(['fpi ' + r[0], r[1], r[2]])); }
     catch (e) { res.push(['fpi could be read', false, e.message]); }
+    if (board.season && board.season.year && board.season.type) {
+      try { checkLeaders(await get(LEADERS_URL(board.season))).forEach(r => res.push(['league leaders ' + r[0], r[1], r[2]])); }
+      catch (e) { res.push(['league leaders could be read', false, e.message]); }
+    }
     try { checkRanks(await get(RANKS_URL)).forEach(r => res.push(['league ranks ' + r[0], r[1], r[2]])); }
     catch (e) { res.push(['league ranks could be read', false, e.message]); }
   }
@@ -112,4 +131,4 @@ async function main() {
   process.exitCode = fail ? 1 : 0;
 }
 if (require.main === module) main().catch(e => { console.log('  FAIL  ESPN could not be read: ' + e.message + '\nlive='); process.exitCode = 1; });
-module.exports = { valuesAt, check, checkBoard, checkSummary, checkFpi, checkRanks, BOARD, SUMMARY, PREGAME };
+module.exports = { valuesAt, check, checkBoard, checkSummary, checkFpi, checkRanks, checkLeaders, BOARD, SUMMARY, PREGAME };

@@ -665,4 +665,62 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(P.preTable(null, sum(2026, 2, 13)), null);
     assert.equal(P.preTable(Object.assign({}, snap, { table: R.cut(espn(32)) && { categories: [], teams: [] } }), sum(2026, 2, 13)), null, 'empty table');
   });
+  /* ESPN's league leaders: per stat, athlete links and numbers, best first (player i+1 has 1000-10i yards). */
+  const ldr = (n = 100, tweak = {}) => ({ categories: ['passingYards', 'rushingYards', 'receivingYards', 'sacks', 'totalTackles', 'kickoffYards'].map(name => ({ name,
+    leaders: Array.from({ length: n }, (_, i) => ({ value: tweak[i + 1] != null ? tweak[i + 1] : 1000 - 10 * i, athlete: { $ref: 'http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/' + (i + 1) + '?lang=en' } })) })) });
+  test('Pregame.leaderCols and ranks.js players: the five stats, by athlete id; short lists and odd data left out', () => {
+    const c = P.leaderCols(ldr());
+    assert.deepEqual(Object.keys(c).sort(), ['passingYards', 'receivingYards', 'rushingYards', 'sacks', 'totalTackles'], 'kickoffYards left out');
+    assert.equal(c.sacks['1'], 1000); assert.equal(c.sacks['100'], 10);
+    assert.deepEqual(plain(c), R.players(ldr()), 'the bot saves what the page reads');
+    assert.equal(P.leaderCols(ldr(19)), null, 'under 20 names: not a real list'); assert.equal(R.players(ldr(19)), null);
+    assert.ok(P.leaderCols(ldr(20)), 'exactly 20 is enough');
+    assert.equal(P.leaderCols(null), null); assert.equal(P.leaderCols({}), null); assert.equal(R.players(null), null);
+    const odd = ldr(25); odd.categories[0].leaders[0].athlete = {}; odd.categories[0].leaders[1].value = 'x';
+    assert.equal(Object.keys(P.leaderCols(odd).passingYards).length, 23, 'no link or no number: skipped');
+  });
+  test('Pregame.playerRank: the player\'s place for the stat shown, ties shared, only when the number matches', () => {
+    const c = P.leaderCols(ldr(100, { 7: 950 }));
+    const p = (id, val, key = 'passingYards') => ({ id: String(id), key, val });
+    assert.equal(P.playerRank(c, p(1, 1000)), '1st');
+    assert.equal(P.playerRank(c, p(5, 960)), '5th', 'normal');
+    assert.equal(P.playerRank(c, p(6, 950)), 'T-6th', 'same number as no. 7: shared');
+    assert.equal(P.playerRank(c, p(7, 950)), 'T-6th');
+    assert.equal(P.playerRank(c, p(8, 930)), '8th', 'after a tie');
+    assert.equal(P.playerRank(c, p(100, 10)), '100th', 'last on the list');
+    assert.equal(P.playerRank(c, p(101, 5)), '', 'not among the top 100: no rank');
+    assert.equal(P.playerRank(c, p(5, 961)), '', 'a different number (late update): no rank');
+    assert.equal(P.playerRank(c, p(5, 960.04)), '5th', 'within ESPN\'s rounding');
+    assert.equal(P.playerRank(c, p(5, null)), '', 'no number');
+    assert.equal(P.playerRank(c, p(5, 960, 'puntYards')), '', 'unknown stat');
+    assert.equal(P.playerRank(null, p(5, 960)), '', 'no list');
+  });
+  test('Pregame.leadersOf: the stat key and number with each leader', () => {
+    const j = { leaders: [{ team: { id: '4' }, leaders: [{ name: 'passingYards', leaders: [{ value: 3542, summary: 'x', athlete: { id: 39, displayName: 'Joe B' }, mainStat: { value: '3,542', label: 'YDS' } }] },
+      { name: 'sacks', leaders: [{ athlete: { id: 7, displayName: 'Trey H' }, mainStat: { value: '12.5', label: 'SACKS' } }] }] }] };
+    const L = P.leadersOf(j, 4);
+    assert.deepEqual(plain(L.map(x => [x.key, x.val, x.stat])), [['passingYards', 3542, '3,542'], ['sacks', 12.5, '12.5']], 'number from value, else from the shown stat');
+  });
+  test('Pregame.prePlayers: the before-this-week leaders only for this game\'s week', () => {
+    const snap = { season: 2026, type: 2, week: 13, table: R.cut(espn(32)), players: R.players(ldr()) };
+    assert.ok(P.prePlayers(snap, sum(2026, 2, 13)).sacks);
+    assert.equal(P.prePlayers(snap, sum(2026, 2, 14)), null, 'last week\'s snapshot');
+    assert.equal(P.prePlayers(Object.assign({}, snap, { players: undefined }), sum(2026, 2, 13)), null, 'an older file without players');
+    assert.equal(P.prePlayers(Object.assign({}, snap, { players: {} }), sum(2026, 2, 13)), null);
+    assert.equal(P.prePlayers(null, sum(2026, 2, 13)), null);
+  });
+  test('Pregame.injuriesOf: one team, most serious first, only from before kickoff', () => {
+    const kick = Date.parse('2026-12-13T18:00Z');
+    const i = (name, status, date, extra = {}) => Object.assign({ status, date, athlete: { id: name.length, displayName: name, position: { abbreviation: 'WR' } }, details: { type: 'Knee', returnDate: '2026-12-20' } }, extra);
+    const j = { injuries: [{ team: { id: '12' }, injuries: [i('Zed IR', 'Injured Reserve', '2026-11-01T10:00Z'), i('Amy Q', 'Questionable', '2026-12-12T10:00Z'),
+      i('Bob Out', 'Out', '2026-12-12T11:00Z'), i('Cal Odd', 'Holdout', '2026-12-01T10:00Z'), i('Hurt Today', 'Out', '2026-12-13T18:20Z'),
+      i('At Kick', 'Out', '2026-12-13T18:00Z'), i('No Date', 'Out', undefined), { status: 'Out' }] }, { team: { id: '4' }, injuries: [i('Other', 'Out', '2026-12-01T10:00Z')] }] };
+    const L = P.injuriesOf(j, 12, kick);
+    assert.deepEqual(plain(L.map(x => x.name)), ['Bob Out', 'Amy Q', 'Zed IR', 'Cal Odd'], 'Out, Questionable, IR, then unknown; hurt at or after kickoff, undated, no player: left out');
+    assert.deepEqual(plain(L[2]), { id: '6', name: 'Zed IR', pos: 'WR', num: '', status: 'Injured Reserve', tag: 'IR', what: 'Knee', back: '2026-12-20' });
+    assert.equal(L[3].tag, 'Holdout', 'unknown status shown as ESPN says it');
+    assert.equal(P.injuriesOf(j, 12, 0).length, 7, 'kickoff unknown: every entry with a player');
+    assert.deepEqual(plain(P.injuriesOf(j, 99, kick)), [], 'team not listed');
+    assert.deepEqual(plain(P.injuriesOf({}, 12, kick)), [], 'no injury list');
+  });
 }

@@ -1,6 +1,6 @@
 # Sheet
 
-The bottom sheet: settings, week picker, teams, the team popup and the GameDay chat all use this one container.
+The bottom sheet: settings, week picker, teams, the team popup, the injury report and the GameDay chat all use this one container.
 
 ## Anatomy
 - `page-surface` panel, top corners `radius-sheet` (16px), `shadow-sheet`, over a `shadow-scrim`.

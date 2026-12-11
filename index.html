@@ -325,6 +325,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .pg-num{text-align:right;display:flex;flex-direction:column;align-items:flex-end}
 .pg-num b{font:800 22px/1 var(--display);font-variant-numeric:tabular-nums}
 .pg-num small{font:700 11px var(--display);letter-spacing:.1em;color:var(--text-muted)}
+.pg-num .rk{font:500 11px var(--body);letter-spacing:.02em;margin-top:2px;white-space:nowrap}
+.pg-inj{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}
+.pg-inj small{font:500 12px var(--body);letter-spacing:.02em;text-transform:none;color:var(--text-muted)}
+.inj-l li{padding:8px 0 10px}
+.inj-st{font:600 15px var(--display);letter-spacing:.04em;color:var(--text-muted);white-space:nowrap;text-align:right}
+.inj-st.out{font-weight:800;color:var(--text-main)}
 .pg-st td{padding:8px 4px;border-bottom:1px solid var(--page-line);font-variant-numeric:tabular-nums}
 .pg-st tr:last-child td{border-bottom:0}
 .pg-st td:first-child{width:1.6em;color:var(--text-muted);font:600 14px var(--display)}
@@ -576,6 +582,10 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   <div class="sheethead"><button class="sx" id="tcDone" aria-label="Close">✕</button><h2 id="tcTitle">Team</h2></div>
   <div id="tcBody"></div>
 </div></div>
+<div class="sheet top2" id="injSheet" hidden role="dialog" aria-modal="true" aria-labelledby="injTitle"><div class="in">
+  <div class="sheethead"><button class="sx" id="injDone" aria-label="Close">✕</button><h2 id="injTitle">Injury report</h2></div>
+  <div id="injBody"></div>
+</div></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="in">
   <div class="sheethead"><button class="sx" id="sheetDone" aria-label="Close">✕</button><h2 id="sheetTitle">Settings</h2></div>
   <div class="sect">
@@ -628,9 +638,9 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="chartspec.js?v=11pbp"></script>
 <script src="drivecard.js?v=4pbp"></script>
 <script src="stats.js?v=2rmwpgusr"></script>
-<script src="games.js?v=24ty"></script>
+<script src="games.js?v=25in"></script>
 <script src="teamcard.js?v=2"></script>
-<script src="pregame.js?v=5sr"></script>
+<script src="pregame.js?v=6in"></script>
 <script src="live.js?v=3rm"></script>
 <script src="players.js?v=2sgrmwet"></script>
 <script src="alerts.js?v=22prsmwxr"></script>
