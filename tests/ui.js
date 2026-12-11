@@ -415,7 +415,20 @@ const SCAN = async () => {
           ok('drive list: tapping an earlier drive shows it in the chart with Back to live', S.chartDrive === k && !!on && on.dataset.k === k && !!document.querySelector('#drives .tolive'), S.chartDrive);
           document.querySelector('#drives [data-live]').click(); await new Promise(f => setTimeout(f, 80));
           ok('drive list: Back to live returns the chart to the newest drive', !S.chartDrive && !document.querySelector('.tolive') && document.querySelector('#drives button.drive').classList.contains('on'));
-          await new Promise(f => setTimeout(f, 700)); scrollTo(0, 0);
+          await new Promise(f => setTimeout(f, 700));
+          /* Pinned chart (owner, Dec 2026): scrolled down, the card sticks to the top, and tapping a drive
+             keeps the tapped row where it was (no jump to the top). */
+          scrollTo(0, document.scrollingElement.scrollHeight); await new Promise(f => setTimeout(f, 80));
+          const pin = document.querySelector('#drives .chartpin'), rs = [...document.querySelectorAll('#drives button.drive')], t = rs[rs.length - 1], k2 = t.dataset.k, y0 = t.getBoundingClientRect().top;
+          ok('pinned chart: the card sticks to the top when scrolled down', !!pin && scrollY > 0 && Math.abs(pin.getBoundingClientRect().top) < 1, pin && Math.round(pin.getBoundingClientRect().top));
+          t.click(); await new Promise(f => setTimeout(f, 80));
+          const t2 = document.querySelector('#drives button.drive[data-k="' + k2 + '"]'), pin2 = document.querySelector('#drives .chartpin');
+          ok('pinned chart: tapping a drive keeps the tapped row in place', !!t2 && Math.abs(t2.getBoundingClientRect().top - y0) < 2, t2 && Math.round(t2.getBoundingClientRect().top - y0));
+          ok('pinned chart: the card is still at the top after the tap', !!pin2 && Math.abs(pin2.getBoundingClientRect().top) < 1);
+          /* Game over on screen: no live drive, so no Back to live bar on an earlier drive. */
+          const T2 = teamsOf(S.sum); renderDrives(S.sum, T2, S.V, latestDrive(S.sum, T2, S.V), true);
+          ok('game over: no Back to live bar on an earlier drive', S.chartDrive === k2 && !document.querySelector('.tolive') && !!document.querySelector('#drives button.drive.on'));
+          S.chartDrive = null; S.keys.drives = null; render(); await new Promise(f => setTimeout(f, 700)); scrollTo(0, 0);
         }
       return out; });
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
