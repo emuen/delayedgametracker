@@ -187,11 +187,21 @@ var Pregame=(function(){
     });
     return n?out:null;
   }
+  /* Which season type's league leaders the key players are ranked in (owner, Dec 2026): the regular season
+     from week 2 on, and in the playoffs the final regular-season list; none in the preseason, week 1 or the
+     off-season, when ESPN's list is legitimately short or empty. Same rule in scripts/espn-shape.js. Pure. */
+  function leadersType(k){
+    if(!k)return 0;
+    if(k.type===3)return 2;
+    return k.type===2&&k.week>=2?2:0;
+  }
   /* A key player's league rank for the stat shown ("4th", "T-12th"), or "" when the player isn't among
      the leaders or the number there isn't the one shown (another season type, a late update). Pure. */
-  function playerRank(cols,p){
+  function playerRank(cols,p,anyVal){
     var col=cols&&p&&cols[p.key];
-    if(!col||!(p.id in col)||typeof p.val!=="number"||Math.abs(col[p.id]-p.val)>=0.051)return "";
+    /* 0.051: ESPN rounds averages to one decimal, so a smaller gap is the same number. In the playoffs (anyVal)
+       the rank is the regular season's, whatever number the game shows. */
+    if(!col||!(p.id in col)||(!anyVal&&(typeof p.val!=="number"||Math.abs(col[p.id]-p.val)>=0.051)))return "";
     return rankTx(col,p.id,false);
   }
   /* A team's injury report: [{id, name, pos, num, status, tag, what, back}], most serious first. Only
@@ -268,7 +278,7 @@ var Pregame=(function(){
       getJSON(rootUrl("ranks.json")+"?t="+now).then(function(d){pre.data=d;pre.at=Date.now()},function(){pre.at=Date.now()})
       .then(function(){pre.busy=false;redraw()});
     }
-    var wkk=weekKey(j), lkey=wkk?PRE_LEAD_URL.replace("{y}",String(wkk.season)).replace("{t}",String(wkk.type)):"";
+    var wkk=weekKey(j), lt=leadersType(wkk), lkey=lt&&wkk?PRE_LEAD_URL.replace("{y}",String(wkk.season)).replace("{t}",String(lt)):"";
     if(lkey!==ld.key){ld.key=lkey;ld.data=null;ld.at=0}
     if(lkey&&!ld.busy&&now-ld.at>(ld.data?PRE_RANK_MS:PRE_RETRY_MS)){
       ld.busy=true;
@@ -298,18 +308,20 @@ var Pregame=(function(){
   /* The two key players cards, each player with his league rank for the stat shown. */
   function keysHtml(j,T,TC,oddsOk){
     var parts=[];
-    /* Player ranks move with other games too: live only while the team ranks may show, else from before this week. */
-    var pc=oddsOk&&ld.data?leaderCols(ld.data):null, pold=false;
-    if(!pc){pc=prePlayers(pre.data,j);pold=!!pc}
-    var pwait=!pc&&!oddsOk&&board.ev&&(ld.data||pre.data);
+    /* Player ranks move with other games too: live only while the team ranks may show, else from before this week.
+       In the playoffs they are the final regular-season ranks, which no game can change, so they always show. */
+    var post=(weekKey(j)||{}).type===3, ldc=ld.data&&ld.key?leaderCols(ld.data):null;
+    var pc=(oddsOk||post)?ldc:null, pold=false;
+    if(!pc&&!post){pc=prePlayers(pre.data,j);pold=!!pc}
+    var pwait=!post&&!pc&&!oddsOk&&board.ev&&(ld.data||pre.data);
     [[T.away,TC[T.away.id]],[T.home,TC[T.home.id]]].forEach(function(x){
       var L=leadersOf(j,x[0].id); if(!L.length)return;
       var any=false;
       parts.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
-        var r=playerRank(pc,p); if(r)any=true;
+        var r=playerRank(pc,p,post); if(r)any=true;
         return '<li>'+face(p,x[1])+'<div class="pg-who"><small>'+esc(p.cat)+'</small><b>'+esc(p.short)+'</b><span>'+esc([p.pos,p.line].filter(Boolean).join(" · "))+'</span></div>'+
           '<div class="pg-num"><b>'+esc(p.stat)+'</b><small>'+esc(p.label)+'</small>'+(r?'<small class="rk">'+esc(r)+' in NFL</small>':'')+'</div></li>'}).join("")+'</ul>'+
-        (any&&pold?'<div class="pg-src">NFL rank before this week\'s games</div>':pwait?'<div class="pg-src">NFL ranks show once the games under way match your delay.</div>':'')+'</div>');
+        (any&&post?'<div class="pg-src">NFL rank in the regular season</div>':any&&pold?'<div class="pg-src">NFL rank before this week\'s games</div>':pwait?'<div class="pg-src">NFL ranks show once the games under way match your delay.</div>':'')+'</div>');
     });
     return parts.join("");
   }
@@ -407,6 +419,6 @@ var Pregame=(function(){
     $("injDone").onclick=closeInj;
   }
 
-  return {html:html,closeInj:closeInj,injOpen:injOpen,leadersOf:leadersOf,leaderCols:leaderCols,playerRank:playerRank,injuriesOf:injuriesOf,prePlayers:prePlayers,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,
+  return {html:html,closeInj:closeInj,injOpen:injOpen,leadersOf:leadersOf,leaderCols:leaderCols,leadersType:leadersType,playerRank:playerRank,injuriesOf:injuriesOf,prePlayers:prePlayers,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,
     rankTable:rankTable,rankTx:rankTx,ranksOf:ranksOf,ranksShow:ranksShow,weekKey:weekKey,preTable:preTable};
 })();

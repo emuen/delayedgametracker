@@ -695,6 +695,25 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(P.playerRank(c, p(5, 960, 'puntYards')), '', 'unknown stat');
     assert.equal(P.playerRank(null, p(5, 960)), '', 'no list');
   });
+  test('Pregame.playerRank in the playoffs: the regular-season rank whatever number the game shows', () => {
+    const c = P.leaderCols(ldr(100, { 7: 950 }));
+    const p = (id, val) => ({ id: String(id), key: 'passingYards', val });
+    assert.equal(P.playerRank(c, p(5, 310), true), '5th', 'playoff number differs: still ranked');
+    assert.equal(P.playerRank(c, p(5, null), true), '5th', 'no number');
+    assert.equal(P.playerRank(c, p(101, 5), true), '', 'not among the top 100');
+    assert.equal(P.playerRank(null, p(5, 960), true), '', 'no list');
+  });
+  test('Pregame.leadersType: regular season from week 2, final regular season in the playoffs, none otherwise', () => {
+    const k = (type, week) => ({ season: 2026, type, week });
+    assert.equal(P.leadersType(k(2, 1)), 0, 'week 1: list legitimately empty');
+    assert.equal(P.leadersType(k(2, 2)), 2, 'week 2');
+    assert.equal(P.leadersType(k(2, 18)), 2, 'week 18');
+    assert.equal(P.leadersType(k(3, 1)), 2, 'wild card: regular season');
+    assert.equal(P.leadersType(k(3, 5)), 2, 'Super Bowl: regular season');
+    assert.equal(P.leadersType(k(1, 3)), 0, 'preseason');
+    assert.equal(P.leadersType(k(4, 1)), 0, 'off-season');
+    assert.equal(P.leadersType(null), 0, 'unknown week');
+  });
   test('Pregame.leadersOf: the stat key and number with each leader', () => {
     const j = { leaders: [{ team: { id: '4' }, leaders: [{ name: 'passingYards', leaders: [{ value: 3542, summary: 'x', athlete: { id: 39, displayName: 'Joe B' }, mainStat: { value: '3,542', label: 'YDS' } }] },
       { name: 'sacks', leaders: [{ athlete: { id: 7, displayName: 'Trey H' }, mainStat: { value: '12.5', label: 'SACKS' } }] }] }] };

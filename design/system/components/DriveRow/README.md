@@ -15,7 +15,7 @@ One row per drive in the drive list, newest first; tapping a row shows that driv
 ## Pinned chart (`.chartpin`)
 - The bar, the drive card and "Just happened on TV" sit in one wrapper. Scrolling down to it makes it stick to the top of the screen, below the safe area, and the drive list scrolls underneath it on the page background. Switching drives needs no scrolling.
 - While stuck it has a soft bottom shadow (`shadow-soft`).
-- Not pinned on short screens (height 520px or less, landscape phones), nor in the phone chat sheet where the card sits at the top of the chat.
+- Not pinned on short screens (under 600px tall: small phones, landscape), where tapping a drive scrolls the chart into view instead, nor in the phone chat sheet where the card sits at the top of the chat.
 
 ## Colour rules
 - Signal yellow only marks the shown drive and the way back to the live one.

@@ -431,6 +431,23 @@ const SCAN = async () => {
           S.chartDrive = null; S.keys.drives = null; render(); await new Promise(f => setTimeout(f, 700)); scrollTo(0, 0);
         }
       return out; });
+    /* Short screens (small phones, landscape): the chart isn't pinned, so tapping a drive scrolls the chart into view. */
+    if (scheme === 'light') {
+      const vp = pg.viewportSize(); await pg.setViewportSize({ width: vp.width, height: 560 }); await new Promise(f => setTimeout(f, 300));
+      flags['light · short screen drive list'] = await pg.evaluate(async () => { const out = [], ok = (n, c, d) => { if (!c) out.push(n + (d ? ' (' + d + ')' : '')); };
+        const pin = document.querySelector('#drives .chartpin');
+        ok('short screen: the chart is not pinned', !!pin && getComputedStyle(pin).position === 'static', pin && getComputedStyle(pin).position);
+        scrollTo(0, document.scrollingElement.scrollHeight); await new Promise(f => setTimeout(f, 80));
+        const rs = [...document.querySelectorAll('#drives button.drive')];
+        if (rs.length > 1) {
+          rs[rs.length - 1].click(); await new Promise(f => setTimeout(f, 120));
+          const p2 = document.querySelector('#drives .chartpin'), top = p2 && Math.round(p2.getBoundingClientRect().top);
+          ok('short screen: tapping a drive brings the chart into view', !!p2 && top >= -1 && top < innerHeight, top);
+          S.chartDrive = null; S.keys.drives = null; render(); await new Promise(f => setTimeout(f, 700));
+        }
+        scrollTo(0, 0); return out; });
+      await pg.setViewportSize(vp); await new Promise(f => setTimeout(f, 300));
+    }
     await snap('stats', () => pg.evaluate(() => { scrollTo(0, 0); document.getElementById('tabStats').click(); }));
     /* Pregame view (spec scoreboard-and-game-list): matchup, key players, standings; season averages in the stats tab. */
     const preId = Object.keys(M.sums).find(k => M.sums[k].fpi);

@@ -159,11 +159,11 @@ function renderDrives(j,T,V,L,over){
     else{if(S.replay===card)S.replay=null;S.keys.drives=null;render()}}});
 }
 
-/* A new chart picture takes a moment to decode: its holder keeps the old picture's height meanwhile, so the
-   page (and the list under the pinned chart) doesn't jump on every redraw. */
 /* The card, its Back to live bar and "Just happened on TV", pinned at the top once scrolled there (stays "stuck" across redraws). */
 function chartPin(box,L,back,sync){return '<div class="chartpin'+(box.querySelector(".chartpin.stuck")?" stuck":"")+'">'+(L?back+fieldChart(L):"")+sync+'</div>'}
 function chartImgHeight(box){var i=/** @type {HTMLImageElement|null} */(box.querySelector("#c3d img"));return i?i.offsetHeight:0}
+/* A new chart picture takes a moment to decode: its holder keeps the old picture's height meanwhile, so the
+   page (and the list under the pinned chart) doesn't jump on every redraw. */
 function holdChartHeight(box,h){
   var img=/** @type {HTMLImageElement|null} */(box.querySelector("#c3d img")); if(!h||!img||img.complete)return;
   var hold=/** @type {HTMLElement} */(img.parentNode), free=function(){hold.style.minHeight=""};

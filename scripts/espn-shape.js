@@ -115,8 +115,11 @@ async function main() {
     if (pre) check(await get(API + '/summary?event=' + pre.id), PREGAME).forEach(r => res.push(['pregame ' + pre.id + ' ' + r[0], r[1], r[2]]));
     try { checkFpi(await get(FPI_URL)).forEach(r => res.push(['fpi ' + r[0], r[1], r[2]])); }
     catch (e) { res.push(['fpi could be read', false, e.message]); }
-    if (board.season && board.season.year && board.season.type) {
-      try { checkLeaders(await get(LEADERS_URL(board.season))).forEach(r => res.push(['league leaders ' + r[0], r[1], r[2]])); }
+    /* Same rule as pregame.js leadersType: regular season from week 2, the final regular-season list in the
+       playoffs, nothing in the preseason, week 1 or the off-season (ESPN's list is legitimately short then). */
+    const lt = !board.season ? 0 : board.season.type === 3 ? 2 : board.season.type === 2 && ((board.week || {}).number || 0) >= 2 ? 2 : 0;
+    if (board.season && board.season.year && lt) {
+      try { checkLeaders(await get(LEADERS_URL({ year: board.season.year, type: lt }))).forEach(r => res.push(['league leaders ' + r[0], r[1], r[2]])); }
       catch (e) { res.push(['league leaders could be read', false, e.message]); }
     }
     try { checkRanks(await get(RANKS_URL)).forEach(r => res.push(['league ranks ' + r[0], r[1], r[2]])); }

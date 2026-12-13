@@ -172,7 +172,8 @@ button.drive.on .dr::after{content:" ●";color:var(--signal-fill)}
 .chartpin.stuck::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--page-bg)}
 .chartpin>.syncrow{margin-top:-4px;padding-bottom:12px;margin-bottom:0}
 .chartpin+.qhead{margin-top:0}
-@media (max-height:520px){.chartpin{position:static}}
+/* Not pinned on short screens (small phones, landscape): there the pinned card would leave the list almost no room. */
+@media (max-height:599px){.chartpin{position:static}}
 .tolive{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:4px 4px 4px 12px;border:1px solid var(--signal-fill);border-radius:var(--r);font:700 14px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 .tolive-b{min-height:44px;padding:0 14px;border-radius:var(--rs);border:0;background:var(--signal-fill);color:var(--signal-ink);font:800 15px var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .dc-tx{margin:8px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
@@ -641,19 +642,19 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 <script src="core.js?v=9pbp"></script>
 <script src="delay.js?v=2ty"></script>
 <script src="feed.js?v=13rsmwecr"></script>
-<script src="render.js?v=10pbp"></script>
+<script src="render.js?v=10pin"></script>
 <script src="playtext.js?v=3ty"></script>
 <script src="chartspec.js?v=11pbp"></script>
 <script src="drivecard.js?v=4pbp"></script>
 <script src="stats.js?v=2rmwpgusr"></script>
 <script src="games.js?v=25in"></script>
 <script src="teamcard.js?v=2"></script>
-<script src="pregame.js?v=6in"></script>
+<script src="pregame.js?v=6po"></script>
 <script src="live.js?v=3rm"></script>
 <script src="players.js?v=2sgrmwet"></script>
 <script src="alerts.js?v=22prsmwxr"></script>
 <script src="chat.js?v=3"></script>
 <script src="chatui.js?v=11r"></script>
-<script src="main.js?v=12pbp"></script>
+<script src="main.js?v=12pin"></script>
 </body>
 </html>

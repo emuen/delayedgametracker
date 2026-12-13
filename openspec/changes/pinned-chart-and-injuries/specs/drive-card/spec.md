@@ -1,7 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: The chart stays pinned over the drive list
-Once the user has scrolled to it, the drive card (with its Back to live bar and "Just happened on TV") SHALL stick to the top of the screen while the drive list scrolls beneath it; tapping a drive does not jump the page, the tapped row stays under the finger, and redraws keep the chart's height. Not pinned on short screens (landscape phones). Checked by: UI check.
+Once the user has scrolled to it, the drive card (with its Back to live bar and "Just happened on TV") SHALL stick to the top of the screen while the drive list scrolls beneath it; tapping a drive does not jump the page, the tapped row stays under the finger, and redraws keep the chart's height. Not pinned on short screens (under 600 px tall: small phones, landscape phones); there, tapping a drive scrolls the chart into view. Checked by: UI check.
+
+#### Scenario: Tapping a drive on a short screen
+- **WHEN** the screen is under 600 px tall and the user taps a drive below the chart
+- **THEN** the page scrolls up so the chart, now showing that drive, is in view
 
 #### Scenario: Switching drives while scrolled down
 - **WHEN** the user has scrolled down the drive list and taps another drive
