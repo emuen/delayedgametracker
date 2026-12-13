@@ -703,6 +703,31 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.equal(P.playerRank(c, p(101, 5), true), '', 'not among the top 100');
     assert.equal(P.playerRank(null, p(5, 960), true), '', 'no list');
   });
+  test('Pregame.pctTx: 100% and 0% only when the standings confirm them; FPI rounding otherwise shows >99% and <1%', () => {
+    assert.equal(P.pctTx(100), '>99%', 'FPI 100 but not clinched (49ers, 13 Dec 2026)');
+    assert.equal(P.pctTx(100, true), '100%', 'clinched');
+    assert.equal(P.pctTx(99.6), '>99%');
+    assert.equal(P.pctTx(99), '99%', 'exactly 99');
+    assert.equal(P.pctTx(98.6), '99%', 'rounds as before below 99');
+    assert.equal(P.pctTx(0), '<1%', 'FPI 0 but not eliminated');
+    assert.equal(P.pctTx(0, false, true), '0%', 'eliminated');
+    assert.equal(P.pctTx(0.4), '<1%');
+    assert.equal(P.pctTx(1), '1%', 'exactly 1');
+    assert.equal(P.pctTx(53), '53%');
+    assert.equal(P.pctTx(null, true), '–', 'no chance known');
+  });
+  test('Pregame.clinchOf and clinchFacts: ESPN standings marks, by team id', () => {
+    const e = (id, v) => ({ team: { id }, stats: v == null ? [{ name: 'playoffSeed', displayValue: '1' }] : [{ name: 'clincher', displayValue: v }] });
+    const d = { children: [{ standings: { entries: [e('25', null), e('22', 'e')] } }, { children: [{ standings: { entries: [e('7', 'z'), e('8', 'x'), e('9', '*')] } }] }] };
+    assert.deepEqual(JSON.parse(JSON.stringify(P.clinchOf(d))), { 22: 'e', 7: 'z', 8: 'x', 9: '*' }, 'no mark (49ers before clinching): left out');
+    assert.equal(JSON.stringify(P.clinchOf(null)), '{}');
+    assert.deepEqual({ ...P.clinchFacts('x') }, { po: true, div: false, out: false }, 'playoff spot only');
+    assert.deepEqual({ ...P.clinchFacts('y') }, { po: true, div: false, out: false }, 'y: not counted as the division');
+    assert.deepEqual({ ...P.clinchFacts('z') }, { po: true, div: true, out: false });
+    assert.deepEqual({ ...P.clinchFacts('**') }, { po: true, div: true, out: false });
+    assert.deepEqual({ ...P.clinchFacts('e') }, { po: false, div: false, out: true });
+    assert.deepEqual({ ...P.clinchFacts(undefined) }, { po: false, div: false, out: false });
+  });
   test('Pregame.leadersType: regular season from week 2, final regular season in the playoffs, none otherwise', () => {
     const k = (type, week) => ({ season: 2026, type, week });
     assert.equal(P.leadersType(k(2, 1)), 0, 'week 1: list legitimately empty');
