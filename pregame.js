@@ -25,6 +25,10 @@ var Pregame=(function(){
      0 projected wins, 1 projected losses, 4 win division %, 5 make playoffs %. */
   var FPI_W=0, FPI_DIV=4, FPI_PO=5;
   var CATS=[["passingYards","Passing"],["rushingYards","Rushing"],["receivingYards","Receiving"],["sacks","Sacks"],["totalTackles","Tackles"]];
+  /* Clinched or eliminated (ESPN's standings "clincher" mark): FPI rounds to whole chances, so 100% or 0% are
+     shown only when the standings confirm them. Read as often as the who-is-playing check would be too much. */
+  var PRE_STAND_URL="https://site.api.espn.com/apis/v2/sports/football/nfl/standings", PRE_STAND_MS=30*60*1000;
+  var stand={at:0,data:null,busy:false};
   var fpi={at:0,data:null,busy:false}, board={at:0,ev:null,byes:null,busy:false,key:""};
   /* League ranks: ESPN's team stats table for all 32 teams (own numbers and what they allowed). */
   var PRE_RANK_URL="https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=40";
@@ -115,7 +119,33 @@ var Pregame=(function(){
     if(!pct(po)||!pct(dv)||dv>po+0.5||typeof w!=="number"||w<0||w>17.5)return null;
     return {playoff:po,div:dv};
   }
-  function pctTx(x){return x==null?"–":x>0&&x<1?"<1%":x<100&&x>99?">99%":Math.round(x)+"%"}
+  /* A chance as shown (owner, Dec 2026): ESPN's FPI says 100% (or 0%) for a team that hasn't clinched (or isn't out)
+     yet, so 100% and 0% only when the standings confirm it (sure / out); otherwise ">99%" and "<1%". Pure. */
+  function pctTx(x,sure,out){
+    if(x==null)return "–";
+    if(sure)return "100%"; if(out)return "0%";
+    return x>99?">99%":x<1?"<1%":Math.round(x)+"%";
+  }
+  /* ESPN's standings into {teamId: clincher mark}: "e" eliminated; "x", "y", "z", "*" clinched a playoff
+     spot; "z" and "*" (and "**") the division too. Teams without a mark are left out. Pure. */
+  function clinchOf(d){
+    var out={};
+    (function walk(o){
+      if(!o||typeof o!=="object")return;
+      (((o.standings||{}).entries)||[]).forEach(function(e){
+        var id=String(((e&&e.team)||{}).id||""), s=((e&&e.stats)||[]).filter(function(x){return x&&x.name==="clincher"})[0];
+        var v=s&&String(s.displayValue||"").trim().toLowerCase();
+        if(id&&v)out[id]=v;
+      });
+      (o.children||[]).forEach(walk);
+    })(d);
+    return out;
+  }
+  /* What a clincher mark settles: {po: playoff spot clinched, div: division clinched, out: eliminated}. Pure. */
+  function clinchFacts(v){
+    v=v||"";
+    return {po:/^(x|y|z|\*)/.test(v),div:/^(z|\*)/.test(v),out:v==="e"};
+  }
   /* May a team's record in the standings show? Its game this week (in events): not started, or over,
      ended at least one delay ago (finalOk) and the team isn't "No spoilers" (pref "x"). No game this
      week (bye): yes. Who is playing not known yet (events null): no. Pure. */
@@ -258,8 +288,22 @@ var Pregame=(function(){
     return {tab:tab,old:!!tab};
   }
   function redraw(){if(S.view==="game"&&S.state==="pre"){S.keys.drives=null;render()}}
+  /* The standings' clinched and eliminated marks. No report on failure: without them the chances just stay at ">99%" / "<1%". */
+  function needStand(now){
+    if(stand.busy||now-stand.at<=(stand.data?PRE_STAND_MS:PRE_RETRY_MS))return;
+    stand.busy=true;
+    getJSON(PRE_STAND_URL).then(function(d){stand.data=d;stand.at=Date.now()},function(){stand.at=Date.now()})
+    .then(function(){stand.busy=false;redraw()});
+  }
+  /* The two chance rows. Clinched and eliminated follow the chances' hold-back: they are only read while the chances show. */
+  function chanceRows(T,oa,oh){
+    var cl=stand.data?clinchOf(stand.data):{}, fa=clinchFacts(cl[String(T.away.id)]), fh=clinchFacts(cl[String(T.home.id)]);
+    return [["Make playoffs",pctTx(oa&&oa.playoff,fa.po,fa.out),pctTx(oh&&oh.playoff,fh.po,fh.out)],
+      ["Win division",pctTx(oa&&oa.div,fa.div,fa.out),pctTx(oh&&oh.div,fh.div,fh.out)]];
+  }
   function need(j){
     var now=Date.now();
+    needStand(now);
     if(!fpi.busy&&(fpi.data?now-fpi.at>PRE_FPI_MS:now-fpi.at>PRE_RETRY_MS)){
       fpi.busy=true;
       getJSON(PRE_FPI_URL).then(function(d){fpi.data=d;fpi.at=Date.now();
@@ -364,7 +408,7 @@ var Pregame=(function(){
        under way or ended less than one delay ago, no No spoilers team played). */
     var oddsOk=ranksShow(board.ev,finalOk,teamPref);
     if(!oddsOk){oa=null;oh=null}
-    if(oa||oh){rows.push(["Make playoffs",pctTx(oa&&oa.playoff),pctTx(oh&&oh.playoff)]);rows.push(["Win division",pctTx(oa&&oa.div),pctTx(oh&&oh.div)])}
+    if(oa||oh)rows.push.apply(rows,chanceRows(T,oa,oh));
     var out=[];
     out.push('<p class="pg-hint">Kickoff soon. Start DAZN at kickoff, then match the first play with the delay buttons above. Tap a team for its schedule and roster.</p>');
     out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+tap(T.away.ab)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+tap(T.home.ab)+'>'+esc(T.home.ab)+'</span></div>'+
@@ -419,6 +463,6 @@ var Pregame=(function(){
     $("injDone").onclick=closeInj;
   }
 
-  return {html:html,closeInj:closeInj,injOpen:injOpen,leadersOf:leadersOf,leaderCols:leaderCols,leadersType:leadersType,playerRank:playerRank,injuriesOf:injuriesOf,prePlayers:prePlayers,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,
+  return {html:html,closeInj:closeInj,injOpen:injOpen,leadersOf:leadersOf,leaderCols:leaderCols,leadersType:leadersType,playerRank:playerRank,injuriesOf:injuriesOf,prePlayers:prePlayers,standingOf:standingOf,placeOf:placeOf,oddsOf:oddsOf,recordShows:recordShows,pctTx:pctTx,clinchOf:clinchOf,clinchFacts:clinchFacts,
     rankTable:rankTable,rankTx:rankTx,ranksOf:ranksOf,ranksShow:ranksShow,weekKey:weekKey,preTable:preTable};
 })();
