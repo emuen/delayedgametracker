@@ -104,6 +104,34 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live pregame-and-harness (review)
 
+### M-049 The player-rank hold-back choice is buried in the drawing code
+- Where: pregame.js `keysHtml`
+- What: Whether to show live ranks, ranks from before this week, or the "show once the games match your delay" note is decided inline while the HTML is built, so the unit check can't reach it. The spec's "Checked by: unit check" for "Player ranks never spoil" covers only `prePlayers`. The source choice is checked only by the UI check's single "game under way" screen. The live case, the missing-snapshot note and the fallback when the live list is unreadable have no test.
+- Suggestion: Pull the choice into a pure `rankSource(oddsOk, ldData, preData, j)` that returns `{cols, old, wait}`, and add unit tests for oddsOk true and false, a missing live list and a missing snapshot.
+- Size: small
+- From: go-live pinned-chart-and-injuries (review)
+
+### M-050 Building the injury button quietly updates the sheet's state
+- Where: pregame.js `injButton`
+- What: A function named for returning button HTML also stores the module-level `inj` snapshot and redraws the open sheet. The next reader won't expect `html()` to have side effects on another part of the page, and it makes the button harder to test. It also runs `injuriesOf` for both teams on every render, and again in `drawInj`.
+- Suggestion: In `html()`, set the snapshot and redraw the open sheet in one explicit line or helper (`injSync(j,T,TC,kick)`). Leave `injButton` to return markup only.
+- Size: small
+- From: go-live pinned-chart-and-injuries (review)
+
+### M-051 Unexplained numbers in the rank match and injury styling
+- Where: pregame.js `playerRank` (`>=0.051`), `drawInj` (`INJ_ORDER.indexOf(p.status)<2` for the bold status), `leaderCols` (`k>=20`; also in scripts/ranks.js `players` and scripts/espn-shape.js)
+- What: The reader has to guess that 0.051 means "ESPN rounds to one decimal". They also have to guess that `<2` means "Out and Doubtful are shown bold", which breaks silently if the order list is changed. The 20-name minimum is repeated in three files.
+- Suggestion: Name them, each with a one-line reason (for example `RANK_MATCH_TOL`, `INJ_BOLD=["Out","Doubtful"]`, `LEADERS_MIN`), and say in ranks.js that its minimum must match pregame.js's.
+- Size: small
+- From: go-live pinned-chart-and-injuries (review)
+
+### M-052 The pinned chart's logic is split across two files, with a misplaced comment
+- Where: render.js `chartPin` / `holdChartHeight`; main.js `pinCheck` and its scroll listener
+- What: The "stuck" shadow is set in main.js on scroll, and render.js copies it over by reading the old DOM before replacing it. To understand the pin you need both files. `pinCheck` runs a query and two `getComputedStyle` calls on every scroll event. The comment for `holdChartHeight` ("A new chart picture takes a moment to decode…") sits above `chartPin` instead.
+- Suggestion: Keep the pin's behaviour in one file (render.js, next to `chartPin`). Detect "stuck" with an IntersectionObserver on a 1 px sentinel above the pin, or cache the computed `top` once. Move the comment above `holdChartHeight`.
+- Size: small
+- From: go-live pinned-chart-and-injuries (review)
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)
