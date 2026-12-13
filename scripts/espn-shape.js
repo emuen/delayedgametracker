@@ -48,6 +48,14 @@ function checkFpi(f) {
 }
 /* ESPN's league team stats table (pregame league ranks, pregame.js): all teams, own and opponent sides,
    and the columns the pregame per-game stats are ranked by. */
+/* ESPN's standings (pregame chances: 100% / 0% only with a "clincher" mark, pregame.js clinchOf). The mark itself
+   only appears once a team clinches or is out, so only the rows and their ids are required. */
+const STAND_URL = 'https://site.api.espn.com/apis/v2/sports/football/nfl/standings';
+function checkStand(d) {
+  const ent = []; (function walk(o) { if (!o || typeof o !== 'object') return; ent.push(...(((o.standings || {}).entries) || [])); (o.children || []).forEach(walk); })(d);
+  const ids = ent.filter(e => e && e.team && e.team.id && Array.isArray(e.stats)).length;
+  return [['team rows with id and stats', ent.length >= 32 && ids === ent.length, ids + ' of ' + ent.length]];
+}
 const RANKS_URL = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=40';
 function checkRanks(d) {
   const res = check(d, [['teams[].team.id', 1], ['teams[].categories[].values', 1], ['categories[].names', 1]]);
@@ -122,6 +130,8 @@ async function main() {
       try { checkLeaders(await get(LEADERS_URL({ year: board.season.year, type: lt }))).forEach(r => res.push(['league leaders ' + r[0], r[1], r[2]])); }
       catch (e) { res.push(['league leaders could be read', false, e.message]); }
     }
+    try { checkStand(await get(STAND_URL)).forEach(r => res.push(['standings ' + r[0], r[1], r[2]])); }
+    catch (e) { res.push(['standings could be read', false, e.message]); }
     try { checkRanks(await get(RANKS_URL)).forEach(r => res.push(['league ranks ' + r[0], r[1], r[2]])); }
     catch (e) { res.push(['league ranks could be read', false, e.message]); }
   }
