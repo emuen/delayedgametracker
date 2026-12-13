@@ -48,8 +48,9 @@ function render(){
     else{el.style.removeProperty("--tc");el.style.removeProperty("--tci")}
   });
   var started=V.plays.length||S.state!=="pre";
-  $("awayPts").textContent=lastP?(lastP.awayScore||0):(started?0:"–");
-  $("homePts").textContent=lastP?(lastP.homeScore||0):(started?0:"–");
+  var sc=shownScore(V.plays,V.last);
+  $("awayPts").textContent=String(sc?sc.a:(started?0:"–"));
+  $("homePts").textContent=String(sc?sc.h:(started?0:"–"));
 
   var tol=viewCache("timeouts",j,shownKey,function(){return timeoutsLeft(j,T,V)}), showTol=!!tol&&!over;
   ["away","home"].forEach(function(k){var el=$(k+"Tol");if(!el)return;el.classList.toggle("on",showTol);if(!tol)return;
@@ -222,4 +223,14 @@ function timeoutsLeft(j,T,V){
     if(k)used[k]++;
   }
   return {max:max,away:Math.max(0,max-used.away),home:Math.max(0,max-used.home)};
+}
+
+/* The score in the header: each team's highest score among the plays shown so far. ESPN sometimes
+   sends its newest play with an empty or 0-0 score for a while; a score never goes down, so such a
+   play must not reset the header (a corrected score is fixed on the play itself, so it still shows). */
+function shownScore(plays,last){
+  if(last==null||last<0)return null;
+  var a=0,h=0;
+  for(var i=0;i<=last;i++){var p=plays[i];a=Math.max(a,+p.awayScore||0);h=Math.max(h,+p.homeScore||0)}
+  return {a:a,h:h};
 }

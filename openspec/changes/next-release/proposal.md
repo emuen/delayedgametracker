@@ -4,6 +4,7 @@
 Everyday beta changes, one line each, turned into specs at go-live.
 
 ## What Changes
+- Score header never drops back (owner's report, 13 Dec 2026: ATL–LAR showed 0-0 on production while it was 3-7): each team's score is the highest among the plays shown so far, so a newest play that ESPN sends with an empty or 0-0 score can't reset it. Checked by: by eye (cause not confirmed against the live feed).
 - GameDay chat: on beta and lab only; off on production until the owner launches it (8 Dec 2026). Its rules below get specced at that go-live (flip CHATUI_ON_PRODUCTION in chatui.js).
 - GameDay chat (owner asked, 3 Dec 2026): each game has one shared chat channel for the owner and friends (no private messages). Every message is held back so each reader sees it at the same moment of the game as its sender wrote it: it is stamped with the live moment the sender was seeing (server time minus the sender's delay) and shows at that moment plus the reader's delay; a reader ahead of the sender sees it at once; your own messages show instantly; messages are listed in game-moment order; phone clock differences don't matter (Firebase server time).
 - GameDay chat, held-back messages never leak (owner asked, 3 Dec 2026): no count of waiting messages, no typing hint, no sound, no unread dot for messages that are not yet due (a burst would give away a big play); the unread dot and the "New messages" pill only count messages already due; when you raise your delay, messages already shown stay shown and new ones follow the new delay.
