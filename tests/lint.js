@@ -30,6 +30,7 @@ const PURE = ['delay.js', 'playtext.js', 'feed.js'];
 const OUTSIDE = {
   'site.api.espn.com': 'ESPN feed (scoreboard, game summaries)',
   'site.web.api.espn.com': 'ESPN feed (pregame, standings, league stats)',
+  'sports.core.api.espn.com': 'ESPN league leaders (pregame: key players\' rank in the league)',
   'a.espncdn.com': 'ESPN team logos',
   'static.www.nfl.com': 'player photos',
   'cdnjs.cloudflare.com': 'three.js for the 3D chart',

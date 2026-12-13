@@ -68,5 +68,5 @@ No icon set. Text and a few glyphs (✕ close, ‹ › steppers, ▾ disclosure,
 
 ## Components
 
-Scoreboard, TeamBadge, GameRow, Tabs, Buttons, Switch, DelayDial, Sheet, Card, DriveRow, StatCompare, TickerChip, WeekTile, PlayerCard. The drive chart is one shared component, used the same way in the game view, the ticker replay and the chat sheet.
+Scoreboard, TeamBadge, GameRow, Tabs, Buttons, Switch, DelayDial, Sheet, Card, DriveRow, StatCompare, TickerChip, WeekTile, PlayerCard, KeyPlayers. The drive chart is one shared component, used the same way in the game view, the ticker replay and the chat sheet.
 
