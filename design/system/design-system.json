@@ -1,1 +1,26 @@
-{"v": 3, "layout": "files", "createdOnFiles": {"v": 1, "at": "2026-12-04T20:24:19Z"}, "title": "Delay Booth", "namespace": "DelayBooth", "libraries": [], "sections": {}, "groups": [], "assetGroups": {}, "blobs": {}, "docs": {"readme": "project/README.md", "sections": []}, "lastChange": {"by": "Claude", "at": "2026-12-11T12:00:00Z", "via": "GitHub \u00b7 emuen/delayedgametracker@beta", "note": "Pregame key player ranks and injury report sheet"}, "editing": "code"}
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-04T20:24:19Z"
+ },
+ "title": "Delay Booth",
+ "namespace": "DelayBooth",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-18T12:00:00Z",
+  "via": "GitHub \u00b7 emuen/delayedgametracker@beta",
+  "note": "Shared tokens for focus, fades, layers and motion; neutral dial; outline TV sync; feed banner"
+ },
+ "editing": "code"
+}

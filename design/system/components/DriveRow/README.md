@@ -5,7 +5,7 @@ One row per drive in the drive list, newest first; tapping a row shows that driv
 ## Anatomy
 - Row (`button.drive`): drive team badge `dt`, plays · yards · time in `small` / `text-muted`, result in Big Shoulders on the right, followed by a `▸`. `page-surface`, 1px `page-line` border, radius `r`, at least 52px high, full width, 8px between rows. No play-by-play under it.
 - Shown row (`.on`): the drive that is in the chart. Outlined in `signal-fill` and its `▸` becomes a `signal-fill` dot `●`.
-- Scoring results are bold.
+- Scoring results are bold. A result where the ball changed hands is `state-warn`; every other result stays `text-main`.
 - The plays of a drive are read in the drive card (stepper and the play's full text), not in the list.
 
 ## Back to live (`.tolive`)

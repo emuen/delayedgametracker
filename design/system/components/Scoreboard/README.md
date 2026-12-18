@@ -9,6 +9,8 @@ The scoreboard at the top of the game view: the most important thing on the page
 - **BALL tab**: `ball-tab` text on `signal-fill` with `signal-ink`, under the team with possession. The space is kept for both teams so nothing shifts when the ball changes hands.
 - **Middle**: quarter and clock in `clock`, down & distance in `caption` / `text-muted`.
 
+- **Final**: once the end has shown on the viewer's stream, the losing team's plate steps back to `o-dim` opacity. A tie keeps both at full strength.
+
 ## Rules
 - Tabular figures everywhere, so digits don't shift between plays.
 - Signal yellow appears here only as the BALL tab.

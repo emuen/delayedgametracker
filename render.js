@@ -1,5 +1,10 @@
 /* Delay Booth · Rendering the game view: score bar, drive list, chart choice. */
 "use strict";
+/* Feed banner after this long without fresh data from ESPN in a live game; drive results where the ball changed hands (shown red). */
+var STALE_FEED_MS=90000, TURNOVER_RES=/^(Interception|Fumble|Downs|Missed FG|Blocked FG|Blocked punt)$/;
+/* Counted from when the page was last brought back on screen too, so unlocking the phone doesn't flash the banner before the next poll. */
+var STALE_BACK_AT=Date.now();
+document.addEventListener("visibilitychange",function(){if(!document.hidden)STALE_BACK_AT=Date.now()});
 /* ---------- render ---------- */
 function render(){
   if(S.view!=="game")return;
@@ -51,6 +56,7 @@ function render(){
   var sc=shownScore(V.plays,V.last);
   $("awayPts").textContent=String(sc?sc.a:(started?0:"–"));
   $("homePts").textContent=String(sc?sc.h:(started?0:"–"));
+  finalPlates(sc,over);
 
   var tol=viewCache("timeouts",j,shownKey,function(){return timeoutsLeft(j,T,V)}), showTol=!!tol&&!over;
   ["away","home"].forEach(function(k){var el=$(k+"Tol");if(!el)return;el.classList.toggle("on",showTol);if(!tol)return;
@@ -74,8 +80,7 @@ function render(){
   $("awayBox").classList.toggle("pos",!!(posId&&T.away&&T.away.id===posId));
   $("homeBox").classList.toggle("pos",!!(posId&&T.home&&T.home.id===posId));
 
-  if(!S.err){
-    st.className="status";
+  if(!staleBanner(st,over,now)&&!S.err){st.className="status";
     st.textContent=over?"Game over. Everything is shown."
       :S.state==="pre"&&!V.plays.length?"Pre-game · checking every minute"
       :"Live · in sync";
@@ -87,6 +92,19 @@ function render(){
   renderStats(j,T,over);
 }
 
+/* Final: the losing team's plate steps back (only once the end has reached your stream). */
+function finalPlates(sc,over){
+  var aS=sc?+sc.a||0:0, hS=sc?+sc.h||0:0;
+  $("scoreRow").classList.toggle("post",!!over&&aS!==hS);
+  $("awayBox").classList.toggle("lose",!!over&&aS<hS); $("homeBox").classList.toggle("lose",!!over&&hS<aS);
+}
+/* Stale feed: live, no error, but nothing fresh from ESPN for a while; the banner says so. True while it shows. */
+function staleBanner(st,over,now){
+  var stale=!S.err&&!over&&S.state==="in"&&!!S.lastOk&&now-Math.max(S.lastOk,STALE_BACK_AT)>STALE_FEED_MS;
+  $("statusrow").classList.toggle("stale",stale);
+  if(stale){st.className="status";st.textContent="No new data for "+Math.max(1,Math.round((now-S.lastOk)/60000))+" min · still trying"}
+  return stale;
+}
 /* The retry button under the score, shown while the feed is failing. */
 $("retry").onclick=function(){$("status").textContent="Retrying…";poll()};
 
@@ -122,7 +140,7 @@ function renderDrives(j,T,V,L,over){
     if(!vis.length)return;
     var dst=driveState(d,vis,all,cur), done=dst.ended;
     var tm=(d.team&&d.team.abbreviation)||(T.byId[String((d.team||{}).id)]||{}).ab||"";
-    var res=done?dst.label:"In progress";
+    var res=done?dst.label:"In progress", lost=done&&!dst.scored&&TURNOVER_RES.test(res||"");
     var nReal=vis.filter(function(p){return !isNonPlay(p)}).length;
     var allShown=vis.length===all.length&&!(cur&&d.id===cur.id&&S.state!=="post");
     var desc=done?((allShown&&d.description)||nReal+" play"+(nReal===1?"":"s")):nReal+" play"+(nReal===1?"":"s")+" so far";
@@ -133,7 +151,7 @@ function renderDrives(j,T,V,L,over){
     /* One row per drive (owner's choice, Dec 2026): the chart is where a drive is read, so a row only
        picks which drive the chart shows. The row in the chart is marked. */
     var on=!!(L&&L.d&&L.d.id===d.id);
-    html.push({q:q,h:'<button class="drive'+(sc?" sc":"")+(on?" on":"")+'" data-k="'+esc(d.id)+'"'+(on?' aria-current="true"':'')+style+'><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":""):" live")+'">'+esc(res)+'</span></button>'});
+    html.push({q:q,h:'<button class="drive'+(sc?" sc":"")+(on?" on":"")+'" data-k="'+esc(d.id)+'"'+(on?' aria-current="true"':'')+style+'><span class="dt">'+esc(tm)+'</span><span class="dd">'+esc(desc)+(startTx?"<br>"+esc(startTx):"")+'</span><span class="dr'+(done?(sc?" sc":lost?" to":""):" live")+'">'+esc(res)+'</span></button>'});
   });
   /* "Just happened on TV" for the newest play, under the card (it used to sit in the play list). */
   var sync=syncId?'<div class="syncrow"><button class="tvsync" data-sync="'+esc(syncId)+'">Just happened on TV</button></div>':"";

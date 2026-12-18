@@ -25,5 +25,3 @@ Kept by the designer agent (`.claude/agents/designer.md`). These notes stay out 
 
 - Palette is 55 colours: 16 of them are chat name colours and 9 are 3D figure materials. Worth a later look at whether the chat colours can share steps with other families, and whether the 3D materials need their own steps.
 - The "Just happened on TV" pill (yellow text on white) still fails contrast.
-
-- The lab experiment from the design review (Dec 2026): delay status, feed banner, loading placeholders, filled dark plates, one corner size, pill segmented control, rule fixes. Goes into the system only if merged into beta.

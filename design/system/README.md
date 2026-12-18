@@ -24,9 +24,9 @@ Each role has a narrow job:
 | `page-bg`, `page-surface`, `page-line` | the frame: ground, cards, hairlines | browns or sepia tints |
 | `text-main`, `text-muted` | text, selected states, primary buttons | — |
 | `plate-fill` / `plate-ink` / `plate-edge` | score plates, selected week | anything that isn't a number |
-| `signal-fill` + `signal-ink` | **signal yellow**, the same in both themes: the BALL tab, ball dot, pressed dial | as text on `page-bg` or `page-surface` (fails contrast) |
+| `signal-fill` + `signal-ink` | **signal yellow**, the same in both themes: the BALL tab, ball dot, the shown drive, back to live | as text on `page-bg` or `page-surface` (fails contrast) |
 | `state-warn` | **red** on the page: changes of possession, real errors | sacks or lost yards |
-| `state-gain` | yards gained, the + dial step | the score itself |
+| `state-gain` | yards gained | the score itself, the dial |
 | `chart-ltg` | the line to gain and the penalty flag: a brighter yellow so it reads on the turf | the page's controls |
 | `chart-alert` | the chart's red for marks on the turf: blocked or missed kicks, turnovers, X marks | the page (it uses `state-warn`) |
 | other `chart-*` | the drive chart: sky, turf and its 10-yard bands, info box, 3D figures | the page's controls |
@@ -42,20 +42,24 @@ Each role has a narrow job:
 
 Two families, both from Google Fonts:
 
-- **Big Shoulders Display** (`--font-display`, weights 700/800/900): every number and short label: scores, clock, tabs, badges, yards, chart captions. Use tabular figures for anything that changes.
+- **Big Shoulders Display** (`--font-display`, weights 700/800/900 only): every number and short label: scores, clock, tabs, badges, yards, chart captions. Use tabular figures for anything that changes.
 - **Work Sans** (`--font-body`, 400–700): running text, play descriptions, help and captions.
 
-Uppercase with letter spacing for tabs (.08em), team abbreviations (.06em) and section labels (.06em). Body text stays sentence case. Charts and the info box use the same fonts, and redraw if the fonts arrive late.
+Text is never smaller than 12px. Uppercase with letter spacing for tabs (.08em), team abbreviations (.06em) and section labels (.06em). Body text stays sentence case. Charts and the info box use the same fonts, and redraw if the fonts arrive late.
 
 ## Shape and space
 
+- Fade levels: `o-disabled` (.35: disabled, empty silhouettes), `o-dim` (.55: stepped back, such as the losing plate), `o-faint` (.75: secondary text on a filled tile).
+- Focus: every control shows `focus-ring` (2px `text-main`, 2px offset) on keyboard focus.
+- Stacking: `layer-dock` 15, `layer-scrim` 20, `layer-sheet` 21, `layer-sheet2` 22, `layer-overlay` 31, `layer-alert` 40.
+- Corners are only `r` and `rs`, the sheet top and pills; no one-off radii.
 - Radius `r` (10px) for cards, rows and plates; `rs` (6px) for badges, chips and tiles; 16px for sheet tops. Dark theme rounds a little more (14 / 8px).
 - Spacing runs 4 · 6 · 8 · 10 · 12 · 14 · 16px. Page margin `page-margin` (14px, or the safe-area inset if larger).
 - Borders, not shadows. Shadows only for the two things that float: sheets and the ticker dock.
 
 ## Motion
 
-- Sheets and the chat panel slide in over 0.3 s (ease out) and out over 0.22 s. The ticker's score chip flips to its flash colours at once.
+- Sheets and the chat panel slide in over `t-in` (0.3 s, ease out) and out over `t-out` (0.22 s); small state changes use `t-quick` (0.2 s). The ticker's score chip flips to its flash colours at once.
 - Nothing else moves unless a play is animating or the user asked. Reduced motion makes every transition instant.
 
 ## Voice
@@ -68,5 +72,5 @@ No icon set. Text and a few glyphs (✕ close, ‹ › steppers, ▾ disclosure,
 
 ## Components
 
-Scoreboard, TeamBadge, GameRow, Tabs, Buttons, Switch, DelayDial, Sheet, Card, DriveRow, StatCompare, TickerChip, WeekTile, PlayerCard, KeyPlayers. The drive chart is one shared component, used the same way in the game view, the ticker replay and the chat sheet.
+Scoreboard, TeamBadge, GameRow, Tabs, Buttons, Switch, DelayDial, Sheet, Card, DriveRow, StatCompare, TickerChip, WeekTile, PlayerCard, KeyPlayers, FeedBanner. The drive chart is one shared component, used the same way in the game view, the ticker replay and the chat sheet.
 

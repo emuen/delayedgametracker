@@ -1,6 +1,6 @@
 # PlayerCard
 
-The "Card" face: a player's photo in a team-colour frame with the jersey number on a tab over the bottom edge.
+The "Card" face: a player's photo in a team-colour frame with the jersey number on a tab over the bottom edge. The tab's outline is `page-surface`, so it follows Light and Dark.
 
 - Size is a variable (`--pf`), not fixed: everything scales from it.
 - Photo from the open nflverse roster data; a silhouette while loading or when there is none. Preload the teams in the game, skill players first.
