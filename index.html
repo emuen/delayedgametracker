@@ -283,6 +283,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .chatbanner{position:absolute;left:0;right:0;top:4px;z-index:3;min-height:44px;padding:6px 12px;text-align:left;border:0;border-left:4px solid var(--tc,var(--text-main));border-radius:var(--rs);background:var(--text-main);color:var(--page-bg);font:800 16px var(--display);letter-spacing:.04em;box-shadow:0 6px 18px var(--shadow-base);cursor:pointer;
   visibility:hidden;transform:translateY(-140%);transition:transform .22s cubic-bezier(.4,0,1,1),visibility 0s .22s}
 .chatbanner.on{visibility:visible;transform:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+/* The same banner, fixed at the top, when a page file didn't load (monitor.js): tap reloads. */
+.reloadbar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:40}
 .cs{padding:3px 0;font-size:12px;color:var(--text-muted)}
 .chatnew{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--text-main);background:var(--text-main);color:var(--page-bg);font-weight:600;cursor:pointer;box-shadow:0 4px 14px var(--shadow-base)}
 .chatnew[hidden]{display:none}
@@ -636,7 +638,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
   </div>
 </div></div>
 
-<script src="monitor.js?v=3"></script>
+<script src="monitor.js?v=4"></script>
 <script src="drivecore.js?v=18portumecsrbc"></script>
 <script src="chart2d.js?v=18grmcs"></script>
 <script src="core.js?v=9pbp"></script>

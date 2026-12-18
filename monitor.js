@@ -73,7 +73,43 @@ var Monitor = (function () {
     if (ready) { try { fn(window.Sentry); } catch (e) {} } else if (queue.length < MON_MAX_EVENTS) queue.push(fn);
   }
   function game() { return (window.S && window.S.eventId) || "none"; }
+  /* A page file that didn't arrive (network blip, a blocker, a tab Chrome reloads in the background) breaks
+     everything that relies on it. That is one problem: it is reported once, naming the file, the errors it sets
+     off in the later files are not reported, and the page offers a reload instead of staying half broken. */
+  var MON_CORE = { "drivecore.js": "DriveCore", "chart2d.js": "Chart2D", "core.js": "S", "delay.js": "Delay", "feed.js": "COLORS",
+    "render.js": "VIEW", "playtext.js": "PlayText", "chartspec.js": "BoxText", "drivecard.js": "DriveCard", "stats.js": "renderStats",
+    "games.js": "LS", "teamcard.js": "TeamCard", "pregame.js": "Pregame", "players.js": "Players", "alerts.js": "DG",
+    "chat.js": "Chat", "chatui.js": "ChatUI", "main.js": "stopReplay" };
+  var missing = null;
+  function fileOf(src) { return String(src || "").split("?")[0].split("/").pop(); }
+  function offerReload() {
+    if (document.getElementById("reloadBar")) return;
+    var b = document.createElement("button");
+    b.id = "reloadBar"; b.type = "button"; b.className = "chatbanner on reloadbar";
+    b.textContent = "Something didn't load · Tap to reload";
+    b.addEventListener("click", function () { location.reload(); });
+    document.body.appendChild(b);
+  }
+  function fileMissing(file) {
+    if (missing) return;
+    missing = file;
+    problem("core-file-missing", { file: file });
+    if (document.body) offerReload(); else document.addEventListener("DOMContentLoaded", offerReload);
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    /* A file that fails to download: its script tag gets an error event (seen only in the capture phase). */
+    window.addEventListener("error", function (e) {
+      var t = /** @type {HTMLScriptElement} */ (e.target);
+      if (t && t.tagName === "SCRIPT" && Object.prototype.hasOwnProperty.call(MON_CORE, fileOf(t.src))) fileMissing(fileOf(t.src));
+    }, true);
+    /* A file that arrived but didn't run (cut short, an old cached copy): its main name is missing once all have loaded. */
+    window.addEventListener("load", function () {
+      Object.keys(MON_CORE).some(function (f) { if (typeof window[MON_CORE[f]] === "undefined") { fileMissing(f); return true; } return false; });
+    });
+  }
   function error(err) {
+    /* Once a page file is missing, later errors are its knock-on effects, already reported as one problem. */
+    if (missing) return;
     /* Errors from other sites' scripts arrive as a bare "Script error." with nothing to go on. */
     if (!err || (!err.stack && /^Script error\.?$/.test(String(err.message || err)))) return;
     /* Anything that isn't an Error becomes one, so its text goes through clean() like every error's. */
@@ -116,5 +152,5 @@ var Monitor = (function () {
     window.addEventListener("unhandledrejection", function (e) { if (e.reason instanceof Error) error(e.reason); });
     setTimeout(start, MON_LOAD_AFTER_MS);
   }
-  return { env: env, on: on, envOf: envOf, cut: cut, safeInfo: safeInfo, clean: clean, scrub: scrub, keepCrumb: keepCrumb, problem: problem, error: error };
+  return { env: env, on: on, missing: function () { return missing; }, envOf: envOf, cut: cut, safeInfo: safeInfo, clean: clean, scrub: scrub, keepCrumb: keepCrumb, problem: problem, error: error };
 })();

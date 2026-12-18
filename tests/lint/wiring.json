@@ -81,7 +81,6 @@
   "render.js"
  ],
  "main.js": [
-  "chatui.js",
   "core.js",
   "games.js",
   "live.js",

@@ -23,12 +23,13 @@ const plays = [];
 const secrets = [...new Set(plays.map(t => t.slice(0, 18)).filter(t => t.length >= 12))];
 
 /* Opens the page at a real address; returns the report bodies sent to Sentry. */
-let fbOn = false;   /* serve chat.js with a Firebase config, to test the chat failing to load */
+let fbOn = false, failFile = null;   /* failFile: a page file that never arrives, to test that case */   /* serve chat.js with a Firebase config, to test the chat failing to load */
 async function visit(b, address, act) {
   const errors = [], sent = [];
   const pg = await B.open(b, { errors, espn: u => /summary/.test(u) ? sum : B.EMPTY_SB });
   await pg.route('https://emuen.github.io/**', r => {
     let rel = new URL(r.request().url()).pathname.replace(/^\/delayedgametracker\/(beta\/|lab\/)?/, '') || 'index.html';
+    if (rel === failFile) return r.abort();
     let file = path.join(DIR, rel);
     if (!fs.existsSync(file)) file = path.join(__dirname, '..', rel);   /* shared root files */
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
@@ -142,6 +143,17 @@ function events(sent) {
   const cev = events(chat.sent).find(e => (e.tags || {}).problem === 'chat-load');
   res.push(['Chat: when Firebase cannot load, the panel says "Chat unavailable" and the page keeps going', /Chat unavailable/.test(txt) && /Q\d|Final|Kickoff/.test(txt), txt]);
   res.push(['…and reports chat-load with codes only, no name or message text', !!cev && !/Secretname/.test(chat.sent.join('\n')) && JSON.stringify((cev.contexts || {}).details || {}) === '{"step":"script","code":"load"}', cev ? JSON.stringify((cev.contexts || {}).details) : 'none']);
+
+  /* A page file never arrives: one clear report naming it, none of its knock-on errors, and a reload banner. */
+  failFile = 'drivecore.js'; let bar = null;
+  const miss = await visit(b, base + '#g-' + id, async pg => {
+    bar = await pg.evaluate(() => { const n = document.getElementById('reloadBar'); return n && getComputedStyle(n).visibility === 'visible' ? n.textContent : null; });
+  });
+  failFile = null;
+  const mev = events(miss.sent), mp = mev.filter(e => (e.tags || {}).problem === 'core-file-missing');
+  res.push(['Missing page file: reported once as core-file-missing, naming the file', mp.length === 1 && JSON.stringify((mp[0].contexts || {}).details || {}) === '{"file":"drivecore.js"}', mev.map(e => (e.tags || {}).problem || 'error').join(', ')]);
+  res.push(['…its knock-on errors are not reported', mev.length === mp.length, mev.length + ' reports']);
+  res.push(['…and the page offers a reload', /Tap to reload/.test(bar || ''), bar || 'no banner']);
 
   /* The chat is off on the production link until the owner launches it (chatui.js, CHATUI_ON_PRODUCTION); beta and lab keep it. */
   const shown = pg => pg.evaluate(() => {
