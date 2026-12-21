@@ -59,20 +59,7 @@ Text is never smaller than 12px. Uppercase with letter spacing for tabs (.08em),
 
 ## Phone and wide screens
 
-Every component and screen works on both, in both themes. Text contrast is at least 4.5:1, and 3:1 for large numbers and controls.
-
-Phone (under 780px), the main case:
-- One column, content at most `content-max` (640px), page margin `page-margin`.
-- Tap targets at least 44 × 44px with room between them. Nothing needs a precise tap: step buttons and swipe instead of small lanes.
-- One-hand use: frequent actions sit low, within thumb reach.
-- The keyboard and the visible screen can shrink the space; layouts fit what is visible, not the full screen height.
-- Charts, the ticker dock and overlays run edge to edge; controls keep at least 8px from the screen edge.
-
-Wide screens (780px and up):
-- The content column stays at most 640px, centred. Extra room is used, not stretched into: the chat becomes a 340px column on the right, and the drive card stays in the game view.
-- Hover and keyboard focus are real states, and every control shows `focus-ring`.
-- Nothing works only on hover or only by swipe: every swipe also has a button.
-- Targets and spacing stay the same as on the phone, so one design serves both.
+Phone (under 780px) is the main case: one column, content at most `content-max` (640px). Wide screens (780px and up) keep that column centred and use the extra room instead of stretching into it: the chat becomes a 340px column on the right, and the drive card stays in the game view.
 
 ## Motion
 

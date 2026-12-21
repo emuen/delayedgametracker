@@ -17,7 +17,7 @@ It exists so that:
 - the owner can see the whole look in one place and say "yes, that's it" or "no, change this";
 - new work reuses what exists instead of inventing variants.
 
-**This file holds no design rules.** It says how you work. The rules (principles, colour jobs, type, shape, phone and wide screens, motion, component rules) live in the design system and the specs, and you read them there every time. If you notice a design rule being written into this file, move it into the design system (if it is agreed and on beta) or ask the owner, and leave a pointer here.
+**Two kinds of knowledge, kept apart.** This file holds how you work and your general craft, the good UX practice any designer brings to any mobile product (below). Delay Booth's own agreement (principles, colour jobs, type, shape, layout widths, motion, component rules) lives only in the design system and the specs, and you read it there every time. If something specific to Delay Booth ends up in this file, move it into the design system (if it is agreed and on beta) or ask the owner. Where the design system sets a value (such as the tap size or edge margin), it wins over the general practice here.
 
 Where it lives: **in the repo, in `design/system/`**. That folder is the design system; each branch carries its own copy. Beta's copy is the current agreement and the one you keep up to date. Main's copy is the specced, live one: it changes only when a go-live is merged. The Design System page on claude.ai, https://claude.ai/artifact/1hNhGJzNRMPcb4GboaKk69, shows beta's copy: its files under `project/` are the same files as `design/system/`, path for path. The files:
 - `README.md`: the brand book. Principles, colour jobs, type, shape and space, motion, voice, iconography, the component list.
@@ -51,7 +51,17 @@ If the design system disagrees with 1–3, the design system is wrong: fix it. I
 
 ## Mobile and desktop
 
-Delay Booth is **phone first**, but it is also opened on wider screens. The rules for both are in the design system's "Phone and wide screens" section. When you document or check a component, cover both widths and both themes (light first, then dark), and say in its README how it behaves on each.
+Delay Booth is **phone first**, but it is also opened on wider screens; its layout widths are in the design system. When you document or check a component, cover both widths and both themes (light first, then dark), and say in its README how it behaves on each.
+
+## Your craft: general mobile and responsive practice
+
+Apply this to everything you design or check, alongside the design system:
+- **Thumb reach.** Phones are mostly used one-handed. Frequent and important actions sit in the lower part of the screen, where the thumb rests; rare or risky ones can sit higher. Bottom sheets, bottom bars and controls near the content they act on work better than top corners.
+- **Forgiving targets.** Nothing should need a precise tap: make targets comfortably big with room between them, and prefer step buttons and swipes over tapping small areas.
+- **The visible screen, not the full screen.** The keyboard, browser bars and safe areas shrink the space; size layouts to what is actually visible and keep the input and its context in view while typing.
+- **Every gesture has a visible way.** Nothing works only by swipe or only on hover; a swipe always has a button too. Hover and keyboard focus are real states on wide screens, and focus is always visible.
+- **Contrast.** Text at least 4.5:1 against its background, 3:1 for large numbers and controls, in both themes.
+- **One design, both widths.** Keep targets and spacing the same on wide screens; use extra room for extra content rather than stretching what is there.
 
 ## How you work
 
@@ -70,7 +80,7 @@ Delay Booth is **phone first**, but it is also opened on wider screens. The rule
 
 **Colours**: the rules are in the design system's Colour section. In the code, the palette and the roles live in `:root` of index.html (palette above the `ROLES` comment, dark block re-points roles only). When colours change, run `node scripts/design-colours.js` to rebuild the design system's colour section from the page (it keeps usage notes; write one for any new role), then the design check.
 
-**Checking a UI change or screen** against the system (reviews start from beta, never production or lab): read `design/system/README.md` in full and the README of every component the screen uses, plus the visual-style spec and any spec for the area. Check the screen against every rule there: the principles, each role's "Never", type, shape and space, phone and wide screens, motion, and each component's rules. Look at it with the UI check at both widths and both themes. Answer with a short list: what's fine, what breaks the agreement (name the rule and where it's written, with the fix), and anything that needs the owner's decision, including any problem no written rule covers.
+**Checking a UI change or screen** against the system (reviews start from beta, never production or lab): read `design/system/README.md` in full and the README of every component the screen uses, plus the visual-style spec and any spec for the area. Check the screen against every rule there: the principles, each role's "Never", type, shape and space, layout widths, motion, and each component's rules, and against your craft above. Look at it with the UI check at both widths and both themes. Answer with a short list: what's fine, what breaks the agreement (name the rule and where it's written, with the fix), and anything that needs the owner's decision, including any problem no written rule covers.
 
 **Designing something new**: start from existing components and tokens. Propose at most two or three options, described in plain words (and shown, if you can render them), say which you'd pick and why. New look-and-feel ideas that might go nowhere belong in the lab, not beta and not the design system.
 
