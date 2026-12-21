@@ -7,7 +7,7 @@ The scoreboard at the top of the game view: the most important thing on the page
 - **Score plate**: `score-plate` (56px, 900) on `plate-fill` / `plate-ink`, 88 × 64, radius `r`. In dark the plate is clear with a 2px `plate-edge` outline.
 - **Timeouts**: three 16 × 5 pips; `text-main` = left, `page-line` = used.
 - **BALL tab**: `ball-tab` text on `signal-fill` with `signal-ink`, under the team with possession. The space is kept for both teams so nothing shifts when the ball changes hands.
-- **Middle**: quarter and clock in `clock`, down & distance in `caption` / `text-muted`.
+- **Middle**: quarter and clock in `clock`; before kickoff "Kickoff" with the day and time, at the end "Final". The Chat button sits under it. No down & distance here: the info box shows it.
 
 - **Final**: once the end has shown on the viewer's stream, the losing team's plate steps back to `o-dim` opacity. A tie keeps both at full strength.
 

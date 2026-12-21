@@ -28,3 +28,10 @@ Everyday beta changes, one line each, turned into specs at go-live.
 - Design system: shared tokens for focus ring, fade levels, stacking layers and motion; display type only at 700–900 and nothing under 12px; neutral delay dial; outline "Just happened on TV"; feed banner (no new data, error, reload) as one component; losing plate steps back at Final; red drive results only when the ball changed hands.
 - Designer agent reads Delay Booth's rules from the design system and specs instead of keeping its own copy (owner's request, 21 Dec 2026). General mobile UX practice (thumb reach, forgiving targets, the visible screen with the keyboard up, no swipe- or hover-only actions, contrast 4.5:1 / 3:1, one design for both widths) stays in its instructions as craft, since it isn't specific to Delay Booth.
 - Design system: new short "Phone and wide screens" section with the layout widths (640px column, 780px+ chat column on the right, drive card stays in the game view).
+- Other games' ticker (owner's earlier decisions, written down 21 Dec 2026): the ticker never dims, and its chips keep their order; a new score scrolls its chip into view rather than moving it.
+- Times (owner's earlier decision, written down 21 Dec 2026): kickoff times and dates follow the viewer's phone time zone, in 24 h.
+- Game list (owner's earlier decision, written down 21 Dec 2026): "Your game" shows the day under its kickoff time.
+- Simulator (owner's earlier decision, written down 21 Dec 2026): changing the speed or start quarter takes effect in place, without reloading, and a speed change keeps the game clock where it is.
+- Ticker possession marker (owner's decision, written down 21 Dec 2026): the team with the ball is marked with the ball dot; an earlier steady yellow underline was reverted to the dot.
+- Design system: the Scoreboard's middle shows only the quarter and clock (Kickoff with day and time before the game, Final at the end); its rules and preview wrongly still showed down & distance, which the header doesn't show.
+- Project guide: general fixes over case-by-case patches (owner's preference).
