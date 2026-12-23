@@ -214,11 +214,106 @@
   {
    "season": 2026,
    "week": 16,
-   "away": "TB",
-   "home": "ATL",
-   "network": "CBS",
-   "slot": "Early",
-   "crew": [],
+   "away": "HOU",
+   "home": "PHI",
+   "network": "Prime Video",
+   "slot": "Thu 8:00 ET",
+   "crew": [
+    "Al Michaels",
+    "Kirk Herbstreit"
+   ],
+   "note": "also KRIV/FOX Houston, WTXF/FOX Philadelphia"
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "GB",
+   "home": "CHI",
+   "network": "Netflix",
+   "slot": "Fri 1:00 ET",
+   "crew": [
+    "Noah Eagle",
+    "Luke Kuechly"
+   ],
+   "note": "also WGBA/NBC Green Bay, WTMJ/NBC Milwaukee, WMAQ/NBC Chicago"
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "BUF",
+   "home": "DEN",
+   "network": "Netflix",
+   "slot": "Fri 4:30 ET",
+   "crew": [
+    "Ian Eagle",
+    "Drew Brees"
+   ],
+   "note": "also WGRZ/NBC Buffalo, KUSA/NBC Denver"
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "LAR",
+   "home": "SEA",
+   "network": "FOX",
+   "slot": "Fri 8:00 ET",
+   "crew": [
+    "Kevin Burkhardt",
+    "Tom Brady"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "CIN",
+   "home": "IND",
+   "network": "NFLN",
+   "slot": "Sat 4:30 ET",
+   "crew": [
+    "Bob Wischusen",
+    "Louis Riddick"
+   ],
+   "note": "also WLWT/NBC Cincinnati, WRTV/ABC Indianapolis"
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "WSH",
+   "home": "MIN",
+   "network": "NFLN",
+   "slot": "Sat 8:00 ET",
+   "crew": [
+    "Dave Pasch",
+    "Kurt Warner",
+    "Jason Kelce"
+   ],
+   "note": "also WTTG/FOX Washington, KMSP/FOX Minneapolis"
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "JAX",
+   "home": "DAL",
+   "network": "NBC",
+   "slot": "Sun 8:00 ET",
+   "crew": [
+    "Mike Tirico",
+    "Cris Collinsworth"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "NYG",
+   "home": "DET",
+   "network": "ESPN / ABC",
+   "slot": "Mon 8:00 ET",
+   "crew": [
+    "Joe Buck",
+    "Troy Aikman"
+   ],
    "note": ""
   },
   {
@@ -228,7 +323,23 @@
    "home": "BAL",
    "network": "CBS",
    "slot": "Early",
-   "crew": [],
+   "crew": [
+    "Ian Eagle",
+    "Ross Tucker"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 16,
+   "away": "TB",
+   "home": "ATL",
+   "network": "CBS",
+   "slot": "Early",
+   "crew": [
+    "Kevin Harlan",
+    "Trent Green"
+   ],
    "note": ""
   },
   {
@@ -238,7 +349,10 @@
    "home": "NYJ",
    "network": "CBS",
    "slot": "Early",
-   "crew": [],
+   "crew": [
+    "Andrew Catalon",
+    "Logan Ryan"
+   ],
    "note": ""
   },
   {
@@ -248,7 +362,10 @@
    "home": "KC",
    "network": "CBS",
    "slot": "Late",
-   "crew": [],
+   "crew": [
+    "Jim Nantz",
+    "J.J. Watt"
+   ],
    "note": ""
   },
   {
@@ -258,7 +375,10 @@
    "home": "PIT",
    "network": "FOX",
    "slot": "Single",
-   "crew": [],
+   "crew": [
+    "Joe Davis",
+    "Greg Olsen"
+   ],
    "note": ""
   },
   {
@@ -268,7 +388,10 @@
    "home": "MIA",
    "network": "FOX",
    "slot": "Single",
-   "crew": [],
+   "crew": [
+    "Kenny Albert",
+    "Jonathan Vilma"
+   ],
    "note": ""
   },
   {
@@ -278,7 +401,10 @@
    "home": "NO",
    "network": "FOX",
    "slot": "Single",
-   "crew": [],
+   "crew": [
+    "Kevin Kugler",
+    "Daryl Johnston"
+   ],
    "note": ""
   },
   {
@@ -288,9 +414,12 @@
    "home": "LV",
    "network": "FOX",
    "slot": "Late",
-   "crew": [],
+   "crew": [
+    "Adam Amin",
+    "Drew Brees"
+   ],
    "note": ""
   }
  ],
- "updated": "2026-12-16T05:58:37Z"
+ "updated": "2026-12-23T01:25:57Z"
 }
