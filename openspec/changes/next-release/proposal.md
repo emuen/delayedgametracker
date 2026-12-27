@@ -35,3 +35,4 @@ Everyday beta changes, one line each, turned into specs at go-live.
 - Ticker possession marker (owner's decision, written down 21 Dec 2026): the team with the ball is marked with the ball dot; an earlier steady yellow underline was reverted to the dot.
 - Design system: the Scoreboard's middle shows only the quarter and clock (Kickoff with day and time before the game, Final at the end); its rules and preview wrongly still showed down & distance, which the header doesn't show.
 - Project guide: general fixes over case-by-case patches (owner's preference).
+- Spoiler tests (owner asked, 27 Dec 2026): the unit check now covers a game as it stood one delay ago (the early scores in the game list and ticker) and when a game may say Final, at the exact limit, with missing times and with failed downloads. The page itself is unchanged. Checked by: unit check.

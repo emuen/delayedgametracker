@@ -147,6 +147,154 @@ test('pruneSnaps: drops box scores older than the newest one that is past the de
   assert.deepEqual(plain(ctx.S.snaps).map(x => Math.round((x.t - now) / sec)), [-200, -10]);
 });
 
+test('visible: when no play is due yet, none of them shows', () => {
+  const { Delay } = page({ seen: { a: T0, b: T0 + 10 * sec, c: T0 + 20 * sec } });
+  const plays = [{ id: 'a' }, { id: 'b' }, { id: 'c' }], none = Delay.visible(plays, T0 + 45 * sec - 1), one = Delay.visible(plays, T0 + 45 * sec);
+  assert.deepEqual([none.last, plain(none.ids)], [-1, {}]);
+  assert.deepEqual([one.last, Object.keys(one.ids)], [0, ['a']]);
+});
+
+test('dueAt: a play is due one delay after it was received', () => {
+  const { Delay } = page({ seen: { a: T0 } });
+  assert.equal(Delay.dueAt({ id: 'a' }), T0 + 45 * sec);
+});
+
+test('newestDue: the oldest snapshot counts when it is the only one due', () => {
+  const { Delay } = page({ delay: 45 });
+  assert.equal(Delay.newestDue([{ t: T0, n: 1 }, { t: T0 + 10 * sec, n: 2 }], T0 + 45 * sec).n, 1);
+});
+
+/* ---------- a game as it stood one delay ago, and Final ----------
+   pageAt: a page whose clock stands at T0 + s seconds (ctx.clock moves it) and whose ESPN is `feed`
+   (one summary for every game, or null for a failed download). Delay 45 s + feed lag 20 s: a play counts
+   as shown on the stream 65 s after it happened. */
+function pageAt(s, feed, state) {
+  const ctx = page(Object.assign({ delay: 45 }, state));
+  ctx.clock = T0 + s * sec; ctx.feed = feed; ctx.asked = [];
+  ctx.Date = class extends Date { static now() { return ctx.clock; } };
+  ctx.API = '';
+  ctx.getJSON = url => { ctx.asked.push(url); return ctx.feed ? Promise.resolve(ctx.feed) : Promise.reject(new Error('offline')); };
+  return ctx;
+}
+const settle = () => new Promise(r => setImmediate(r));   // let a (pretend) download finish
+/* Plays given as [seconds after T0 (null = no ESPN time), away score, home score, extra fields]. */
+const summary = (...ps) => ({ drives: { previous: [{ plays: ps.map((p, i) => Object.assign({ id: 'p' + i, sequenceNumber: i + 1, text: 'a run',
+  wallclock: p[0] == null ? undefined : at(p[0]), awayScore: p[1], homeScore: p[2], period: { number: 3 }, clock: { displayValue: '8:4' + i }, end: { team: { id: '14' } } }, p[3])) }] } });
+
+test('stateAt: the score one delay ago, never a newer one', () => {
+  const j = summary([0, 0, 7], [30, 14, 21]);
+  const score = s => plain(pageAt(s, null).Delay.stateAt(j));
+  assert.equal(score(64), null, 'nothing is old enough yet');
+  assert.deepEqual(score(65), { a: 0, h: 7, period: 3, clock: '8:40', pos: '14' }, 'exactly at the limit');
+  assert.deepEqual([score(94).a, score(94).h], [0, 7], 'a second before the next score is due');
+  assert.deepEqual([score(95).a, score(95).h, score(95).clock], [14, 21, '8:41'], 'the next score is due');
+});
+
+test('stateAt: a longer delay holds the score back longer', () => {
+  const j = summary([0, 0, 7], [30, 14, 21]);
+  assert.equal(pageAt(95, null, { delay: 60 }).Delay.stateAt(j).h, 7);
+  assert.equal(pageAt(110, null, { delay: 60 }).Delay.stateAt(j).h, 21);
+});
+
+test('stateAt: a play without an ESPN time or a score is passed over; an empty feed gives nothing', () => {
+  const late = j => pageAt(500, null).Delay.stateAt(j);
+  assert.equal(late(summary([0, 0, 7], [null, 14, 21])).h, 7, 'no time: can\'t tell whether it may show');
+  assert.equal(late(summary([0, 0, 7], [10, undefined, undefined])).h, 7, 'no score');
+  assert.equal(late(summary([null, 0, 7])), null);
+  assert.equal(late(summary()), null);
+  assert.equal(late({}), null);
+});
+
+test('stateAt: 0-0, and missing quarter, clock or team, are fine', () => {
+  const s = pageAt(500, null).Delay.stateAt(summary([0, 0, 0, { period: undefined, clock: undefined, end: undefined }]));
+  assert.deepEqual(plain(s), { a: 0, h: 0, period: 0, clock: '', pos: null });
+});
+
+test('early score (game list and ticker): what is kept is the score one delay ago', async () => {
+  const ctx = pageAt(70, summary([0, 0, 7], [30, 14, 21])); let told = 0;
+  ctx.Delay.fetchEarly('g', () => told++);
+  assert.equal(ctx.Delay.early('g'), null, 'nothing while downloading');
+  await settle();
+  assert.deepEqual([ctx.Delay.early('g').a, ctx.Delay.early('g').h, told], [0, 7, 1]);
+  assert.equal(ctx.Delay.early('other'), null);
+});
+
+test('early score: nothing kept when no play is old enough or the download fails, and it may try again', async () => {
+  for (const feed of [summary([50, 14, 21]), null]) {
+    const ctx = pageAt(70, feed); let told = 0;
+    ctx.Delay.fetchEarly('g', () => told++); await settle();
+    assert.equal(ctx.Delay.early('g'), null);
+    assert.equal(told, 0);
+    ctx.Delay.fetchEarly('g'); assert.equal(ctx.asked.length, 2);
+  }
+});
+
+test('early score: one download at a time, and not again right after one', async () => {
+  const ctx = pageAt(70, summary([0, 0, 7]));
+  ctx.Delay.fetchEarly('g'); ctx.Delay.fetchEarly('g');
+  assert.equal(ctx.asked.length, 1, 'already downloading');
+  await settle(); ctx.Delay.fetchEarly('g');
+  assert.equal(ctx.asked.length, 1, 'just downloaded');
+});
+
+test('early score: usable for three minutes, and read again after one', async () => {
+  const ctx = pageAt(70, summary([0, 0, 7])), t0 = ctx.clock;
+  ctx.Delay.fetchEarly('g'); await settle();
+  ctx.clock = t0 + 60 * sec - 1; ctx.Delay.fetchEarly('g'); assert.equal(ctx.asked.length, 1);
+  ctx.clock = t0 + 180 * sec - 1; assert.equal(ctx.Delay.early('g').h, 7);
+  ctx.clock = t0 + 180 * sec; assert.equal(ctx.Delay.early('g'), null, 'too old to use');
+  ctx.clock = t0 + 60 * sec; ctx.Delay.fetchEarly('g'); assert.equal(ctx.asked.length, 2);
+});
+
+test('Final, open game: not until its last play is one delay (plus the feed lag) old', () => {
+  const j = summary([0, 0, 7], [30, 14, 21]);
+  const final = s => { const { Delay } = pageAt(s, null); let told = 0; Delay.checkFinal('g', () => told++, j); assert.equal(told, Delay.finalSafe('g') ? 1 : 0); return Delay.finalSafe('g'); };
+  assert.equal(final(94), false, 'the first play is old enough, the last is not');
+  assert.equal(final(95), true, 'exactly at the limit');
+});
+
+test('Final: the latest play counts even when the feed lists it out of order', () => {
+  const { Delay } = pageAt(94, null);
+  Delay.checkFinal('g', null, summary([30, 14, 21], [0, 14, 21]));
+  assert.equal(Delay.finalSafe('g'), false);
+});
+
+test('Final: never from a feed without plays or without play times', () => {
+  for (const j of [{}, summary(), summary([null, 14, 21])]) {
+    const { Delay } = pageAt(5000, null); Delay.checkFinal('g', null, j);
+    assert.equal(Delay.finalSafe('g'), false);
+  }
+});
+
+test('Final, another game: the downloaded play-by-play follows the same rule', async () => {
+  for (const [s, want] of [[94, false], [95, true]]) {
+    const ctx = pageAt(s, summary([0, 0, 7], [30, 14, 21])); let told = 0;
+    ctx.Delay.checkFinal('g', () => told++);
+    assert.equal(ctx.Delay.finalSafe('g'), false, 'not before the answer is in');
+    await settle();
+    assert.equal(ctx.Delay.finalSafe('g'), want);
+    assert.equal(told, want ? 1 : 0);
+    assert.equal(ctx.Delay.finalSafe('other'), false);
+  }
+});
+
+test('Final: a failed download never makes a game Final, and the next try waits', async () => {
+  const ctx = pageAt(500, null);
+  ctx.Delay.checkFinal('g'); await settle(); ctx.Delay.checkFinal('g');
+  assert.equal(ctx.Delay.finalSafe('g'), false);
+  assert.equal(ctx.asked.length, 1);
+  ctx.clock += 60 * sec; ctx.Delay.checkFinal('g');
+  assert.equal(ctx.asked.length, 2, 'a minute later it tries again');
+});
+
+test('Final, from the saved scoreboards: only one that is a delay old, shows this game, and shows it finished', () => {
+  const final = (age, m) => { const ctx = pageAt(500, null); ctx.LS = { hist: [{ t: ctx.clock - age * sec, m }] }; ctx.Delay.checkFinal('g'); return ctx.Delay.finalSafe('g'); };
+  assert.equal(final(44, { g: { st: 'post' } }), false);
+  assert.equal(final(45, { g: { st: 'post' } }), true);
+  assert.equal(final(300, { g: { st: 'in' } }), false);
+  assert.equal(final(300, { other: { st: 'post' } }), false);
+});
+
 /* ---------- play text ---------- */
 test('nameKey / nameKeys: names reduce to lookup keys, including J.J. McCarthy-style names', () => {
   const { PlayText } = page({});
