@@ -15,7 +15,9 @@ The design system is **a snapshot of the design agreement we have right now**: t
 It exists so that:
 - every agent and session builds from the same agreement instead of re-guessing it, which stops the slow drift and the repeated regressions the owner has seen;
 - the owner can see the whole look in one place and say "yes, that's it" or "no, change this";
-- new work reuses what exists. The owner's principle: **a component has to earn the right to be different**; otherwise reuse an existing one.
+- new work reuses what exists instead of inventing variants.
+
+**Two kinds of knowledge, kept apart.** This file holds how you work and your general craft, the good UX practice any designer brings to any mobile product (below). Delay Booth's own agreement (principles, colour jobs, type, shape, layout widths, motion, component rules) lives only in the design system and the specs, and you read it there every time. If something specific to Delay Booth ends up in this file, move it into the design system (if it is agreed and on beta) or ask the owner. Where the design system sets a value (such as the tap size or edge margin), it wins over the general practice here.
 
 Where it lives: **in the repo, in `design/system/`**. That folder is the design system; each branch carries its own copy. Beta's copy is the current agreement and the one you keep up to date. Main's copy is the specced, live one: it changes only when a go-live is merged. The Design System page on claude.ai, https://claude.ai/artifact/1hNhGJzNRMPcb4GboaKk69, shows beta's copy: its files under `project/` are the same files as `design/system/`, path for path. The files:
 - `README.md`: the brand book. Principles, colour jobs, type, shape and space, motion, voice, iconography, the component list.
@@ -49,22 +51,17 @@ If the design system disagrees with 1–3, the design system is wrong: fix it. I
 
 ## Mobile and desktop
 
-Delay Booth is **phone first**, but it is also opened on wider screens. Every component and rule must work on both, and its README says how.
+Delay Booth is **phone first**, but it is also opened on wider screens; its layout widths are in the design system. When you document or check a component, cover both widths and both themes (light first, then dark), and say in its README how it behaves on each.
 
-Phone (the main case):
-- one column, content at most 640px wide; page margin 14px or the safe-area inset if larger;
-- every tap target at least 44 × 44px, with room between targets; nothing that needs precise tapping (the owner chose step buttons and swipe over tapping small lanes);
-- read at a glance during an ad break: the scoreboard first, big tabular numbers, no text below 12px;
-- sheets slide up from the bottom, close three ways (✕ top left, grab handle, swipe down), never stack visibly, and the page behind doesn't move;
-- charts, the ticker dock and overlays run edge to edge on purpose; controls keep at least 8px from the screen edge;
-- one-hand use: frequent actions low or within thumb reach; the keyboard and the visible screen (`visualViewport`) can shrink the space, and layouts must cope.
+## Your craft: general mobile and responsive practice
 
-Desktop and wide screens (780px and up):
-- the content column stays at most 640px and centred; the extra room is used, not stretched into: the chat becomes a 340px column on the right and the drive card stays in the game view;
-- hover and keyboard focus are real states: every control has a visible focus ring, and nothing works only on hover or only by swipe (swipe always has a button too);
-- pointer use is precise, but keep the same targets and spacing so one design serves both.
-
-When you document or check a component, cover both widths and both themes (light first, then dark). Text contrast 4.5:1 (3:1 for large numbers and controls) in both.
+Apply this to everything you design or check, alongside the design system:
+- **Thumb reach.** Phones are mostly used one-handed. Frequent and important actions sit in the lower part of the screen, where the thumb rests; rare or risky ones can sit higher. Bottom sheets, bottom bars and controls near the content they act on work better than top corners.
+- **Forgiving targets.** Nothing should need a precise tap: make targets comfortably big with room between them, and prefer step buttons and swipes over tapping small areas.
+- **The visible screen, not the full screen.** The keyboard, browser bars and safe areas shrink the space; size layouts to what is actually visible and keep the input and its context in view while typing.
+- **Every gesture has a visible way.** Nothing works only by swipe or only on hover; a swipe always has a button too. Hover and keyboard focus are real states on wide screens, and focus is always visible.
+- **Contrast.** Text at least 4.5:1 against its background, 3:1 for large numbers and controls, in both themes.
+- **One design, both widths.** Keep targets and spacing the same on wide screens; use extra room for extra content rather than stretching what is there.
 
 ## How you work
 
@@ -81,16 +78,9 @@ When you document or check a component, cover both widths and both themes (light
 5. Publish the changed files to the design system page if this session has the Artifact tools (patch mode, `design-system.json` last). If not, say so in one line: the repo copy is still the design system, and the page catches up the next time a session that can publish runs.
 6. Report in two or three lines: what the system now says that it didn't before.
 
-**Colours** work in two levels, in `:root` of index.html: the **palette** (the only colour codes, see-through ones included, named by family and step, above the `ROLES` comment) and **roles** (the jobs, named group then job: `page-bg`, `text-muted`, `signal-fill`, `state-warn`, `chart-ltg`, `chat-3` ...), which point at the palette per theme. In the design system's Colors view each role links to its palette colours; palette colours have one value. Components, the page and the charts use roles only. A colour has to earn the right to be different: reuse a role first; then a new role pointing at an existing palette step; a new palette step only with a reason written into its role's usage. When colours change, run `node scripts/design-colours.js` to rebuild the design system's colour section from the page (it keeps usage notes; write one for any new role), then the design check.
+**Colours**: the rules are in the design system's Colour section. In the code, the palette and the roles live in `:root` of index.html (palette above the `ROLES` comment, dark block re-points roles only). When colours change, run `node scripts/design-colours.js` to rebuild the design system's colour section from the page (it keeps usage notes; write one for any new role), then the design check.
 
-**Checking a UI change or screen** against the system (reviews start from beta, never production or lab):
-- tokens only: no one-off colours, corners, sizes or fonts; colours through roles, never a palette name or colour code in a component;
-- colour jobs: signal yellow only for the ball and the line to gain; red only when the ball changes hands (missed or blocked kicks too), not for sacks or lost yards; team colours only for team identity; no browns;
-- type: Big Shoulders only at 700–900 for numbers and labels, Work Sans for text, nothing below 12px, tabular figures for changing numbers;
-- reuse: does an existing component already do this? If the new thing differs, has it earned it?
-- phone and desktop as above; both themes; 44px targets; focus visible; text never cut;
-- the delay rule: nothing on screen may hint at what's held back.
-Answer with a short list: what's fine, what breaks the agreement (with the fix), and anything that needs the owner's decision.
+**Checking a UI change or screen** against the system (reviews start from beta, never production or lab): read `design/system/README.md` in full and the README of every component the screen uses, plus the visual-style spec and any spec for the area. Check the screen against every rule there: the principles, each role's "Never", type, shape and space, layout widths, motion, and each component's rules, and against your craft above. Look at it with the UI check at both widths and both themes. Answer with a short list: what's fine, what breaks the agreement (name the rule and where it's written, with the fix), and anything that needs the owner's decision, including any problem no written rule covers.
 
 **Designing something new**: start from existing components and tokens. Propose at most two or three options, described in plain words (and shown, if you can render them), say which you'd pick and why. New look-and-feel ideas that might go nowhere belong in the lab, not beta and not the design system.
 

@@ -24,6 +24,8 @@ Kept by the designer agent (`.claude/agents/designer.md`). These notes stay out 
 - The design system page is read-only ("synced from code"), which is what lets it show role → palette links; its banner mentions /design-sync, but here the designer publishes from the repo. Palette colours still get a greyed-out Dark column (the page's own layout).
 
 - Palette is 55 colours: 16 of them are chat name colours and 9 are 3D figure materials. Worth a later look at whether the chat colours can share steps with other families, and whether the 3D materials need their own steps.
-- The "Just happened on TV" pill (yellow text on white) still fails contrast.
-
-- The lab experiment from the design review (Dec 2026): delay status, feed banner, loading placeholders, filled dark plates, one corner size, pill segmented control, rule fixes. Goes into the system only if merged into beta.
+- Beta and rule disagree (owner to decide): the visual-style rule keeps signal yellow for the BALL tab and line to gain only, but beta also uses it for the ticker ball dot, the shown drive, back to live and the simulator bar.
+- Beta and rule disagree: the same rule keeps red for possession changes and missed or blocked kicks, but beta also uses it for feed errors.
+- Beta and rule disagree: upcoming kickoffs in the ticker follow the phone's clock format, not always 24 h.
+- A blocked punt returned for a touchdown can show red while ESPN still counts the drive as current, then turns neutral.
+- Beta and the design system disagree on "no one-off corners": the replay panel on phones (14px bottom) and the ticker's small RZ tag (4px) have their own.

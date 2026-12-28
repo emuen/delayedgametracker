@@ -9,7 +9,7 @@ The bottom sheet: settings, week picker, teams, the team popup, the injury repor
 
 ## Rules
 - Every sheet closes the same three ways: ✕ top left, the grab handle, swipe down.
-- Native-app-style slide-in transition (none under reduced motion).
+- Slides in over `t-in` and out over `t-out` (instant under reduced motion). Stacking uses the `layer-*` tokens: dock, scrim, sheet, second sheet, overlay, alert.
 - The page behind doesn't scroll while a sheet is open.
 - No sheet on top of a sheet, and no deep navigation inside one. A team name tapped inside a sheet does not open another sheet.
 - Max height 88% of the screen; content max width `content-max`.
