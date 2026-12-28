@@ -161,6 +161,22 @@ function events(sent) {
   const hev = events(half.sent);
   res.push(['A page file cut short: also one report naming it, without its knock-on errors', hev.length === 1 && JSON.stringify((hev[0].contexts || {}).details || {}) === '{"file":"core.js"}', hev.map(e => (e.tags || {}).problem || 'error').join(', ')]);
 
+  /* Something the page catches and carries on from: in the console and in Sentry, with the error's own words. */
+  let said = [];
+  const caught = await visit(b, base + '#g-' + id, async pg => {
+    pg.on('console', m => said.push(m.text()));
+    await pg.evaluate(() => { const E = window.Chart2D, r = E.render; E.render = () => { throw new Error('3D context lost'); }; S.keys.drives = null; render(); E.render = r; });
+  }); errs.push(...caught.errors);
+  const cv = events(caught.sent).filter(e => (e.tags || {}).problem === 'chart-2d-failed');
+  res.push(['A failure the page catches reaches Sentry whole, and the console', cv.length === 1 && cv[0].exception.values[0].value === '3D context lost' && said.some(t => /chart-2d-failed/.test(t)), cv.length + ' reports, console: ' + said.join(' ')]);
+
+  /* A content blocker stops monitor.js: the page runs as usual, just without reports. */
+  failFile = 'monitor.js'; let rows = 0;
+  const blocked = await visit(b, base + '#g-' + id, async pg => {
+    rows = await pg.evaluate(() => { Monitor.fail('x'); Monitor.problem('x'); return document.querySelectorAll('#drives button.drive').length; });
+  }); failFile = null; errs.push(...blocked.errors);
+  res.push(['With monitor.js blocked the game still shows', rows > 0 && !blocked.sent.length, rows + ' drives']);
+
   /* The chat is off on the production link until the owner launches it (chatui.js, CHATUI_ON_PRODUCTION); beta and lab keep it. */
   const shown = pg => pg.evaluate(() => {
     const vis = id => { const n = document.getElementById(id); return !!n && getComputedStyle(n).display !== 'none'; };

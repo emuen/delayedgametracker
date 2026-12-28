@@ -23,7 +23,7 @@ function renderChart(L,spec){
   /* The drive list decides the page's chart: 3D unless ?chart=2d (DriveCore.still sets S.engine, and
      switches the page to the flat chart for good if 3D fails). No chart at all if the flat one fails too. */
   var url;
-  try{url=DriveCore.still(spec,TEST3D)}catch(e){console.log("2D render failed",e);S.engine=null;return ""}
+  try{url=DriveCore.still(spec,TEST3D)}catch(e){Monitor.fail("chart-2d-failed",e);S.engine=null;return ""}
   S.spec3d=spec;
   return DriveCard.html(L,url,"c3d");
 }

@@ -14,17 +14,15 @@
 var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:false,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null};
 /* Timings, in ms. The hold window and the live-animation margins run at game speed in a simulation. */
 var DOCK_POLL_MS=15000;         /* the scoreboard is read every 15 s (own name: all page scripts share one global scope) */
-var TICK_MS=1000;               /* the dock and the alert queue are checked every second */
-var HOLD_BEFORE_MS=8000;        /* an alert is held from this long before a play shows (its snap is coming) ... */
-var HOLD_AFTER_MS=2800;         /* ... until this long after (its result has settled) */
-var LIVE_LEAD_MS=500;           /* with the live animation on: held from just before its snap ... */
-var LIVE_TAIL_MS=1000;          /* ... until a moment after its result has settled */
-var KEEP_SNAPS_MS=900000+120000;   /* scoreboards kept: the longest delay (15 min) plus 2 min to spare */
-var SUMMARY_RETRY_MS=60000;     /* ESPN's play list can lag the scoreboard: a new score's play is looked for this long */
-var FLASH_MS=10000;             /* a scoring chip shows its line this long */
-var SIM_WINDOW_MS=75*60000;     /* simulation: other games kicking off this close to yours are replayed alongside */
-var DIVS=[["AFC East",["BUF","MIA","NE","NYJ"]],["AFC North",["BAL","CIN","CLE","PIT"]],["AFC South",["HOU","IND","JAX","TEN"]],["AFC West",["DEN","KC","LV","LAC"]],
-  ["NFC East",["DAL","NYG","PHI","WSH"]],["NFC North",["CHI","DET","GB","MIN"]],["NFC South",["ATL","CAR","NO","TB"]],["NFC West",["ARI","LAR","SF","SEA"]]];
+var DOCK_TICK_MS=1000;               /* the dock and the alert queue are checked every second */
+var DOCK_HOLD_BEFORE_MS=8000;        /* an alert is held from this long before a play shows (its snap is coming) ... */
+var DOCK_HOLD_AFTER_MS=2800;         /* ... until this long after (its result has settled) */
+var DOCK_LIVE_LEAD_MS=500;           /* with the live animation on: held from just before its snap ... */
+var DOCK_LIVE_TAIL_MS=1000;          /* ... until a moment after its result has settled */
+var DOCK_KEEP_SNAPS_MS=900000+120000;   /* scoreboards kept: the longest delay (15 min) plus 2 min to spare */
+var DOCK_SUMMARY_RETRY_MS=60000;     /* ESPN's play list can lag the scoreboard: a new score's play is looked for this long */
+var DOCK_FLASH_MS=10000;             /* a scoring chip shows its line this long */
+var DOCK_SIM_WINDOW_MS=75*60000;     /* simulation: other games kicking off this close to yours are replayed alongside */
 /* Teams: "f" follow (default), "n" not interested (ticker, no alerts), "x" no spoilers (hidden). */
 function teamPref(ab){return S.teams[ab2(ab)]||"f"}
 function gamePref(a,b){var x=teamPref(a),y=teamPref(b);return x==="x"||y==="x"?"x":x==="f"||y==="f"?"f":"n"}
@@ -81,7 +79,7 @@ function dongSimSetup(j){
   getJSON(API+"/scoreboard?dates="+yr+"&seasontype="+(ty||2)+"&week="+wk).then(function(sb){
     var evs=(sb.events||[]).filter(function(e){return String(e.id)!==String(S.pick)&&etDay(e.date)===day});
     DG.sim.events=evs;
-    ids=evs.filter(function(e){return Math.abs(Date.parse(e.date)-kick)<=SIM_WINDOW_MS}).map(function(e){return String(e.id)});
+    ids=evs.filter(function(e){return Math.abs(Date.parse(e.date)-kick)<=DOCK_SIM_WINDOW_MS}).map(function(e){return String(e.id)});
     return Promise.all(ids.map(function(id){return getJSON(API+"/summary?event="+id).then(function(g){return g},function(){return null})}));
   }).then(function(gs){
     if(!DG.sim)return;
@@ -138,7 +136,7 @@ function dongPollLive(){
     DG.snaps.push({t:now,seq:++DG.seq,games:games});
     if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="post"&&!Delay.finalSafe(G.id))Delay.checkFinal(G.id,function(){DG.dockHtml="";dockRender()})});
     if(DG.dispSeq<0)games.forEach(function(G){if(G.state==="in"&&G.id!==String(S.pick)&&gamePref(G.a.ab,G.h.ab)!=="x")Delay.fetchEarly(G.id,function(j){DG.sums[G.id]=DG.sums[G.id]||j;DG.dockHtml="";dockRender()})});
-    var cut=now-KEEP_SNAPS_MS, i=0; while(i<DG.snaps.length-1&&DG.snaps[i+1].t<cut&&DG.snaps[i+1].seq<=DG.dispSeq)i++;
+    var cut=now-DOCK_KEEP_SNAPS_MS, i=0; while(i<DG.snaps.length-1&&DG.snaps[i+1].t<cut&&DG.snaps[i+1].seq<=DG.dispSeq)i++;
     if(i>0)DG.snaps=DG.snaps.slice(i);
     var first=!DG.scores; DG.scores=DG.scores||{};
     games.forEach(function(G){
@@ -153,7 +151,7 @@ function dongPollLive(){
            doesn't make it download the summary again for a minute); only scores (not tries) get an alert. */
         allPlays(j).forEach(function(p){var t=scoreTotal(p);if(!p.scoringPlay||t<=prev||t>tot)return;found=true;if(isScore(p))dongEnqueue(j,p,{seenAt:seenAt,gid:G.id})});
         /* ESPN's play list can lag the scoreboard a little: try again on the next check, for up to a minute. */
-        if((found||Date.now()-seenAt>SUMMARY_RETRY_MS)&&DG.scores[G.id]===prev){DG.scores[G.id]=tot;DG.first[G.id]=0}
+        if((found||Date.now()-seenAt>DOCK_SUMMARY_RETRY_MS)&&DG.scores[G.id]===prev){DG.scores[G.id]=tot;DG.first[G.id]=0}
       }).catch(function(){});
     });
   }).catch(function(){});
@@ -214,11 +212,11 @@ function isBig(P){
 function mainHot(now){
   var V=S.V; if(S.view!=="game"||!S.sum||!V||S.state!=="in")return false;
   var sp=SIM?SIM.speed:1, Lv=S.live, on=null;
-  if(Lv&&Lv.attached&&now>=Lv.tSnap-LIVE_LEAD_MS&&now<=Lv.settleAt+LIVE_TAIL_MS/sp){V.plays.forEach(function(P){if(P.id===Lv.id)on=P});on=on||{}}
+  if(Lv&&Lv.attached&&now>=Lv.tSnap-DOCK_LIVE_LEAD_MS&&now<=Lv.settleAt+DOCK_LIVE_TAIL_MS/sp){V.plays.forEach(function(P){if(P.id===Lv.id)on=P});on=on||{}}
   else for(var k=Math.max(0,V.last-3);k<V.plays.length;k++){
     var P=V.plays[k], tR=Delay.dueAt(P); if(isNonPlay(P))continue;
     if(Lv&&Lv.id===P.id)continue;
-    if(now>=tR-HOLD_BEFORE_MS/sp&&now<=tR+HOLD_AFTER_MS/sp)on=P;
+    if(now>=tR-DOCK_HOLD_BEFORE_MS/sp&&now<=tR+DOCK_HOLD_AFTER_MS/sp)on=P;
   }
   return !!on;
 }
@@ -254,11 +252,11 @@ function dongTick(){
 }
 
 /* ---------- the dock ---------- */
-var CHIPCOL={};
+var DOCK_CHIPCOL={};
 function chipCol(t){
   var k=t.ab+"|"+(t.team&&t.team.color||"");
-  if(!(k in CHIPCOL)){var r=teamStyle({team:{abbreviation:t.ab,color:t.team&&t.team.color,alternateColor:t.team&&t.team.alternateColor}});CHIPCOL[k]=r.rgb?"rgb("+r.rgb.join(",")+")":"var(--page-line)"}
-  return CHIPCOL[k];
+  if(!(k in DOCK_CHIPCOL)){var r=teamStyle({team:{abbreviation:t.ab,color:t.team&&t.team.color,alternateColor:t.team&&t.team.alternateColor}});DOCK_CHIPCOL[k]=r.rgb?"rgb("+r.rgb.join(",")+")":"var(--page-line)"}
+  return DOCK_CHIPCOL[k];
 }
 function kickText(d){var x=new Date(d);return isNaN(x)?"Later":x.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}
 function statusText(G){
@@ -437,12 +435,12 @@ document.addEventListener("pointerdown",function(){
   if(DG.audio)return;
   try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){DG.audio=new AC();if(DG.audio.resume)DG.audio.resume();gddLoad();iceLoad()}}catch(e){}
 },true);
-var KINDWORD={TD:"touchdown",FG:"field goal",SAFETY:"safety","DEF TD":"defensive touchdown"};
+var DOCK_KINDWORD={TD:"touchdown",FG:"field goal",SAFETY:"safety","DEF TD":"defensive touchdown"};
 function itemInfo(it){
   var j=it.j,p=it.p,T=teamsOf(j),TC=teamColors(j,T),sc=scorerOf(j,p),kind=scoreKind(p,sc),c=clockText(p);
   return {kind:kind,col:sc&&TC[sc.id],side:sc&&T.home&&sc.id===T.home.id?"h":"a",
     line:(T.away?T.away.ab:"")+" "+(+p.awayScore||0)+"–"+(+p.homeScore||0)+" "+(T.home?T.home.ab:""),
-    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:KINDWORD[kind]||"score",detail:PlayText.scoreDetail(p,j)};
+    when:(c.q+" "+c.clk).trim(),who:sc?(sc.nm||sc.ab):"",what:DOCK_KINDWORD[kind]||"score",detail:PlayText.scoreDetail(p,j)};
 }
 /* What happened on a scoring drive, in words (the outcome and the top players): PlayText.driveStory. */
 function scoreStory(it){return PlayText.driveStory(it.j,it.p,scoreKind(it.p,scorerOf(it.j,it.p)))}
@@ -454,7 +452,7 @@ function scoreShow(items){
     if(!it.gid||gamePrefOf(it.j)!=="f")return; any=true;
     if(window.Players){var S2=it._story||(it._story=scoreStory(it)),T=teamsOf(it.j);   /* faces for the chip's replay, before it's tapped */
       Players.preload(S2.stars.map(function(x){return x.n}),[T.away,T.home].filter(Boolean).map(function(t){return t.ab}))}
-    var b=itemInfo(it); DG.flash[it.gid]={until:now+FLASH_MS,kind:b.kind,side:b.side,detail:b.detail}; DG.scrollTo=it.gid;
+    var b=itemInfo(it); DG.flash[it.gid]={until:now+DOCK_FLASH_MS,kind:b.kind,side:b.side,detail:b.detail}; DG.scrollTo=it.gid;
     try{if(typeof ChatUI!=="undefined")ChatUI.alert(it.gid,b,(function(){var sc=scorerOf(it.j,it.p);return sc&&teamColors(it.j,teamsOf(it.j),true)[sc.id]})())}catch(e){}   /* with the chat open the alert also goes into the chat (chatui.js) */
   });
   if(!any)return; dongChime(); DG.dockHtml=""; dockRender();
@@ -494,7 +492,7 @@ function dongOpen(item,fromList){
   if(!window.Chart2D||!window.DriveCore)return;
   var spec=fieldChart3D(L,true), b=itemInfo(item), url;
   /* The page's chart; if 3D fails (e.g. a lost 3D context), DriveCore.still draws it flat and the page stays flat. */
-  try{url=DriveCore.still(spec)}catch(e){console.log("Scoring drive failed",e);return}
+  try{url=DriveCore.still(spec)}catch(e){Monitor.fail("scoring-drive-failed",e);return}
   /* "Bills touchdown" / "J.Allen, 12 yds" / "MIA 7–21 BUF · Q2 3:40" */
   $("dvTitle").textContent=b.who+" "+b.what;
   $("dvSub").innerHTML=esc(b.detail)+"<br>"+esc(b.line+" · "+b.when);
@@ -510,6 +508,6 @@ $("dongView").addEventListener("click",function(e){if(e.target===this)dongClose(
 /* The page behind can't scroll while a replay, the settings, teams or week sheet is open (every sheet opens the scrim). */
 (function(){var mo=new MutationObserver(function(){document.documentElement.classList.toggle("lock",!$("dongView").hidden||!$("scrim").hidden)});
   ["dongView","scrim"].forEach(function(id){mo.observe($(id),{attributes:true,attributeFilter:["hidden"]})})})();
-setInterval(dongTick,TICK_MS);
+setInterval(dongTick,DOCK_TICK_MS);
 setInterval(dongPollLive,DOCK_POLL_MS);
 

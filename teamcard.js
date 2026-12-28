@@ -7,16 +7,10 @@
    Roster: the active players from players.json (nflverse), grouped offense / defense / special teams. */
 "use strict";
 var TeamCard=(function(){
-  /* ESPN's team ids (they never change); standings rows carry only the id and the city. */
-  var IDS={ATL:1,BUF:2,CHI:3,CIN:4,CLE:5,DAL:6,DEN:7,DET:8,GB:9,TEN:10,IND:11,KC:12,LV:13,LAR:14,MIA:15,MIN:16,NE:17,NO:18,NYG:19,NYJ:20,PHI:21,ARI:22,PIT:23,LAC:24,SF:25,SEA:26,TB:27,WSH:28,CAR:29,JAX:30,BAL:33,HOU:34};
-  var ABS={}; Object.keys(IDS).forEach(function(k){ABS[IDS[k]]=k});
   var TC_SCHED_MS=5*60*1000, cache={}, cur=null, opener=null;
   var GROUPS=[["Offense",/^(QB|RB|FB|WR|TE|T|G|C|OL|OT|OG)$/],["Defense",/^(DE|DT|NT|DL|LB|ILB|OLB|MLB|CB|S|FS|SS|DB)$/],["Special teams",/^(K|P|LS)$/]];
   var ORDER=["QB","RB","FB","WR","TE","T","OT","G","OG","C","OL","DE","DT","NT","DL","OLB","ILB","MLB","LB","CB","S","FS","SS","DB","K","P","LS"];
-  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-  function idOf(ab){return IDS[ab]?String(IDS[ab]):""}
-  function abOf(id){return ABS[+id]||""}
-  function attr(ab){return ab&&IDS[ab]?' data-team="'+ab+'" role="button" tabindex="0" aria-label="'+esc((NAMES[ab]||ab)+": schedule and roster")+'"':""}
+  function attr(ab){return Teams.id(ab)?' data-team="'+ab+'" role="button" tabindex="0" aria-label="'+esc(Teams.name(ab)+": schedule and roster")+'"':""}
 
   /* ---------- schedule (pure parts) ---------- */
   function comp(e){return ((e.competitions||[])[0])||{}}
@@ -55,11 +49,11 @@ var TeamCard=(function(){
   function draw(){
     if(!cur)return;
     var ab=cur, now=Date.now(), el=$("tcBody"), c=cache[ab], parts=[];
-    $("tcTitle").textContent=NAMES[ab]||ab;
+    $("tcTitle").textContent=Teams.name(ab);
     parts.push('<h3 class="tc-h">Schedule</h3>');
     if(!c||!c.ev)parts.push('<div class="tc-wait">'+(c&&c.failed?"Couldn't load the schedule. Try again in a moment.":"Loading…")+'</div>');
     else{
-      var rows=c.ev.map(function(e){return rowOf(e,ab,now,lsFinalOk,LS.scores,teamPref)}).filter(Boolean);
+      var rows=c.ev.map(function(e){return rowOf(e,ab,now,Delay.finalOk,LS.scores,teamPref)}).filter(Boolean);
       parts.push('<table class="tc-sch">'+rows.map(function(r){
         var d=new Date(r.when), dt=isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
         var tm=r.st==="pre"&&!isNaN(d)?d.toLocaleDateString("en-GB",{weekday:"short"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"";
@@ -79,11 +73,11 @@ var TeamCard=(function(){
     var c=cache[ab]=cache[ab]||{at:0,ev:null};
     if(c.busy||(c.ev&&Date.now()-c.at<TC_SCHED_MS))return;
     c.busy=true;c.failed=false;
-    getJSON(API+"/teams/"+idOf(ab)+"/schedule").then(function(d){c.ev=(d.events||[]).slice().sort(function(a,b){return Date.parse(a.date)-Date.parse(b.date)});c.at=Date.now()},
+    getJSON(API+"/teams/"+Teams.id(ab)+"/schedule").then(function(d){c.ev=(d.events||[]).slice().sort(function(a,b){return Date.parse(a.date)-Date.parse(b.date)});c.at=Date.now()},
       function(){c.failed=!c.ev}).then(function(){c.busy=false;if(cur===ab)draw()});
   }
   function open(ab,from){
-    if(!IDS[ab])return;
+    if(!Teams.id(ab))return;
     cur=ab;opener=from||null;
     $("tcSheet").hidden=false;$("scrim").hidden=false;
     $("tcBody").scrollTop=0;$("tcSheet").scrollTop=0;
@@ -108,5 +102,5 @@ var TeamCard=(function(){
   document.addEventListener("click",function(ev){var t=target(ev);if(!t)return;ev.preventDefault();ev.stopPropagation();open(t.getAttribute("data-team"),t)},true);
   document.addEventListener("keydown",function(ev){if(ev.key!=="Enter"&&ev.key!==" ")return;var t=target(ev);if(!t)return;ev.preventDefault();open(t.getAttribute("data-team"),t)});
   $("tcDone").onclick=close;
-  return {open:open,close:close,isOpen:isOpen,attr:attr,idOf:idOf,abOf:abOf,rowOf:rowOf,rosterOf:rosterOf};
+  return {open:open,close:close,isOpen:isOpen,attr:attr,rowOf:rowOf,rosterOf:rosterOf};
 })();

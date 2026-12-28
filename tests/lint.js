@@ -1,15 +1,15 @@
 /* Lint check: house rules for how the code is written and wired together. Two parts:
 
    1. ESLint (a spell-checker for code) with a short list of rules: leftovers (unused names, unreachable
-      code), likely mistakes (a key or case written twice, a name redeclared), console.log left in (use
-      console.warn/error, or Monitor.problem for something the owner should hear about), and size limits:
+      code), likely mistakes (a key or case written twice, a name redeclared), anything written to the console
+      outside monitor.js (use Monitor.fail, which writes it there and tells the owner through Sentry), and size limits:
       a file over 600 lines, a function over 80 lines, too many branches in one function, deep nesting.
    2. Wiring: which page script uses names from which other one. The scripts share one global scope, so
       any file can reach into any other; this keeps the wiring from growing by accident. Every link is
       listed in tests/lint/wiring.json. A NEW link fails until it has earned its place: then run
       --accept and say in the running note why the link is needed.
 
-   3. Pure logic: delay.js, playtext.js and feed.js decide and read; they never touch the page (no
+   3. Pure logic: delay.js, playtext.js, teams.js and feed.js decide and read; they never touch the page (no
       document, localStorage, alerts). That keeps them testable on their own (tests/unit.js).
    4. Outside addresses: the page and its scripts may only load from the hosts in OUTSIDE below. A new
       outside service (a library, a font, an API) has to earn its place: add it there with a word on why,
@@ -26,7 +26,7 @@ const C = require('./codebase.js');
 const KNOWN = path.join(__dirname, 'lint', 'known.json');
 const WIRING = path.join(__dirname, 'lint', 'wiring.json');
 const MUST_BE_CLEAN = ['delay.js', 'playtext.js'];
-const PURE = ['delay.js', 'playtext.js', 'feed.js'];
+const PURE = ['delay.js', 'playtext.js', 'feed.js', 'teams.js'];
 const OUTSIDE = {
   'site.api.espn.com': 'ESPN feed (scoreboard, game summaries)',
   'site.web.api.espn.com': 'ESPN feed (pregame, standings, league stats)',
@@ -51,7 +51,7 @@ const RULES = {
   'no-redeclare': 'error', 'no-self-assign': 'error', 'no-func-assign': 'error', 'no-fallthrough': 'error',
   'no-unsafe-finally': 'error', 'no-unsafe-negation': 'error', 'no-sparse-arrays': 'error', 'use-isnan': 'error',
   'valid-typeof': 'error', 'no-constant-condition': ['error', { checkLoops: false }], 'no-empty': ['error', { allowEmptyCatch: true }],
-  'no-debugger': 'error', 'no-console': ['error', { allow: ['warn', 'error'] }],
+  'no-debugger': 'error', 'no-console': 'error',
   /* size: code that is hard for the next agent to read whole */
   'max-lines': ['error', { max: 600, skipBlankLines: true, skipComments: true }],
   'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
@@ -85,7 +85,7 @@ function wiring(files) {
 (async () => {
   const files = C.pageScripts();
   const { ESLint } = C.eslint();
-  const lint = new ESLint({ cwd: C.ROOT, overrideConfigFile: true, overrideConfig: [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'script' }, rules: RULES }, { files: PURE, rules: PURE_RULES }] });
+  const lint = new ESLint({ cwd: C.ROOT, overrideConfigFile: true, overrideConfig: [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'script' }, rules: RULES }, { files: PURE, rules: PURE_RULES }, { files: ['monitor.js'], rules: { 'no-console': 'off' } }] });
   const found = [];
   (await lint.lintFiles(files)).forEach(r => r.messages.forEach(m => {
     const file = path.relative(C.ROOT, r.filePath);

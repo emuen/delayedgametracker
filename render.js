@@ -122,7 +122,7 @@ function isDark(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme
 /* Makes a team badge open the team card (teamcard.js): the same data-team attributes TeamCard.attr writes. */
 function teamTap(el,ab){
   if(!el||typeof TeamCard==="undefined")return;
-  if(ab&&TeamCard.idOf(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",(NAMES[ab]||ab)+": schedule and roster")}
+  if(ab&&Teams.id(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",Teams.name(ab)+": schedule and roster")}
   else{el.removeAttribute("data-team");el.removeAttribute("role");el.removeAttribute("tabindex");el.removeAttribute("aria-label")}
 }
 /* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
@@ -146,7 +146,7 @@ function renderDrives(j,T,V,L,over){
     var desc=done?((allShown&&d.description)||nReal+" play"+(nReal===1?"":"s")):nReal+" play"+(nReal===1?"":"s")+" so far";
     var start=d.start||{}, sc=done&&dst.scored, sClock=clockText(start);
     var startTx=(start.text?"From "+start.text:"")+(sClock.q?" · "+sClock.q+" "+sClock.clk:"");
-    var tc=TC[String((d.team||{}).id)], style=tc?' style="--tc:'+tc.bg+';--tci:'+tc.ink+(tc.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':'';
+    var tc=TC[String((d.team||{}).id)], style=teamCss(tc);
     var q=((d.start||{}).period||{}).number||((vis[0]||{}).period||{}).number||0;
     /* One row per drive (owner's choice, Dec 2026): the chart is where a drive is read, so a row only
        picks which drive the chart shows. The row in the chart is marked. */

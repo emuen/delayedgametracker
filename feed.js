@@ -14,7 +14,6 @@ function teamsOf(j){
 }
 /* Team colours: from the feed, with a fallback table. Picks a shade that stands out
    on the current background, and separates two teams with similar colours. */
-var COLORS={ARI:["97233F","FFB612"],ATL:["A71930","000000"],BAL:["241773","9E7C0C"],BUF:["00338D","C60C30"],CAR:["0085CA","101820"],CHI:["0B162A","C83803"],CIN:["FB4F14","000000"],CLE:["311D00","FF3C00"],DAL:["003594","869397"],DEN:["FB4F14","002244"],DET:["0076B6","B0B7BC"],GB:["203731","FFB612"],HOU:["03202F","A71930"],IND:["002C5F","A2AAAD"],JAX:["006778","D7A22A"],KC:["E31837","FFB81C"],LV:["000000","A5ACAF"],LAC:["0080C6","FFC20E"],LAR:["003594","FFA300"],MIA:["008E97","FC4C02"],MIN:["4F2683","FFC62F"],NE:["002244","C60C30"],NO:["D3BC8D","101820"],NYG:["0B2265","A71930"],NYJ:["125740","FFFFFF"],PHI:["004C54","A5ACAF"],PIT:["FFB612","101820"],SF:["AA0000","B3995D"],SEA:["002244","69BE28"],TB:["D50A0A","FF7900"],TEN:["0C2340","4B92DB"],WSH:["5A1414","FFB612"]};
 function hexRgb(h){h=String(h||"").replace("#","");if(!/^[0-9a-f]{6}$/i.test(h))return null;return [0,2,4].map(function(i){return parseInt(h.substr(i,2),16)})}
 function lum(c){var a=c.map(function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]}
 function contrast(a,b){var x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)}
@@ -31,7 +30,7 @@ var DARK_INK_ABOVE=0.35;     /* on a colour lighter than this (luminance), text 
 function surfaceRgb(){var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;return dark?[42,48,57]:[255,255,255]}
 function inkOn(c){return lum(c)>DARK_INK_ABOVE?DriveCore.role("team-ink-dark"):DriveCore.role("team-ink-light")}   /* readable text on a team colour, from the page's colour roles */
 /* A team's two colours (primary, alternate) from the feed's team object, with the table as fallback; null where unknown. */
-function teamColorOpts(t){var fb=COLORS[t.abbreviation]||[];return [hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])]}
+function teamColorOpts(t){var fb=Teams.colors(t.abbreviation);return [hexRgb(t.color)||hexRgb(fb[0]),hexRgb(t.alternateColor)||hexRgb(fb[1])]}
 /* The colour picker: the first colour that reads on the surface and doesn't look like avoid, else the
    first that reads, else null. Used for the game view (teamColors) and the game list and ticker (games.js teamStyle). */
 function pickTeamColor(opts,surf,avoid){
@@ -39,6 +38,8 @@ function pickTeamColor(opts,surf,avoid){
   opts.forEach(function(c){if(best)return;if(contrast(c,surf)<READABLE_CONTRAST)return;if(avoid&&near(c,avoid))return;best=c});
   return best||opts.filter(function(c){return contrast(c,surf)>=READABLE_CONTRAST})[0]||null;
 }
+/* A team colour (from teamColors or badgeColors) as the style attribute every badge uses; "" without one. */
+function teamCss(c){return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':''}
 function teamColors(j,T,badge){
   var surf=surfaceRgb();
   var raw={}, edge={};   /* edge[id]: the badge keeps a hard-to-read own colour, so it gets a light edge */
@@ -219,11 +220,9 @@ function driveState(d,vis,all,cur){
   var scored=espnDone&&d.isScore!=null?!!d.isScore:/^(Touchdown|Field goal)$/.test(label||"");
   return {ended:ended,label:label,scored:scored};
 }
-/* ESPN's play text sometimes uses the league's older codes. */
-var ALIAS={ARZ:"ARI",LA:"LAR",WAS:"WSH",JAC:"JAX",BLT:"BAL",CLV:"CLE",HST:"HOU",OAK:"LV",SD:"LAC",STL:"LAR"};
 /* Team codes as the rest of the page writes them (BAL, not BLT). */
-function aliasCodes(x){return String(x||"").replace(/\b(ARZ|LA|WAS|JAC|BLT|CLV|HST|OAK|SD|STL)\b(?![.'a-z])/g,function(m){return ALIAS[m]})}
-function ab2(a){return ALIAS[a]||a}
+function aliasCodes(x){return Teams.fixCodes(x)}
+function ab2(a){return Teams.code(a)}
 /* The one yardage format (drivecore.js): "18 yds", "1 yd", "−5 yd return". */
 function ydStr(n,noun){return window.DriveCore&&window.DriveCore.ydStr?window.DriveCore.ydStr(n,noun):Math.round(n)+(noun?" yd "+noun:" yds")}
 /* Reviews and challenges: ESPN tells the play twice; only the final ruling counts. */
@@ -268,7 +267,7 @@ function toPos(sit,off,A){
 }
 function sideOf(a,A){
   if(a===A.off)return "o"; if(a===A.def)return "d";
-  if(ALIAS[a]){if(ALIAS[a]===A.off)return "o";if(ALIAS[a]===A.def)return "d"}
+  if(Teams.isOld(a)){if(Teams.code(a)===A.off)return "o";if(Teams.code(a)===A.def)return "d"}
   var o=A.off.indexOf(a)===0||a.indexOf(A.off)===0, d=A.def.indexOf(a)===0||a.indexOf(A.def)===0;
   return o&&!d?"o":d&&!o?"d":null;
 }

@@ -41,8 +41,15 @@
      use that have no token are named in the palette with what they're for. pal() = the current mode's. */
   /* Every chart colour comes from the page's colour roles (index.html :root), so the page and the charts share one palette
      and dark mode re-points both. role("chart-ltg") = that role's colour now; "" if the page's styles aren't there. */
+  /* Reading the page's styles is slow on a phone, and the charts ask for colours many times per animation frame, so
+     each role is read once per light/dark mode. Nothing is kept while the styles aren't there yet. */
+  var ROLES = { light: {}, dark: {} };
   function role(name) {
-    try { return String(getComputedStyle(document.documentElement).getPropertyValue("--" + name) || "").trim(); } catch (e) { return ""; }
+    var kept = ROLES[dark() ? "dark" : "light"], v = kept[name];
+    if (v) return v;
+    try { v = String(getComputedStyle(document.documentElement).getPropertyValue("--" + name) || "").trim(); } catch (e) { return ""; }
+    if (v) kept[name] = v;
+    return v;
   }
   function makePal(dk) {
     return {
@@ -852,7 +859,7 @@
     var S = window.S || {}, pick = want3d != null ? !!want3d : S.engine === "3d";
     if (pick && window.Chart3D && window.THREE && !S.no3d) {
       try { var url = window.Chart3D.render(spec); if (want3d != null) S.engine = "3d"; return url; }
-      catch (e) { console.log("3D render failed, using the flat chart", e); S.no3d = true; S.engine = "2d"; if (window.Monitor) window.Monitor.problem("chart-3d-failed", {}, e); }
+      catch (e) { S.no3d = true; S.engine = "2d"; if (window.Monitor) window.Monitor.fail("chart-3d-failed", e); }
     }
     var flat = window.Chart2D.render(spec);
     if (want3d != null) S.engine = "2d";

@@ -50,7 +50,6 @@ var Pregame=(function(){
   var INJ_ORDER=["Out","Doubtful","Questionable","Day-To-Day","Injured Reserve","Physically Unable to Perform","Suspension"];
   var INJ_SHORT={"Injured Reserve":"IR","Physically Unable to Perform":"PUP","Day-To-Day":"Day to day"};
 
-  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
   /* ---------- reading ESPN (pure) ---------- */
   /* A team's season leaders: [{cat, key, id, name, pos, num, stat, val, label, line}] in CATS order
@@ -69,13 +68,7 @@ var Pregame=(function(){
     });
     return out;
   }
-  var ABS=null;   /* full team name -> abbreviation (from games.js NAMES) */
-  function abOf(tm){
-    if(tm&&tm.abbreviation)return tm.abbreviation;
-    if(!ABS){ABS={};Object.keys(window.NAMES||{}).forEach(function(k){ABS[NAMES[k]]=k})}
-    var n=typeof tm==="string"?tm:(tm&&(tm.displayName||tm.name))||"";
-    return ABS[n]||"";
-  }
+  function abOf(tm){return (tm&&tm.abbreviation)||Teams.byName(typeof tm==="string"?tm:(tm&&(tm.displayName||tm.name))||"")}
   function recOf(e){
     var st=e.stats||[], o=st.filter(function(s){return /^overall$/i.test(s.name||s.type||"")})[0];
     if(o&&(o.summary||o.displayValue))return o.summary||o.displayValue;
@@ -89,7 +82,7 @@ var Pregame=(function(){
     for(var g=0;g<groups.length;g++){
       var ent=(((groups[g]||{}).standings)||{}).entries||[];
       /* ESPN's rows carry the team id and only the city ("Kansas City"): the code comes from the id. */
-      var rows=ent.map(function(e){var tm=e.team, id=String(e.id||(tm&&tm.id)||"");return {id:id,ab:(typeof TeamCard!=="undefined"&&TeamCard.abOf(id))||abOf(tm),rec:recOf(e),me:id===String(teamId)}});
+      var rows=ent.map(function(e){var tm=e.team, id=String(e.id||(tm&&tm.id)||"");return {id:id,ab:Teams.byId(id)||abOf(tm),rec:recOf(e),me:id===String(teamId)}});
       if(rows.some(function(r){return r.me})){
         var title=String(groups[g].header||groups[g].divisionHeader||"").replace(/^\d{4}(-\d{2})?\s*/,"").replace(/\s*Standings$/i,"");
         /* Best record first; ties keep ESPN's order (its tiebreakers). */
@@ -342,7 +335,6 @@ var Pregame=(function(){
   }
 
   /* ---------- drawing ---------- */
-  function sty(c){return c?' style="--tc:'+c.bg+';--tci:'+c.ink+(c.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':''}
   function tap(ab){return typeof TeamCard!=="undefined"?TeamCard.attr(ab):""}
   function face(p,c){
     if(!window.Players)return "";
@@ -361,7 +353,7 @@ var Pregame=(function(){
     [[T.away,TC[T.away.id]],[T.home,TC[T.home.id]]].forEach(function(x){
       var L=leadersOf(j,x[0].id); if(!L.length)return;
       var any=false;
-      parts.push('<div class="card pt pg-keys"'+sty(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
+      parts.push('<div class="card pt pg-keys"'+teamCss(x[1])+'><h3>'+esc(x[0].ab)+' key players</h3><ul class="pg-pl">'+L.map(function(p){
         var r=playerRank(pc,p,post); if(r)any=true;
         return '<li>'+face(p,x[1])+'<div class="pg-who"><small>'+esc(p.cat)+'</small><b>'+esc(p.short)+'</b><span>'+esc([p.pos,p.line].filter(Boolean).join(" · "))+'</span></div>'+
           '<div class="pg-num"><b>'+esc(p.stat)+'</b><small>'+esc(p.label)+'</small>'+(r?'<small class="rk">'+esc(r)+' in NFL</small>':'')+'</div></li>'}).join("")+'</ul>'+
@@ -387,8 +379,8 @@ var Pregame=(function(){
        order and places, so then the table is alphabetical, without places, and the matchup leaves out
        the division place. */
     var now=Date.now(), playing=[T.away.ab,T.home.ab], hidden={};
-    function finalOk(e){return Delay.finalSafe(e.id)||now-Date.parse(e.date)>LONG_AGO}
-    function nm(ab){return (window.NAMES&&NAMES[ab])||ab}
+    function finalOk(e){return Delay.finalOk(e,now)}
+    var nm=Teams.name;
     var divs=[sa,sh&&(!sa||sh.title!==sa.title)?sh:null].filter(Boolean).map(function(s){
       var shows=s.rows.map(function(r){return playing.indexOf(r.ab)>=0||recordShows(r.ab,board.ev,finalOk,teamPref,board.byes)});
       var safe=shows.every(Boolean), rs=s.rows.map(function(r,i){return {r:r,show:shows[i]}});
@@ -411,7 +403,7 @@ var Pregame=(function(){
     if(oa||oh)rows.push.apply(rows,chanceRows(T,oa,oh));
     var out=[];
     out.push('<p class="pg-hint">Kickoff soon. Start DAZN at kickoff, then match the first play with the delay buttons above. Tap a team for its schedule and roster.</p>');
-    out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+sty(ca)+tap(T.away.ab)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+sty(ch)+tap(T.home.ab)+'>'+esc(T.home.ab)+'</span></div>'+
+    out.push('<div class="cmp pg-match"><div class="cmphead"><span class="badge"'+teamCss(ca)+tap(T.away.ab)+'>'+esc(T.away.ab)+'</span><span class="lbl">Season so far</span><span class="badge"'+teamCss(ch)+tap(T.home.ab)+'>'+esc(T.home.ab)+'</span></div>'+
       rows.filter(function(r){return r[1]||r[2]}).map(function(r){return '<div class="crow"><div class="cvals"><b>'+esc(r[1]||"–")+'</b><span>'+esc(r[0])+'</span><i>'+esc(r[2]||"–")+'</i></div></div>'}).join("")+
       (oa||oh?'<div class="pg-src">Chances: ESPN Football Power Index</div>':fpi.data&&board.ev&&!oddsOk?'<div class="pg-src">Playoff and division chances show once the games under way match your delay.</div>':'')+'</div>');
     if(j.boxscore&&typeof teamCmp==="function"){
@@ -432,7 +424,7 @@ var Pregame=(function(){
     var T=inj.T, parts=[];
     [T.away,T.home].forEach(function(t){
       var L=injuriesOf(inj.j,t.id,inj.kick), c=inj.TC[t.id]||{};
-      parts.push('<h3 class="tc-h">'+esc((window.NAMES&&NAMES[t.ab])||t.ab)+'</h3>');
+      parts.push('<h3 class="tc-h">'+esc(Teams.name(t.ab))+'</h3>');
       if(!L.length){parts.push('<div class="tc-wait">No injuries reported.</div>');return}
       parts.push('<ul class="pg-pl inj-l">'+L.map(function(p){
         var back=p.back?new Date(p.back+"T12:00:00Z"):null, bt=back&&!isNaN(back.getTime())?"back "+back.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" (est.)":"";

@@ -70,14 +70,14 @@ var DriveCard = (function () {
       stopCtrl(); mode = "replay"; img.src = restUrl; shown = spec; hitCache = null; img.hidden = true; ui(); setBusy(true);
       try {
         ctrl = E.replay(holder, spec, { linger: S.linger, onDoink: window.dbDoink, onDone: function () { doneTimer = setTimeout(function () { if (mode === "replay") toRest(); }, Math.max(600, S.linger * 1000)); } });
-      } catch (e) { console.log("Replay failed", e); toRest(); }
+      } catch (e) { Monitor.fail("replay-failed", e); toRest(); }
     }
     function step(i) {
       var E = engine(); if (!E || !P.length) return;
       i = Math.max(0, Math.min(P.length - 1, i));
       var g = P[i], r0 = spec.rows[g[0]], r1 = spec.rows[g[1]];
       var sp = Object.assign({}, spec, { focus: g[0], focusTo: g[1], dimFrom: 0, callout: r1.callout || spec.callout, ltg: r0.ltg != null ? r0.ltg : spec.ltg });
-      var url; try { url = DriveCore.still(sp); } catch (e) { console.log("Step render failed", e); return; }
+      var url; try { url = DriveCore.still(sp); } catch (e) { Monitor.fail("chart-step-failed", e); return; }
       if (!url) return;
       stopCtrl(); mode = "step"; idx = i; shown = sp; hitCache = null; img.src = url; ui(); setBusy(true);
       if (!load("db_stepped", false)) { save("db_stepped", true); var h = root.querySelector(".dc-hint"); if (h) h.remove(); }
@@ -103,7 +103,7 @@ var DriveCard = (function () {
       var E = engine(); if (!E || !E.hits) return;
       var r = img.getBoundingClientRect(); if (!r.width) return;
       var W = shown.width, H = shown.height, x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
-      if (!hitCache) { try { hitCache = E.hits(shown); } catch (e) { console.log("lane hits failed", e); return; } }
+      if (!hitCache) { try { hitCache = E.hits(shown); } catch (e) { Monitor.fail("chart-tap-failed", e); return; } }
       var best = -1, bd = 1e9;
       hitCache.forEach(function (h) {
         if (!h) return; var ax = h.a[0], ay = h.a[1], dx = h.b[0] - ax, dy = h.b[1] - ay, L2 = dx * dx + dy * dy;

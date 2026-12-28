@@ -32,7 +32,7 @@ function liveTick(j,T,V){
   var tmp=document.createElement("div"), ctrl;
   var opts={clock:true,linger:S.linger,onDoink:window.dbDoink,onGdd:gddSound,onHurt:hurtSound,doinkOnSeek:true};
   try{ctrl=E.replay(tmp,spec,opts)}
-  catch(e){console.log("Live animation failed",e);S.liveDone[P.id]=1;return}
+  catch(e){Monitor.fail("live-animation-failed",e);S.liveDone[P.id]=1;return}
   var g0=ctrl.timeline[k0], g1=ctrl.timeline[k1], F=g1.end-g0.snap;
   var tSnap=tReveal-F, tPre=tSnap-S.lead*1000;
   /* The picture stops (freeze) on the result, and the still picture returns (settleAt) a moment after. */
