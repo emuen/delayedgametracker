@@ -66,7 +66,14 @@ var S={
   lagSamples:load("db_lag",[]), statTab:"team", wantWake:load("db_wake",false),
   pick:"", eventId:null, sum:null, sumVer:0, state:"pre",
   seen:{}, estimated:{}, shownAt:{}, texts:{}, synced:{}, loaded:false, lastOk:0, nextPollAt:0, snaps:[], err:"", schedule:[],
-  tab:"drives", keys:{}, crews:null
+  tab:"drives", keys:{}, crews:null,
+  V:null,            /* which plays show now (Delay.visible), kept by render() */
+  chartDrive:null,   /* the earlier drive being looked at, null = the newest */
+  engine:null,       /* the page's chart: "3d", "2d" or null before the first one (DriveCore.still) */
+  spec3d:null,       /* what the shown chart was drawn from */
+  replay:null,       /* the drive card playing or stepping, null = still picture */
+  pfHook:0,          /* set once the page redraws when photos arrive */
+  no3d:false         /* 3D failed: flat charts from now on */
 };
 var $=function(id){return document.getElementById(id)};
 /* A file kept only in the site root (crews.json, players.json, the sounds; list: scripts/shared.sh):

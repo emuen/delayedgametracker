@@ -11,7 +11,10 @@
    is under way (snap to settled result) and come out together right after: one chime, and each scoring chip shows a short line for 10 s.
    Tapping a chip replays the scoring drive (for a defensive score, the drive of the team that
    had the ball, which is where ESPN files that play). */
-var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:false,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null};
+var DG={scores:null,seen:{},queue:[],pending:[],heldSince:0,hot:false,snaps:[],seq:0,dispSeq:-1,simCur:0,sums:{},first:{},flash:{},audio:null,sim:null,view:null,freeze:null,shown:null,delayMs:null,
+  dockHtml:null, scrollTo:null,                       /* the ticker as last drawn; the game to scroll to */
+  cur:null, game:null, msgFor:null, fromList:false,   /* the ticker sheet: the score shown, its game's list, the game it waits for, opened from the list */
+  gddBuf:null, gddLoading:false, iceBuf:null, iceLoading:false};   /* sounds kept ready */
 /* Timings, in ms. The hold window and the live-animation margins run at game speed in a simulation. */
 var DOCK_POLL_MS=15000;         /* the scoreboard is read every 15 s (own name: all page scripts share one global scope) */
 var DOCK_TICK_MS=1000;               /* the dock and the alert queue are checked every second */

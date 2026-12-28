@@ -312,7 +312,7 @@ var Chat = (function () {
       var ctx = gameCtx(), topics = matchTopics(m.text, ctx), tm = ctx.teams;
       FRIENDS.forEach(function (f, i) {
         if (f.uid === m.uid || !present[f.uid]) return;
-        var other = FRIENDS[1 - i], mentioned = topics.indexOf("mention:" + f.name) >= 0, anyMention = topics.some(function (t) { return /^mention:/.test(t); });
+        var mentioned = topics.indexOf("mention:" + f.name) >= 0, anyMention = topics.some(function (t) { return /^mention:/.test(t); });
         var fav = tm.length ? tm[i % tm.length].ab : "";
         var mine = topics.filter(function (t) { return !/^mention:/.test(t) || t === "mention:" + f.name; });
         var team = topics.filter(function (t) { return /^team:/.test(t); })[0];

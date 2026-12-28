@@ -60,6 +60,14 @@ function globalsOf(src) {
     CSSStyleDeclaration.prototype.getPropertyValue = get; return on ? n : -1;
   });
   res.push(['Playing a drive for 2 s reads the page\'s styles at most ' + LIMIT.styleReads + ' times', reads >= 0 && reads <= LIMIT.styleReads, reads < 0 ? 'the drive did not play' : reads + ' reads']);
+  /* Scrolling asks where the pinned chart is many times a second: that mustn't read the page's styles each time. */
+  const pin = await pg.evaluate(async () => {
+    document.body.style.paddingBottom = '2000px';   /* the example game is short: make it long enough to scroll */
+    let n = 0, moved = 0; const get = window.getComputedStyle; window.getComputedStyle = function () { n++; return get.apply(window, arguments); };
+    for (let i = 0; i < 20; i++) { const y = scrollY; scrollBy(0, i < 14 ? 60 : -60); await new Promise(r => requestAnimationFrame(r)); if (scrollY !== y) moved++; }
+    window.getComputedStyle = get; const stuck = !!document.querySelector('.chartpin.stuck'); document.body.style.paddingBottom = ''; return { n, moved, stuck };
+  });
+  res.push(['Scrolling the game view reads the styles at most twice, not on every step', pin.moved > 5 && pin.stuck && pin.n <= 2, JSON.stringify(pin)]);
   /* Offline: errors are retried calmly, not in a loop. */
   summaries = 0;
   await pg.route('https://site.api.espn.com/**', r => { summaries++; r.abort(); });

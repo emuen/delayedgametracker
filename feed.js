@@ -364,7 +364,7 @@ function kickRows(p,off,A,s,e){
    spot to where the play ended, for whichever team recovered it (byOff false = the defence, as for
    kick returns). Parsing is defensive: any part may be missing. */
 function blockRows(p,A,s,e,kind){
-  var t=bare(p.text), SPOT="([A-Z]{2,4} -?\\d{1,2}|50)", m;
+  var t=bare(p.text), SPOT="([A-Z]{2,4} -?\\d{1,2}|50)";
   var rows=[{s:s,e:s+1,kind:kind,blocked:true,byOff:true,text:t}];
   var rec=new RegExp("\\brecovered by ([A-Z]{2,4})(?:-[^\\s,]+)?(?: at "+SPOT+")?","i").exec(t);
   var ret=new RegExp("\\.\\s+\\S+ (?:(?:to|pushed ob at|ran ob at) "+SPOT+" )?for (-?\\d+) yards?").exec(t)||new RegExp("\\.\\s+\\S+ (?:to "+SPOT+" )?for no gain").exec(t);

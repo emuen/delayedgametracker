@@ -316,9 +316,11 @@ test('namesIn: short and full names, in reading order', () => {
   assert.deepEqual(keys("DJ Moore pass to Ja'Marr Chase for 9 yards"), ['dmoore', 'jchase']);
 });
 
-test('namesIn: a suffix is read as part of the name, not as a second name', { todo: 'returns an extra "Walker III" (key wiii) after "Kenneth Walker III"; harmless today (no roster match), fix through beta' }, () => {
+test('namesIn: a suffix is read as part of the name, not as a second name', () => {
   const { PlayText } = page({});
   assert.deepEqual(plain(PlayText.namesIn('Kenneth Walker III up the middle')).map(n => n.t), ['Kenneth Walker III']);
+  assert.deepEqual(plain(PlayText.namesIn('Marvin Harrison Jr. and C.J. Stroud Jr. and Michael Penix Sr.')).map(n => n.k), ['mharrison', 'cjstroud', 'mpenix']);
+  assert.deepEqual(plain(PlayText.namesIn('TOUCHDOWN Caleb Williams')).map(n => n.k), ['tcaleb', 'cwilliams'], 'the second word may still start a name');
 });
 
 test('tidy: drops formations and tacklers, says the PAT briefly', () => {
@@ -1000,6 +1002,18 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.deepEqual(plain(P.ranksOf(null, box([st('totalPointsPerGame', '30')], [st('totalPointsPerGame', '26')]))), {}, 'no table');
     assert.deepEqual(plain(P.ranksOf(t, { teams: [] })), {});
   });
+  test('Pregame.rankSource: which player ranks show, in every case', () => {
+    const now = { n: 1 }, before = { b: 1 }, r = (...x) => plain(P.rankSource(...x)), none = { cols: null, old: false, wait: false };
+    assert.deepEqual(r(true, false, now, before, true), { cols: now, old: false, wait: false }, 'nothing to spoil: today\'s');
+    assert.deepEqual(r(false, false, now, before, true), { cols: before, old: true, wait: false }, 'a game under way: from before this week, never today\'s');
+    assert.deepEqual(r(false, false, now, null, true), { cols: null, old: false, wait: true }, 'and with none from before: a note, still never today\'s');
+    assert.deepEqual(r(false, false, now, null, false), none, 'who is playing not known yet: nothing, no note');
+    assert.deepEqual(r(true, false, null, before, true), { cols: before, old: true, wait: false }, 'today\'s can\'t be read');
+    assert.deepEqual(r(true, false, null, null, true), none);
+    assert.deepEqual(r(false, true, now, before, true), { cols: now, old: false, wait: false }, 'playoffs: the final regular-season ranks');
+    assert.deepEqual(r(false, true, null, before, true), none, 'playoffs without them: nothing');
+  });
+
   test('Pregame.ranksShow: only when every team playing this week may show its record', () => {
     const ev = (st, ab1, ab2, extra) => Object.assign({ id: ab1, date: '2026-11-29T18:00:00Z', competitions: [{ status: { type: { state: st } }, competitors: [{ team: { abbreviation: ab1 } }, { team: { abbreviation: ab2 } }] }] }, extra);
     const ok = () => true, no = () => false, pref = () => '';

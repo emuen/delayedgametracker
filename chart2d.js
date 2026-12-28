@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var K = window.DriveCore, EASE = K.EASE, backOut = K.backOut, clamp = K.clamp, ramp = K.ramp, DISPLAY = K.DISPLAY;
-  var cache = {}, CONE = K.HEAD, GREY = [141, 150, 143];   /* GREY: what earlier plays fade toward */
+  var cache = {}, GREY = [141, 150, 143];   /* GREY: what earlier plays fade toward */
   /* The camera is low, so heights read flatter than ground yards: the ball, chips and Xs sit HEIGHT px
      per yard up, arcs are flattened by ARC_FLAT, a lateral's hop is HOP_H yards high. */
   var HEIGHT = 0.62, ARC_FLAT = 0.85, HOP_H = 1.8;
@@ -215,7 +215,7 @@
 
   /* ---------- Drawing ---------- */
   function background(spec, B) {
-    var W = B.W, H = B.H, c = cvs(W, H), x = c.getContext("2d"), P = B.P, u = B.u;
+    var W = B.W, H = B.H, c = cvs(W, H), x = c.getContext("2d"), P = B.P;
     var g = x.createLinearGradient(0, 0, 0, B.yT), pal = K.pal();
     g.addColorStop(0, pal.sky[0]); g.addColorStop(0.75, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
     x.fillStyle = g; x.fillRect(0, 0, W, B.yT + 1);

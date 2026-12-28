@@ -29,3 +29,7 @@ Everyday beta changes, one line each, turned into specs at go-live.
 - Maintenance M-045: the sabotage drill's score for reading play text went from 18% to 84%: one line per clean-up step, scoring lines, drive stories, and saved readings of all 320 example plays (owner's target 80%, 28 Dec 2026).
 - Maintenance M-035: page-wide constants carry their file's name (`DOCK_`, `GAME_`, `LIST_`) (owner asked, 28 Dec 2026).
 - Bugs found while testing the play text: a kickoff or punt returned for a touchdown named the kicker in the ticker, now the returner ("D.Laube, 95 yd return"); after a lateral the touchdown went to the wrong player, now to the one who scored; a safety names the tackler also when the text ends with his name. Checked by: unit check.
+- Maintenance M-049: which player ranks may show before kickoff (today's, last week's or a waiting note) is one tested function, `rankSource`; what shows is unchanged (owner asked, 28 Dec 2026). Checked by: unit check.
+- Maintenance M-037: "Walker III" at the end of "Kenneth Walker III" is no longer read as a second player (owner asked, 28 Dec 2026). Checked by: unit check.
+- Maintenance M-052: the pinned chart's logic sits in render.js, and scrolling no longer reads the page's styles on every step (owner asked, 28 Dec 2026). Checked by: load check, UI check.
+- Maintenance M-043 and M-044 (only `S` and `DG`): unused leftovers removed; every field of the game's and the ticker's state is declared where it is created (owner asked, 28 Dec 2026).

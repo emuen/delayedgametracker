@@ -20,7 +20,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live maintenance-1 (review)
 
-### M-037 A name suffix is also read as a second name
+### M-037 A name suffix is also read as a second name (on beta)
 - Where: playtext.js `namesIn`
 - What: "Kenneth Walker III up the middle" gives two names: "Kenneth Walker III" and a stray "Walker III" (key `wiii`). Harmless today, because no roster entry has that key, but a future lookup by surname could pick it up. Shown as a TODO in the unit check.
 - Suggestion: Skip a match that starts inside a name already found. Remove `todo` from the test in tests/unit.js once fixed.
@@ -52,6 +52,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Where: scripts/sentry-bundle.sh; monitor.js `start` (`vendor-sentry.js?v=1`)
 - What: the bundle's cache-buster sits in monitor.js, and the script that rebuilds the bundle doesn't mention it. After an update, phones keep the old cached copy unless someone remembers to bump `?v=1` in monitor.js and then monitor.js's own `?v=` in index.html.
 - Suggestion: have sentry-bundle.sh print that reminder, or write the version into monitor.js itself (`vendor-sentry.js?v=<sentry version>`).
+- Note (28 Dec 2026): low value. GitHub Pages files are reused without asking for about 10 minutes only, so phones correct themselves. Do it the next time Sentry is updated.
 - Size: small
 - From: go-live safety-net (review)
 
@@ -62,7 +63,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: lint check, 8 Dec 2026
 
-### M-043 Unused leftovers found by the lint check
+### M-043 Unused leftovers found by the lint check (on beta)
 - Where: chart2d.js (`CONE`, `u`), feed.js (`m` in the punt reader), chartspec.js (`los`), chat.js (`other`), chatui.js (`welcomeShown`, written but never read)
 - What: names that are set and never used mislead the next reader.
 - Suggestion: remove them (play, visual, UI checks show no change), then `node tests/lint.js --accept`.
@@ -70,9 +71,9 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - From: lint check, 8 Dec 2026
 
 ### M-044 State objects gain fields the code never declares
-- Where: `S` (core.js), `DG` (alerts.js), `LS` (games.js), chart specs and a few result objects
-- What: most of the type check's 342 known problems are one pattern: an object is created with some fields and others are added later from other files. The type check can't tell such a field from a typo, so typos on those objects go unnoticed.
-- Suggestion: list every field in the object where it is created (with `null` or a default; `LS.hist` is done), file by file, then `node tests/types.js --accept`. Start with `S` and `DG`.
+- Where: `LS` (games.js), chart specs and a few result objects (`S` and `DG` are done, on beta)
+- What: about 230 of the type check's 256 known problems are one pattern: an object is created with some fields and others are added later. Typos are still caught as new problems, but correct use of such a field is reported in exactly the same way, so a session can waste time on it or accept a real mistake as known.
+- Suggestion: only when a file is being changed anyway: list its fields where the object is created, then `node tests/types.js --accept`. New fields on `S` and `DG` are always declared there.
 - Size: medium
 - From: type check, 8 Dec 2026
 
@@ -104,7 +105,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live pregame-and-harness (review)
 
-### M-049 The player-rank hold-back choice is buried in the drawing code
+### M-049 The player-rank hold-back choice is buried in the drawing code (on beta)
 - Where: pregame.js `keysHtml`
 - What: Whether to show live ranks, ranks from before this week, or the "show once the games match your delay" note is decided inline while the HTML is built, so the unit check can't reach it. The spec's "Checked by: unit check" for "Player ranks never spoil" covers only `prePlayers`. The source choice is checked only by the UI check's single "game under way" screen. The live case, the missing-snapshot note and the fallback when the live list is unreadable have no test.
 - Suggestion: Pull the choice into a pure `rankSource(oddsOk, ldData, preData, j)` that returns `{cols, old, wait}`, and add unit tests for oddsOk true and false, a missing live list and a missing snapshot.
@@ -125,7 +126,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live pinned-chart-and-injuries (review)
 
-### M-052 The pinned chart's logic is split across two files, with a misplaced comment
+### M-052 The pinned chart's logic is split across two files, with a misplaced comment (on beta)
 - Where: render.js `chartPin` / `holdChartHeight`; main.js `pinCheck` and its scroll listener
 - What: The "stuck" shadow is set in main.js on scroll, and render.js copies it over by reading the old DOM before replacing it. To understand the pin you need both files. `pinCheck` runs a query and two `getComputedStyle` calls on every scroll event. The comment for `holdChartHeight` ("A new chart picture takes a moment to decode…") sits above `chartPin` instead.
 - Suggestion: Keep the pin's behaviour in one file (render.js, next to `chartPin`). Detect "stuck" with an IntersectionObserver on a 1 px sentinel above the pin, or cache the computed `top` once. Move the comment above `holdChartHeight`.

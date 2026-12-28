@@ -40,7 +40,7 @@ var PlayText=(function(){
   var TWO_INITIAL_NAME=/\b[A-Z]\.\s?[A-Z]\.\s?(?:St\. )?[A-Z][A-Za-z'\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?/g;   /* "J.J. McCarthy" as written in play text */
   var FULL_NAME=/\b([A-Z][A-Za-z'’]+(?:-[A-Z][A-Za-z]+)?)\s+((?:St\. )?[A-Z][A-Za-z'’\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?)/g;
   /* A name's suffix, left out when a full name is looked up. */
-  var SUFFIX=/ (Jr\.|Sr\.|III|II|IV)$/;
+  var SUFFIX=/ (Jr\.|Sr\.|III|II|IV)$/, ONLY_SUFFIX=/^(Jr|Sr|III|II|IV)$/;
   /* A name already in the short form ("C.Williams"). */
   var IS_SHORT=/^[A-Z][a-z]?\./;
   /* A short name with an optional suffix, as a regex group, for the scoring lines' patterns
@@ -66,6 +66,7 @@ var PlayText=(function(){
     FULL_NAME.lastIndex=0;
     while((m=FULL_NAME.exec(l))){
       FULL_NAME.lastIndex=m.index+m[0].indexOf(m[2],m[1].length);   /* also try the 2nd word as a first name ("TOUCHDOWN Caleb Williams") */
+      if(ONLY_SUFFIX.test(m[2]))continue;   /* "Walker III", the end of a name already found */
       hits.push({i:m.index,t:m[0],k:nameKey(m[1].charAt(0)+m[2].replace(SUFFIX,""))});
     }
     return hits.sort(function(a,b){return a.i-b.i});
