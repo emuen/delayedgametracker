@@ -203,6 +203,8 @@ function headerChecks() {
   const stale = (age, back, o) => { o = o || {}; S.err = o.err || ''; S.state = o.state || 'in'; S.lastOk = now - age * 1000; STALE_BACK_AT = now - back * 1000; st.textContent = ''; return staleBanner(st, !!o.over, now); };
   ok('Feed banner: after more than 90 s without data in a live game', stale(120, 999) && st.textContent === 'No new data for 2 min · still trying' && !stale(90, 999) && stale(91, 999), st.textContent);
   ok('Feed banner: not right after the phone is unlocked, before kickoff, after the end, or on top of an error', !stale(600, 10) && !stale(600, 999, { state: 'pre' }) && !stale(600, 999, { over: true }) && !stale(600, 999, { err: 'x' }));
+  const was = [S.view, S.sum], row = document.getElementById('statusrow'); S.err = ''; S.view = 'game'; S.sum = null; row.classList.add('stale'); render();
+  ok('Feed banner: gone while another game is loading', !row.classList.contains('stale')); [S.view, S.sum] = was;
   [S.err, S.state, S.lastOk, STALE_BACK_AT] = keep; document.getElementById('statusrow').classList.remove('stale');
   return out;
 }

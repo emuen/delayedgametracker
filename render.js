@@ -18,7 +18,7 @@ function render(){
     st.textContent=(S.err==="Offline"?"Offline":S.err)+" · retrying in "+secs+"s"+(S.sum?" · showing last update":"");
     st.className="status err";
   }
-  if(!S.sum){
+  if(!S.sum){$("statusrow").classList.remove("stale");   /* the last game's banner says nothing about this one */
     $("mid").innerHTML=(S.err?"Offline":"Loading")+"<small>&nbsp;</small>";
     $("drives").innerHTML='<div class="empty">'+(S.err?"Waiting for the feed to come back.":"Loading the game…")+'</div>';
     return;

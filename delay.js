@@ -120,13 +120,14 @@ function pruneSnaps(){
    collected is your delay old (other games in the list and ticker). EARLY caches it per game. */
 var EARLY={};
 function delayedState(j){
-  var now=Date.now(), best=/** @type {any} */(null);
+  var now=Date.now(), best=/** @type {any} */(null), a=0, h=0;
   allPlays(j).forEach(function(p){
     var w=Date.parse(p.wallclock);
-    if(!isNaN(w)&&happenedDue(w,now)&&p.homeScore!=null)best=p;
+    if(!isNaN(w)&&happenedDue(w,now)&&p.homeScore!=null){best=p;a=Math.max(a,+p.awayScore||0);h=Math.max(h,+p.homeScore||0)}
   });
   if(!best)return null;
-  return {a:+best.awayScore||0,h:+best.homeScore||0,period:+((best.period||{}).number)||0,
+  /* The highest score so far, as in the header (shownScore): ESPN sometimes sends its newest play as 0-0. */
+  return {a:a,h:h,period:+((best.period||{}).number)||0,
     clock:((best.clock||{}).displayValue)||"",pos:ballAfter(best)};
 }
 function earlyOf(id){var E=EARLY[id];return E&&!E.loading&&Date.now()-E.t<EARLY_FRESH_MS?E:null}

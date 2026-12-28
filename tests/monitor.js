@@ -23,13 +23,14 @@ const plays = [];
 const secrets = [...new Set(plays.map(t => t.slice(0, 18)).filter(t => t.length >= 12))];
 
 /* Opens the page at a real address; returns the report bodies sent to Sentry. */
-let fbOn = false, failFile = null;   /* failFile: a page file that never arrives, to test that case */   /* serve chat.js with a Firebase config, to test the chat failing to load */
+let fbOn = false, failFile = null, cutFile = null;   /* failFile: a page file that never arrives, to test that case */   /* serve chat.js with a Firebase config, to test the chat failing to load */
 async function visit(b, address, act) {
   const errors = [], sent = [];
   const pg = await B.open(b, { errors, espn: u => /summary/.test(u) ? sum : B.EMPTY_SB });
   await pg.route('https://emuen.github.io/**', r => {
     let rel = new URL(r.request().url()).pathname.replace(/^\/delayedgametracker\/(beta\/|lab\/)?/, '') || 'index.html';
     if (rel === failFile) return r.abort();
+    if (rel === cutFile) return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(DIR, rel), 'utf8').slice(0, 2000) });   /* arrives cut short */
     let file = path.join(DIR, rel);
     if (!fs.existsSync(file)) file = path.join(__dirname, '..', rel);   /* shared root files */
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
@@ -154,6 +155,11 @@ function events(sent) {
   res.push(['Missing page file: reported once as core-file-missing, naming the file', mp.length === 1 && JSON.stringify((mp[0].contexts || {}).details || {}) === '{"file":"drivecore.js"}', mev.map(e => (e.tags || {}).problem || 'error').join(', ')]);
   res.push(['…its knock-on errors are not reported', mev.length === mp.length, mev.length + ' reports']);
   res.push(['…and the page offers a reload', /Tap to reload/.test(bar || ''), bar || 'no banner']);
+
+  cutFile = 'core.js';
+  const half = await visit(b, base + '#g-' + id, async () => {}); cutFile = null;
+  const hev = events(half.sent);
+  res.push(['A page file cut short: also one report naming it, without its knock-on errors', hev.length === 1 && JSON.stringify((hev[0].contexts || {}).details || {}) === '{"file":"core.js"}', hev.map(e => (e.tags || {}).problem || 'error').join(', ')]);
 
   /* The chat is off on the production link until the owner launches it (chatui.js, CHATUI_ON_PRODUCTION); beta and lab keep it. */
   const shown = pg => pg.evaluate(() => {

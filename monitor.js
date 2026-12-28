@@ -79,7 +79,7 @@ var Monitor = (function () {
   var MON_CORE = { "drivecore.js": "DriveCore", "chart2d.js": "Chart2D", "core.js": "S", "delay.js": "Delay", "feed.js": "COLORS",
     "render.js": "VIEW", "playtext.js": "PlayText", "chartspec.js": "BoxText", "drivecard.js": "DriveCard", "stats.js": "renderStats",
     "games.js": "LS", "teamcard.js": "TeamCard", "pregame.js": "Pregame", "players.js": "Players", "alerts.js": "DG",
-    "chat.js": "Chat", "chatui.js": "ChatUI", "main.js": "stopReplay" };
+    "live.js": "liveTick", "chat.js": "Chat", "chatui.js": "ChatUI", "main.js": "stopReplay" };
   var missing = null;
   function fileOf(src) { return String(src || "").split("?")[0].split("/").pop(); }
   function offerReload() {
@@ -93,6 +93,9 @@ var Monitor = (function () {
   function fileMissing(file) {
     if (missing) return;
     missing = file;
+    /* A file cut short is only noticed once all have loaded: drop the knock-on errors already waiting to be sent. */
+    var keep = queue.filter(function (fn) { return !fn.isError; });
+    sent -= queue.length - keep.length; queue = keep;
     problem("core-file-missing", { file: file });
     if (document.body) offerReload(); else document.addEventListener("DOMContentLoaded", offerReload);
   }
@@ -115,7 +118,8 @@ var Monitor = (function () {
     /* Anything that isn't an Error becomes one, so its text goes through clean() like every error's. */
     if (!(err instanceof Error)) err = new Error(String(err.message != null ? err.message : err));
     var g = game();
-    send(function (Sn) { Sn.withScope(function (sc) { sc.setTag("game", g); Sn.captureException(err); }); });
+    var report = /** @type {any} */ (function (Sn) { Sn.withScope(function (sc) { sc.setTag("game", g); Sn.captureException(err); }); });
+    report.isError = true; send(report);
   }
   function problem(key, info, err) {
     var g = game(), k = key + "|" + g;

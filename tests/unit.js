@@ -205,6 +205,11 @@ test('stateAt: a play without an ESPN time or a score is passed over; an empty f
   assert.equal(late({}), null);
 });
 
+test('stateAt: a newest play sent as 0-0 does not reset the score, and a held play does not raise it', () => {
+  const s = pageAt(100, null).Delay.stateAt(summary([0, 3, 7], [10, 0, 0], [60, 10, 7]));
+  assert.deepEqual([s.a, s.h, s.clock], [3, 7, '8:41']);
+});
+
 test('stateAt: 0-0, and missing quarter, clock or team, are fine', () => {
   const s = pageAt(500, null).Delay.stateAt(summary([0, 0, 0, { period: undefined, clock: undefined, end: undefined }]));
   assert.deepEqual(plain(s), { a: 0, h: 0, period: 0, clock: '', pos: null });
@@ -916,3 +921,11 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.deepEqual(plain(P.injuriesOf({}, 12, kick)), [], 'no injury list');
   });
 }
+
+test('monitor.js: every page script in index.html is on its list of files that must load', () => {
+  const read = f => fs.readFileSync(path.join(DIR, f), 'utf8');
+  const tags = [...read('index.html').matchAll(/<script src="([\w.-]+)\?/g)].map(m => m[1]).filter(f => f !== 'monitor.js');
+  const list = [...read('monitor.js').match(/MON_CORE = \{([^}]*)\}/)[1].matchAll(/"([\w.-]+\.js)":/g)].map(m => m[1]);
+  assert.ok(tags.length > 15);
+  assert.deepEqual(list.slice().sort(), tags.slice().sort());
+});

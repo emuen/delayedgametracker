@@ -10,7 +10,7 @@ The game list SHALL show team logos and nicknames, the user's games pinned on to
 ## ADDED Requirements
 
 ### Requirement: The score never drops back
-Each team's score in the header SHALL be the highest among the plays shown so far, so a newest play that ESPN sends with an empty or 0-0 score can't reset it. Checked by: rules check.
+Each team's score in the header SHALL be the highest among the plays shown so far, so a newest play that ESPN sends with an empty or 0-0 score can't reset it. The same goes for the early scores of other games in the game list and ticker. Checked by: rules check, unit check.
 
 #### Scenario: ESPN's newest play has no score yet
 - **WHEN** the score shown is 3-7 and the next play arrives with 0-0
