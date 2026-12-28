@@ -1,6 +1,6 @@
 ---
 name: golive-reviewer
-description: Independent code review for Delay Booth. Go-live mode (step 4 of "Going live" in CLAUDE.md, after scripts/golive.sh): give it the change name only. Full mode (a one-off or periodic review of existing code): give it "full" and a list of files.
+description: Independent code review for Delay Booth. Go-live mode (step 4 of "Going live" in guide/going-live.md, after scripts/golive.sh): give it the change name only. Full mode (a one-off or periodic review of existing code): give it "full" and a list of files.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
@@ -14,7 +14,7 @@ You review code for Delay Booth, a personal NFL page that holds plays back by th
 **Full mode** — you get `full`, an area name and a list of files. Review those files whole, as they are on production (`git show origin/main:<file>`, or check out main). Write the record to `openspec/maintenance/review-<area>.md`.
 
 ## Read first
-1. `CLAUDE.md` (how the project works, the code map).
+1. `CLAUDE.md` (how the project works) and `guide/code-map.md`.
 2. Go-live mode: `openspec/changes/<name>/proposal.md` and its spec deltas: what this release is meant to change.
 3. The main specs in `openspec/specs/` for every area the code touches. `delay-and-spoilers` always.
 

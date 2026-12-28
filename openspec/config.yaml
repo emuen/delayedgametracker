@@ -5,7 +5,7 @@ context: |
   product manager, not a coder: write proposals and specs in plain words he can approve.
   Most important rule: never show anything ahead of the delay (spec delay-and-spoilers).
   Lab and beta changes need no spec; specs are written at go-live from the running note
-  in changes/next-release/proposal.md. See CLAUDE.md, "Going live".
+  in changes/next-release/proposal.md. See guide/going-live.md.
 
 rules:
   specs:

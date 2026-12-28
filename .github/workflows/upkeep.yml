@@ -1,0 +1,23 @@
+name: Upkeep reminder
+# Reminds the owner of outstanding maintenance as a GitHub issue (GitHub notifies him), at a rhythm that doesn't
+# interrupt building: nothing until beta has been quiet for two days. What counts and how often: scripts/upkeep.js.
+# Closing the issue means "not now". Uses no Claude tokens.
+on:
+  schedule:
+    - cron: '37 15 * * *'    # late afternoon in Copenhagen; GitHub may run it hours late, which doesn't matter here
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: upkeep
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: beta }    # maintenance happens on beta, so its lists are the current ones
+      - run: node scripts/upkeep.js --remind
+        env:
+          GH_TOKEN: ${{ github.token }}

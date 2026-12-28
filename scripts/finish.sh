@@ -1,7 +1,7 @@
 #!/bin/sh
 # Last step of going live: refuses to finish unless the independent review is recorded and every
 # bug, risk and tidy finding has an outcome. Open craft findings are moved to the maintenance backlog. Then saves the new "known good" and archives the change.
-# Usage: ./scripts/finish.sh <change-name>     (commit and push afterwards; see CLAUDE.md)
+# Usage: ./scripts/finish.sh <change-name>     (commit and push afterwards; see guide/going-live.md)
 cd "$(dirname "$0")/.."
 name="$1"
 dir="openspec/changes/$name"
@@ -19,6 +19,8 @@ if [ "$findings" -ne "$outcomes" ]; then echo "Stopped: $findings findings but $
 if [ "$open" -ne 0 ]; then echo "Stopped: $open finding(s) still open in $review."; awk '/^### /{t=$0} /^- Outcome: open/{print t}' "$review"; exit 1; fi
 # Full reviews of existing code: every bug, risk and tidy finding must have an outcome too.
 left=$(./scripts/open-findings.sh) || { echo "Stopped: findings still open in the full reviews (fix them on beta, then write what was done in place of 'Outcome: open'):"; echo "$left"; exit 1; }
+# Upkeep past its limit: fixed in this release, or put off by the owner.
+late=$(node scripts/upkeep.js --gate) || { echo "Stopped: upkeep is past its limit. Do it on beta, or ask the owner and write his \"not now\" in openspec/maintenance/not-now.md:"; echo "$late"; exit 1; }
 OPENSPEC_TELEMETRY=0 openspec validate "$name" --strict || exit 1
 
 started=""
