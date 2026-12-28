@@ -83,3 +83,10 @@ Once the game is over on screen (Final, a delay after the end) there SHALL be no
 #### Scenario: After the game
 - **WHEN** the game is over on screen and the user taps an earlier drive
 - **THEN** the chart shows it with its row outlined and no Back to live bar
+
+### Requirement: Red drive results mean the ball changed hands
+In the drive list a result SHALL be red only when the ball changed hands: interception, fumble, downs, missed or blocked field goal, blocked punt. A turnover returned for a touchdown ("Pick-six", "Fumble return TD") is a score for the defence and stays neutral. Checked by: rules check.
+
+#### Scenario: A punt and an interception
+- **WHEN** one drive ends in a punt and the next in an interception
+- **THEN** only "Interception" is red

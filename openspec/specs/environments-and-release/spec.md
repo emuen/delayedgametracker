@@ -15,7 +15,7 @@ The page SHALL exist as production (the `main` branch, the live page), beta (the
 
 #### Scenario: Ending an experiment
 - **WHEN** an experiment is kept or dropped
-- **THEN** the lab branch is merged into beta (if kept) and deleted
+- **THEN** the lab branch is merged into beta (if kept), and the owner is asked to delete it on GitHub (sessions can't delete branches)
 
 ### Requirement: Lab and beta need no spec
 Changes in lab and beta SHALL NOT need a spec or the full test run, so trying things stays a fast loop. Each beta change gets one line in the open "pending" change, so the go-live write-up doesn't depend on memory. Checked by: by eye.
@@ -194,3 +194,17 @@ Each session start SHALL remind when a full code review is more than 90 days old
 #### Scenario: Drill overdue
 - **WHEN** the last drill was 31 days ago
 - **THEN** the session start says it is due
+
+### Requirement: A missing page file is one clear problem
+If one of the page's own files doesn't arrive or doesn't run, the page SHALL show "Something didn't load · Tap to reload" and send one report naming the file, without the knock-on errors it causes. Checked by: reporting check.
+
+#### Scenario: A file doesn't arrive
+- **WHEN** drivecore.js fails to load
+- **THEN** the reload banner shows and one report names drivecore.js
+
+### Requirement: Simulator changes take effect in place
+Changing the simulator's speed or start quarter SHALL take effect without reloading, and a speed change keeps the game clock where it is. Checked by: by eye.
+
+#### Scenario: Speeding up
+- **WHEN** the user changes the speed from 2x to 16x
+- **THEN** the game goes on from the same moment, faster
