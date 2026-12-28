@@ -187,13 +187,33 @@ async function photoChecks() {
   return out;
 }
 
+/* The score header, the feed banner and red drive results (spec scoreboard-and-game-list, drive-card). */
+function headerChecks() {
+  const out = [], ok = (name, pass, detail) => out.push([name, !!pass, detail == null ? '' : String(detail)]);
+  const P = (a, h) => ({ awayScore: a, homeScore: h }), sc = (plays, last) => JSON.stringify(shownScore(plays, last));
+  ok('Score: a newest play sent as 0-0 or without a score never resets it', sc([P(3, 0), P(3, 7), P(0, 0)], 2) === '{"a":3,"h":7}' && sc([P(3, 7), {}], 1) === '{"a":3,"h":7}', sc([P(3, 7), {}], 1));
+  ok('Score: plays not shown yet do not count', sc([P(3, 0), P(3, 7)], 0) === '{"a":3,"h":0}' && sc([P(3, 0)], -1) === 'null', sc([P(3, 0), P(3, 7)], 0));
+  const lose = () => ['away', 'home'].filter(k => document.getElementById(k + 'Box').classList.contains('lose')).join();
+  const at = (a, h, over) => { finalPlates({ a, h }, over); return lose(); };
+  ok('Final: only the losing plate steps back, not in a tie and not before the end shows', at(14, 21, true) === 'away' && at(21, 14, true) === 'home' && at(20, 20, true) === '' && at(14, 21, false) === '');
+  finalPlates(null, false);
+  const red = l => TURNOVER_RES.test(l);
+  ok('Red drive results: only when the ball changed hands', ['Interception', 'Fumble', 'Downs', 'Missed FG', 'Blocked FG', 'Blocked punt'].every(red) && !['Punt', 'Touchdown', 'Field goal', 'End of half', 'End of game', 'Safety', ''].some(red));
+  const keep = [S.err, S.state, S.lastOk, STALE_BACK_AT], st = document.createElement('p'), now = Date.now();
+  const stale = (age, back, o) => { o = o || {}; S.err = o.err || ''; S.state = o.state || 'in'; S.lastOk = now - age * 1000; STALE_BACK_AT = now - back * 1000; st.textContent = ''; return staleBanner(st, !!o.over, now); };
+  ok('Feed banner: after more than 90 s without data in a live game', stale(120, 999) && st.textContent === 'No new data for 2 min · still trying' && !stale(90, 999) && stale(91, 999), st.textContent);
+  ok('Feed banner: not right after the phone is unlocked, before kickoff, after the end, or on top of an error', !stale(600, 10) && !stale(600, 999, { state: 'pre' }) && !stale(600, 999, { over: true }) && !stale(600, 999, { err: 'x' }));
+  [S.err, S.state, S.lastOk, STALE_BACK_AT] = keep; document.getElementById('statusrow').classList.remove('stale');
+  return out;
+}
+
 (async () => {
   const b = await B.launch(), pg = await B.open(b);
   await pg.goto(B.pageUrl(SUB));
   let res;
   try {
     await pg.waitForFunction(() => typeof badgesFor === 'function' && typeof endOf === 'function' && typeof driveState === 'function' && !!window.DriveCore, null, { timeout: 30000 });
-    res = (await pg.evaluate(checks)).concat(await pg.evaluate(photoChecks));
+    res = (await pg.evaluate(checks)).concat(await pg.evaluate(headerChecks)).concat(await pg.evaluate(photoChecks));
   } catch (e) { res = [['Rules check ran', false, String(e.message).slice(0, 200)]]; }
   await b.close();
   process.exitCode = B.report('rules', res, pg.errors, SUB) ? 1 : 0;
