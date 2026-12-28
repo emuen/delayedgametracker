@@ -13,5 +13,6 @@ The scoreboard at the top of the game view: the most important thing on the page
 
 ## Rules
 - Tabular figures everywhere, so digits don't shift between plays.
+- A score never drops back: each team shows its highest score among the plays shown so far.
 - Signal yellow appears here only as the BALL tab.
 - The consumer supplies `--tc` and `--tci` per team, from the team's ESPN colours.

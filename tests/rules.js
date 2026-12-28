@@ -197,11 +197,14 @@ function headerChecks() {
   const at = (a, h, over) => { finalPlates({ a, h }, over); return lose(); };
   ok('Final: only the losing plate steps back, not in a tie and not before the end shows', at(14, 21, true) === 'away' && at(21, 14, true) === 'home' && at(20, 20, true) === '' && at(14, 21, false) === '');
   finalPlates(null, false);
+  const tl = Date.prototype.toLocaleTimeString; Date.prototype.toLocaleTimeString = function (l, o) { return tl.call(this, 'en-US', o); };
+  const kick = kickText(new Date(2026, 11, 27, 19, 25).toISOString()); Date.prototype.toLocaleTimeString = tl;
+  ok('Ticker kickoff times are in 24 h, also on a phone set to 12 h', kick === '19:25', kick);
   const red = l => TURNOVER_RES.test(l);
-  ok('Red drive results: only when the ball changed hands', ['Interception', 'Fumble', 'Downs', 'Missed FG', 'Blocked FG', 'Blocked punt'].every(red) && !['Punt', 'Touchdown', 'Field goal', 'End of half', 'End of game', 'Safety', ''].some(red));
+  ok('Red drive results: only when the ball changed hands', ['Interception', 'Fumble', 'Downs', 'Missed FG', 'Blocked FG', 'Blocked punt'].every(red) && !['Punt', 'Touchdown', 'Field goal', 'End of half', 'End of game', 'Safety', 'Pick-six', 'Fumble return TD', ''].some(red));
   const keep = [S.err, S.state, S.lastOk, STALE_BACK_AT], st = document.createElement('p'), now = Date.now();
   const stale = (age, back, o) => { o = o || {}; S.err = o.err || ''; S.state = o.state || 'in'; S.lastOk = now - age * 1000; STALE_BACK_AT = now - back * 1000; st.textContent = ''; return staleBanner(st, !!o.over, now); };
-  ok('Feed banner: after more than 90 s without data in a live game', stale(120, 999) && st.textContent === 'No new data for 2 min · still trying' && !stale(90, 999) && stale(91, 999), st.textContent);
+  ok('Feed banner: after more than 90 s without data in a live game', stale(120, 999) && st.textContent === 'No answer from ESPN for 2 min' && !stale(90, 999) && stale(91, 999), st.textContent);
   ok('Feed banner: not right after the phone is unlocked, before kickoff, after the end, or on top of an error', !stale(600, 10) && !stale(600, 999, { state: 'pre' }) && !stale(600, 999, { over: true }) && !stale(600, 999, { err: 'x' }));
   const was = [S.view, S.sum], row = document.getElementById('statusrow'); S.err = ''; S.view = 'game'; S.sum = null; row.classList.add('stale'); render();
   ok('Feed banner: gone while another game is loading', !row.classList.contains('stale')); [S.view, S.sum] = was;

@@ -18,9 +18,9 @@
  },
  "lastChange": {
   "by": "Claude",
-  "at": "2026-12-21T20:25:00Z",
-  "via": "GitHub \u00b7 emuen/delayedgametracker@beta",
-  "note": "Scoreboard middle without down and distance"
+  "at": "2026-12-28T15:22:09Z",
+  "via": "GitHub · emuen/delayedgametracker@beta",
+  "note": "Drive results, ticker order, score never drops back, feed banner wording"
  },
  "editing": "code"
 }

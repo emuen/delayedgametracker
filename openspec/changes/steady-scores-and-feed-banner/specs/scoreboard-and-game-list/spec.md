@@ -28,11 +28,11 @@ Once the game is over on screen (Final, a delay after the end) the losing team's
 - **THEN** both plates look the same
 
 ### Requirement: Feed banner
-In a live game with no fresh data from ESPN for more than 90 seconds, a banner SHALL say "No new data for N min · still trying". It does not show right after the phone is unlocked, and it goes away when data arrives. Checked by: rules check.
+In a live game where ESPN has not answered for more than 90 seconds, a banner SHALL say "No answer from ESPN for N min". A feed that keeps answering with the same frozen game does not show it (a quiet feed can't be told from a break; Sentry is told after 20 minutes in play without a new play). It does not show right after the phone is unlocked, and it goes away when ESPN answers. Checked by: rules check.
 
 #### Scenario: ESPN goes quiet
-- **WHEN** a live game has had no fresh data for two minutes
-- **THEN** the banner says "No new data for 2 min · still trying"
+- **WHEN** a live game has had no answer from ESPN for two minutes
+- **THEN** the banner says "No answer from ESPN for 2 min"
 
 #### Scenario: Unlocking the phone
 - **WHEN** the user unlocks the phone after ten minutes

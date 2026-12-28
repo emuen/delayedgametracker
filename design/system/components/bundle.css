@@ -1,5 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Work+Sans:wght@400;500;600;700&display=swap");
-/* Delay Booth component styles, condensed from index.html (emuen/delayedgametracker, main, 3 Dec 2026).
+/* Delay Booth component styles, condensed from index.html.
    Colour, radius and font values come from tokens.css; the short names below match the live page. */
 :root{--display:var(--font-display);--body:var(--font-body);--focus-ring:2px solid var(--text-main);--o-disabled:.35;--o-dim:.55;--o-faint:.75;--layer-dock:15;--layer-scrim:20;--layer-sheet:21;--layer-sheet2:22;--layer-overlay:31;--layer-alert:40;--t-in:.3s cubic-bezier(.2,.8,.2,1);--t-out:.22s cubic-bezier(.4,0,1,1);--t-quick:.2s ease}
 [data-theme="dark"]{--r:14px;--rs:8px;--plate-border:2px solid var(--plate-edge)}

@@ -98,11 +98,11 @@ function finalPlates(sc,over){
   $("scoreRow").classList.toggle("post",!!over&&aS!==hS);
   $("awayBox").classList.toggle("lose",!!over&&aS<hS); $("homeBox").classList.toggle("lose",!!over&&hS<aS);
 }
-/* Stale feed: live, no error, but nothing fresh from ESPN for a while; the banner says so. True while it shows. */
+/* Stale feed: live, no error, but no answer from ESPN for a while; the banner says so (a feed that answers with the same frozen game is not shown here: monitor.js reports it). True while it shows. */
 function staleBanner(st,over,now){
   var stale=!S.err&&!over&&S.state==="in"&&!!S.lastOk&&now-Math.max(S.lastOk,STALE_BACK_AT)>STALE_FEED_MS;
   $("statusrow").classList.toggle("stale",stale);
-  if(stale){st.className="status";st.textContent="No new data for "+Math.max(1,Math.round((now-S.lastOk)/60000))+" min · still trying"}
+  if(stale){st.className="status";st.textContent="No answer from ESPN for "+Math.max(1,Math.round((now-S.lastOk)/60000))+" min"}
   return stale;
 }
 /* The retry button under the score, shown while the feed is failing. */

@@ -15,7 +15,7 @@ The pregame player lists: a team's key players with their league rank, and the i
 ## Injury report sheet
 - The shared Sheet: ✕ top left, title "Injury report", grab handle and swipe down to close.
 - Per team a heading (team name, Big Shoulders 700 13px uppercase, `text-muted`), then a list of rows: PlayerCard face (44px), name, and a muted line "WR · Ankle · back 27 Dec (est.)" (position · injury · return estimate, when known).
-- The status sits on the right in Big Shoulders at 15px: Out and Doubtful in `text-main` 800, all others `text-muted` 600. No colour carries the status; the word does.
+- The status sits on the right in Big Shoulders at 15px: Out and Doubtful in `text-main` 800, all others `text-muted` 700. No colour carries the status; the word does.
 - A team without injuries shows "No injuries reported."
 - A source line ends the sheet (`pg-src`).
 

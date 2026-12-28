@@ -5,7 +5,7 @@ One row per drive in the drive list, newest first; tapping a row shows that driv
 ## Anatomy
 - Row (`button.drive`): drive team badge `dt`, plays · yards · time in `small` / `text-muted`, result in Big Shoulders on the right, followed by a `▸`. `page-surface`, 1px `page-line` border, radius `r`, at least 52px high, full width, 8px between rows. No play-by-play under it.
 - Shown row (`.on`): the drive that is in the chart. Outlined in `signal-fill` and its `▸` becomes a `signal-fill` dot `●`.
-- Scoring results are bold. A result where the ball changed hands is `state-warn`; every other result stays `text-main`.
+- Every result is weight 700. A result where the ball changed hands is `state-warn`; every other result, scores included, is `text-main`.
 - The plays of a drive are read in the drive card (stepper and the play's full text), not in the list.
 
 ## Back to live (`.tolive`)
@@ -20,7 +20,8 @@ One row per drive in the drive list, newest first; tapping a row shows that driv
 ## Colour rules
 - Signal yellow only marks the shown drive and the way back to the live one.
 - **Red (`state-warn`) only when the ball changes hands**: interceptions, fumbles lost, turnovers on downs, missed or blocked kicks. Sacks and lost yards stay neutral.
-- Safety: in the defending team's colour.
+- A turnover returned for a touchdown ("Pick-six", "Fumble return TD") is a score for the defence and stays `text-main`.
+- Safety: the row's result stays `text-main`. The defending team's colour is on the drive chart's SAFETY banner.
 
 ## Both widths
 - Same row on phone and wide screens; the list stays in the 640px column. Rows are real buttons with a visible focus ring.

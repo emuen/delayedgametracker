@@ -20,7 +20,7 @@ Reviewed: 2026-12-28 · 6 files · Not ready yet: no spoilers found, but two bug
 - Severity: risk
 - Where: render.js, `staleBanner`; core.js, `poll` (`S.lastOk`) and `getJSON`
 - What: The 90 seconds count from ESPN's last answer, not from the last answer with something new in it. If ESPN keeps answering with the same frozen game, the clock restarts every 6 seconds and the banner never shows. If ESPN answers with an error, the error banner shows instead. So this banner appears only when a request hangs without an answer, and no new request is made until the browser gives up on it. The rules check sets the time by hand, so it doesn't show this. Either word the rule as "no answer from ESPN" (and give a hanging request a time limit, so "still trying" is true), or count from the last changed data, with care for halftime and long breaks. The owner should choose.
-- Outcome: open
+- Outcome: owner's choice (28 Dec 2026): the banner means ESPN doesn't answer; text and rule now say so
 
 ### 4. A page file that arrives broken still sends the knock-on errors
 - Severity: risk
@@ -44,7 +44,7 @@ Reviewed: 2026-12-28 · 6 files · Not ready yet: no spoilers found, but two bug
 - Severity: tidy
 - Where: render.js, `renderDrives` (`lost`, `TURNOVER_RES`)
 - What: "Pick-six", "Fumble return TD" and a blocked punt returned for a touchdown are not red, although the ball changed hands, and they are shown bold like the drive team's own scores. The new rule names interceptions, fumbles and blocked punts without this exception. Either make them red or write the exception into the rule, and add these labels to the rules check. The owner should choose.
-- Outcome: open
+- Outcome: owner's choice (28 Dec 2026): stays neutral, it is a score for the defence; the exception is written into the rule and the rules check
 
 ### 8. The new ticker rule says more than the ticker does
 - Severity: tidy

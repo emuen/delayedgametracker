@@ -49,7 +49,7 @@ Text is never smaller than 12px. Uppercase with letter spacing for tabs (.08em),
 
 ## Shape and space
 
-- Fade levels: `o-disabled` (.35: disabled, empty silhouettes), `o-dim` (.55: stepped back, such as the losing plate), `o-faint` (.75: secondary text on a filled tile).
+- Fade levels: `o-disabled` (.35: disabled, empty silhouettes), `o-dim` (.55: stepped back, such as the losing plate), `o-faint` (.75: secondary text on a filled tile, finished games' ticker chips).
 - Focus: every control shows `focus-ring` (2px `text-main`, 2px offset) on keyboard focus.
 - Stacking: `layer-dock` 15, `layer-scrim` 20, `layer-sheet` 21, `layer-sheet2` 22, `layer-overlay` 31, `layer-alert` 40.
 - Corners are only `r` and `rs`, the sheet top and pills; no one-off radii.
