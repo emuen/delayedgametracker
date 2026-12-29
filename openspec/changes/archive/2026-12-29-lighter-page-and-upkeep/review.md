@@ -34,7 +34,7 @@ Reviewed: 2026-12-29 · 22 files · Not ready yet: no spoilers found on the page
 - What: Returns, laterals and safeties now share one function (`scorerOf`). Interceptions and fumble recoveries still have their own patterns in the chip and in the story, so they can drift apart.
 - Suggestion: Move those two into `scorerOf` as well.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-053
 
 ### 6. Guards for a missing monitor.js are left over beside the new stand-in
 - Severity: craft
@@ -42,4 +42,4 @@ Reviewed: 2026-12-29 · 22 files · Not ready yet: no spoilers found on the page
 - What: core.js now always provides a `Monitor`, and the new calls rely on it, but seven older calls still check for it first. A reader can't tell which way is right.
 - Suggestion: Remove the checks in the files loaded after core.js, and keep the one in drivecore.js, which loads before it. feed.js also runs alone in the unit check, so give the test page the same stand-in.
 - Size: small
-- Outcome: open
+- Outcome: backlog M-054

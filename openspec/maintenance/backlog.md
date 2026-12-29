@@ -133,6 +133,20 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live pinned-chart-and-injuries (review)
 
+### M-053 Who scored is worked out separately for the chip and for the story
+- Where: playtext.js, `SCORE_LINES`/`scoreDetail`, `driveStory` and `tally`
+- What: Returns, laterals and safeties now share one function (`scorerOf`). Interceptions and fumble recoveries still have their own patterns in the chip and in the story, so they can drift apart.
+- Suggestion: Move those two into `scorerOf` as well.
+- Size: small
+- From: go-live lighter-page-and-upkeep (review)
+
+### M-054 Guards for a missing monitor.js are left over beside the new stand-in
+- Where: core.js, feed.js, players.js, pregame.js, chatui.js (`typeof Monitor!=="undefined"`)
+- What: core.js now always provides a `Monitor`, and the new calls rely on it, but seven older calls still check for it first. A reader can't tell which way is right.
+- Suggestion: Remove the checks in the files loaded after core.js, and keep the one in drivecore.js, which loads before it. feed.js also runs alone in the unit check, so give the test page the same stand-in.
+- Size: small
+- From: go-live lighter-page-and-upkeep (review)
+
 ## Done
 
 ### M-001 The delay rule is written in several places, mixed in with feed parsing (live 29 Nov 2026, release maintenance-1)
