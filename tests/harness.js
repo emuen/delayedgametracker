@@ -69,6 +69,12 @@ test('watcher: hands over before its time is up, and does one round when asked',
   assert.equal(step(260), 'wait'); assert.equal(step(261), 'successor'); assert.equal(step(0, true), 'done'); assert.equal(W.after([], NOW, NOW, false).step, 'done');
 });
 
+test('watcher: a lost machine is replaced, a failed check is not', () => {
+  const y = fs.readFileSync(path.join(ROOT, '.github/workflows/watch.yml'), 'utf8'), l = fs.readFileSync(path.join(ROOT, 'scripts/watch-loop.js'), 'utf8');
+  assert.match(y, /result == '' && /); assert.doesNotMatch(y, /result == 'failed'/);
+  assert.equal((l.match(/tell\('failed'\)/g) || []).length, 2, 'every way to fail says so');
+});
+
 test('the guide stays short enough to read in every session, and every part it points to exists', () => {
   const g = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8'), words = g.split(/\s+/).length;
   assert.ok(words <= 1200, words + ' words: move detail to guide/ instead of raising this');

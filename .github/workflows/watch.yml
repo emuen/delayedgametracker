@@ -13,6 +13,10 @@ on:
     - cron: '13 14-23 * 12,1 6'      # Saturday games, December and January
     - cron: '13 0-4 * 12,1 0'
   workflow_dispatch:
+    inputs:
+      lost:
+        description: How many machines in a row were lost before this one
+        default: '0'
 permissions:
   contents: read
   actions: write     # to start its successor
@@ -23,6 +27,8 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    outputs:
+      result: ${{ steps.watch.outputs.result }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,8 +44,16 @@ jobs:
       - name: Watch
         id: watch
         run: node scripts/watch-loop.js ${{ github.event.repository.private && '--once' || '' }}
-      - name: Start the successor
-        if: steps.watch.outputs.again == 'true'
-        run: gh api "repos/${{ github.repository }}/actions/workflows/watch.yml/dispatches" -f ref=main
+  # On a machine of its own, so it still runs when the first one is lost. A failed check starts nothing: GitHub has
+  # emailed the owner. Three lost machines in a row and it gives up; the schedule above tries again.
+  next:
+    needs: watch
+    if: always() && (needs.watch.outputs.result == 'successor' || (needs.watch.outputs.result == '' && fromJSON(inputs.lost || '0') < 3))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the next run
+        run: gh api "repos/${{ github.repository }}/actions/workflows/watch.yml/dispatches" -f ref="${{ github.ref_name }}" -f "inputs[lost]=$LOST"
         env:
           GH_TOKEN: ${{ github.token }}
+          LOST: ${{ needs.watch.outputs.result == 'successor' && '0' || fromJSON(format('[1,2,3,4]'))[fromJSON(inputs.lost || '0')] }}
