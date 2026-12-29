@@ -215,31 +215,79 @@
   {
    "season": 2026,
    "week": 17,
+   "away": "BAL",
+   "home": "CIN",
+   "network": "Prime Video",
+   "slot": "Thu 8:00 ET",
+   "crew": [
+    "Al Michaels",
+    "Kirk Herbstreit"
+   ],
+   "note": "also WMAR/ABC Baltimore, WCPO/ABC Cincinnati"
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "WSH",
+   "home": "JAX",
+   "network": "NBC",
+   "slot": "Sat 4:30 ET",
+   "crew": [
+    "Noah Eagle",
+    "Todd Blackledge"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "KC",
+   "home": "LAC",
+   "network": "Peacock",
+   "slot": "Sat 8:00 ET",
+   "crew": [
+    "Jason Benetti",
+    "Jason Garrett"
+   ],
+   "note": "also KSHB/NBC Kansas City, KNBC/NBC Los Angeles"
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "DEN",
+   "home": "NE",
+   "network": "NBC",
+   "slot": "Sun 8:00 ET",
+   "crew": [
+    "Mike Tirico",
+    "Cris Collinsworth"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "HOU",
+   "home": "GB",
+   "network": "ESPN",
+   "slot": "Mon 8:00 ET",
+   "crew": [
+    "Joe Buck",
+    "Troy Aikman"
+   ],
+   "note": "also KHOU/CBS Houston, WGBA/NBC Green Bay, WISN/ABC Milwaukee"
+  },
+  {
+   "season": 2026,
+   "week": 17,
    "away": "SEA",
    "home": "CAR",
    "network": "CBS",
    "slot": "Single",
-   "crew": [],
-   "note": ""
-  },
-  {
-   "season": 2026,
-   "week": 17,
-   "away": "BUF",
-   "home": "MIA",
-   "network": "CBS",
-   "slot": "Single",
-   "crew": [],
-   "note": ""
-  },
-  {
-   "season": 2026,
-   "week": 17,
-   "away": "MIN",
-   "home": "NYJ",
-   "network": "CBS",
-   "slot": "Single",
-   "crew": [],
+   "crew": [
+    "Jim Nantz",
+    "J.J. Watt"
+   ],
    "note": ""
   },
   {
@@ -249,7 +297,36 @@
    "home": "TEN",
    "network": "CBS",
    "slot": "Single",
-   "crew": [],
+   "crew": [
+    "Ian Eagle",
+    "Ross Tucker"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "MIN",
+   "home": "NYJ",
+   "network": "CBS",
+   "slot": "Single",
+   "crew": [
+    "Kevin Harlan",
+    "Trent Green"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "BUF",
+   "home": "MIA",
+   "network": "CBS",
+   "slot": "Single",
+   "crew": [
+    "Andrew Catalon",
+    "Logan Ryan"
+   ],
    "note": ""
   },
   {
@@ -259,7 +336,10 @@
    "home": "ARI",
    "network": "CBS",
    "slot": "Late",
-   "crew": [],
+   "crew": [
+    "Spero Dedes",
+    "Adam Archuleta"
+   ],
    "note": ""
   },
   {
@@ -269,27 +349,10 @@
    "home": "DAL",
    "network": "FOX",
    "slot": "Early",
-   "crew": [],
-   "note": ""
-  },
-  {
-   "season": 2026,
-   "week": 17,
-   "away": "LAR",
-   "home": "TB",
-   "network": "FOX",
-   "slot": "Early",
-   "crew": [],
-   "note": ""
-  },
-  {
-   "season": 2026,
-   "week": 17,
-   "away": "NO",
-   "home": "ATL",
-   "network": "FOX",
-   "slot": "Early",
-   "crew": [],
+   "crew": [
+    "Joe Davis",
+    "Greg Olsen"
+   ],
    "note": ""
   },
   {
@@ -299,7 +362,36 @@
    "home": "CLE",
    "network": "FOX",
    "slot": "Early",
-   "crew": [],
+   "crew": [
+    "Kevin Kugler",
+    "Daryl Johnston"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "LAR",
+   "home": "TB",
+   "network": "FOX",
+   "slot": "Early",
+   "crew": [
+    "Kenny Albert",
+    "Jonathan Vilma"
+   ],
+   "note": ""
+  },
+  {
+   "season": 2026,
+   "week": 17,
+   "away": "NO",
+   "home": "ATL",
+   "network": "FOX",
+   "slot": "Early",
+   "crew": [
+    "Chris Myers",
+    "Mark Schlereth"
+   ],
    "note": ""
   },
   {
@@ -309,7 +401,10 @@
    "home": "CHI",
    "network": "FOX",
    "slot": "Late",
-   "crew": [],
+   "crew": [
+    "Kevin Burkhardt",
+    "Tom Brady"
+   ],
    "note": ""
   },
   {
@@ -319,9 +414,12 @@
    "home": "SF",
    "network": "FOX",
    "slot": "Late",
-   "crew": [],
+   "crew": [
+    "Adam Amin",
+    "Drew Brees"
+   ],
    "note": ""
   }
  ],
- "updated": "2026-12-23T10:11:36Z"
+ "updated": "2026-12-29T23:42:20Z"
 }
