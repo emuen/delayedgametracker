@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Scoring chips
-A score in another game SHALL show a chip in short words, such as "TD · J.Gibbs, 12 yds", for 10 seconds, scrolled into view. The chip names the player who scored: the returner on a kick or punt return, the last ball carrier after a lateral, and the tackler on a safety when ESPN names one. Tapping it opens the scoring drive in the drive card, with outcome and top contributors underneath. Names are read the same whether ESPN writes them short or in full. Checked by: unit check and rules check (names), by eye.
+A score in another game SHALL show a chip in short words, such as "TD · J.Gibbs, 12 yds", for 10 seconds, scrolled into view. It names the player who scored (returner, last ball carrier after a lateral; on a safety the tackler), read the same whether ESPN writes names short or in full. Tapping it opens the scoring drive in the drive card, with outcome and top contributors underneath. Checked by: unit check and rules check (names), by eye.
 
 #### Scenario: Tapping a scoring chip
 - **WHEN** the user taps a touchdown chip

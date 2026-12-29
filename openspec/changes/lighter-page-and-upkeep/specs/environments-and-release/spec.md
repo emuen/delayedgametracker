@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Game-day watcher
-Once a day, and every hour through the NFL game windows (owner's choice, 2 Dec 2026), a GitHub job SHALL check that ESPN's live feed still has every field the page reads and, while a game is live, that production starts on it without errors. One started run stays for the whole game window and hands over to a new run when its time is up; if GitHub's machine is lost on the way, a replacement starts, up to three times in a row. Each round checks in with Sentry, which expects at least one a day and allows for a late start. Checked by: harness check (when it waits, hands over and stops), by eye (first game nights after go-live).
+Once a day, and every hour through the NFL game windows (owner's choice, 2 Dec 2026), a GitHub job SHALL check that ESPN's live feed still has every field the page reads and, while a game is live, that production starts on it without errors. One started run SHALL stay for the whole game window, and a lost machine is replaced. Each round checks in with Sentry. Checked by: harness check, by eye (first game nights after go-live).
 
 #### Scenario: ESPN changes its feed
 - **WHEN** a field the page reads is missing from ESPN's feed
@@ -11,12 +11,16 @@ Once a day, and every hour through the NFL game windows (owner's choice, 2 Dec 2
 - **WHEN** no check-in reaches Sentry for a day, plus eight hours for a late start
 - **THEN** Sentry tells the owner
 
+#### Scenario: GitHub's machine is lost
+- **WHEN** the machine a run is on disappears
+- **THEN** a replacement starts, up to three times in a row
+
 #### Scenario: GitHub skips most start times
 - **WHEN** only one of a game night's scheduled runs starts
 - **THEN** that run checks every hour until no game is on or about to start
 
 ### Requirement: Upkeep reminders
-Each session start SHALL list the outstanding maintenance: a full code review more than 90 days old, a sabotage drill (planted bugs that the unit check should catch) more than 30 days old, a drill score under 80%, and the maintenance items waiting. The owner SHALL also be reminded by a GitHub issue, but only once nobody has pushed to beta for two days, then every 4 days while something is past its limit and otherwise every 14 days. Closing the issue means not now, for 14 days. Checked by: harness check.
+Each session start SHALL list the outstanding maintenance: a full code review over 90 days old, a sabotage drill (planted bugs that the unit check should catch) over 30 days old, a drill score under 80%, and items waiting. A GitHub issue SHALL remind the owner too, once beta has been quiet for two days: every 4 days while something is past its limit, otherwise every 14. Checked by: harness check.
 
 #### Scenario: Drill overdue
 - **WHEN** the last drill was 31 days ago
