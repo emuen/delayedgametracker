@@ -2,7 +2,7 @@ name: Game-day watcher
 # Once a day, and every hour through the NFL game windows (spec: environments-and-release, "Game-day watcher").
 # GitHub's timer is unreliable (hours late, or skipped), so one started run stays for the whole window and hands over
 # to a successor when its time is up; the many times below only make sure that one of them starts. Details: scripts/watch-loop.js.
-# A failed round fails the run, so GitHub emails the owner; Sentry hears of every round. Scheduled runs use main (production).
+# A failed round fails the run when it ends, so GitHub emails the owner; Sentry hears of every round. Scheduled runs use main (production).
 on:
   schedule:                          # UTC; Copenhagen = UTC+1
     - cron: '43 9 * * *'             # every day: the ESPN format check
@@ -44,11 +44,11 @@ jobs:
       - name: Watch
         id: watch
         run: node scripts/watch-loop.js ${{ github.event.repository.private && '--once' || '' }}
-  # On a machine of its own, so it still runs when the first one is lost. A failed check starts nothing: GitHub has
-  # emailed the owner. Three lost machines in a row and it gives up; the schedule above tries again.
+  # On a machine of its own, so it still runs when the first one is lost. A run stopped by hand starts nothing,
+  # and a failed check doesn't end the watching (Sentry tells the owner at once, GitHub when the run ends). Three lost machines in a row and it gives up; the schedule above tries again.
   next:
     needs: watch
-    if: always() && (needs.watch.outputs.result == 'successor' || (needs.watch.outputs.result == '' && fromJSON(inputs.lost || '0') < 3))
+    if: always() && needs.watch.result != 'cancelled' && (needs.watch.outputs.result == 'successor' || (needs.watch.outputs.result == '' && fromJSON(inputs.lost || '0') < 3))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

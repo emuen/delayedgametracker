@@ -516,6 +516,23 @@ test('driveStory: a field goal, a one-play drive, and missing start or time', ()
 test('driveStory: a tossed-on catch gives the last man the touchdown and his own yards', () => {
   const { PlayText } = page({}), p = pl('1', 'J.Allen pass short left to J.Cook to BUF 27 for 2 yards. Lateral to K.Shakir for 73 yards, TOUCHDOWN.', 'Passing Touchdown', 75);
   assert.deepEqual(plain(PlayText.driveStory(game([p]), p, 'TD').stars), [{ n: 'K.Shakir', s: '73 yds after a lateral, TD' }, { n: 'J.Allen', s: '1/1, 75 yds' }, { n: 'J.Cook', s: '1 catch, 2 yds' }]);
+  assert.equal(PlayText.scoreDetail(p, game([p])), 'J.Allen to K.Shakir, 73 yds');
+});
+
+test('a tossed-on run or return: the last man scored, in the chip and in the story', () => {
+  const { PlayText } = page({}), both = (text, type, kind) => { const p = pl('1', text, type, 75), j = game([p]); return [PlayText.scoreDetail(p, j)].concat(plain(PlayText.driveStory(j, p, kind).stars).map(x => x.n + ' · ' + x.s)); };
+  assert.deepEqual(both('J.Cook left end to BUF 27 for 2 yards. Lateral to K.Shakir for 73 yards, TOUCHDOWN.', 'Rushing Touchdown', 'TD'), ['K.Shakir, 73 yds after a lateral', 'K.Shakir · 73 yds after a lateral, TD', 'J.Cook · 1 carry, 2 yds']);
+  assert.deepEqual(both('J.Cook left end to BUF 27 for 2 yards. Lateral to K.Shakir to BUF 30 for 3 yards. Lateral to J.Allen for 70 yards, TOUCHDOWN.', 'Rushing Touchdown', 'TD')[0], 'J.Allen, 70 yds after a lateral');
+  assert.deepEqual(both('J.Allen pass INTERCEPTED by J.Ramsey at BUF 40. J.Ramsey to BUF 30 for 10 yards. Lateral to B.Chubb for 30 yards, TOUCHDOWN.', 'Interception Return Touchdown', 'DEF TD'), ['B.Chubb, 30 yds after a lateral', 'B.Chubb · 30 yds after a lateral, TD']);
+});
+
+test('a safety names the tacklers, in the chip and in the story', () => {
+  const { PlayText } = page({}), both = text => { const p = pl('1', text, 'Safety', -8), j = game([p]); return [PlayText.scoreDetail(p, j)].concat(plain(PlayText.driveStory(j, p, 'SAFETY').stars).map(x => x.n)); };
+  assert.deepEqual(both('(Shotgun) J.Allen sacked in End Zone for -8 yards, SAFETY (B.Chubb).'), ['B.Chubb', 'B.Chubb']);
+  assert.deepEqual(both('J.Allen sacked in End Zone for -8 yards, SAFETY (B.Chubb and C.Wilkins).'), ['B.Chubb and C.Wilkins', 'B.Chubb', 'C.Wilkins']);
+  assert.deepEqual(both('J.Allen sacked in End Zone for -8 yards, SAFETY (sack split by B.Chubb and C.Wilkins).'), ['B.Chubb and C.Wilkins', 'B.Chubb', 'C.Wilkins']);
+  assert.deepEqual(both('J.Cook up the middle in End Zone for -2 yards, SAFETY (B.Chubb; C.Wilkins).'), ['B.Chubb and C.Wilkins', 'B.Chubb', 'C.Wilkins']);
+  assert.deepEqual(both('Team Safety'), ['Team Safety'], 'nobody named');
 });
 
 test('driveStory: a defensive score names the scorer and whose drive it ended', () => {
@@ -1201,14 +1218,20 @@ test('clean: messages the page or the browser writes about code reach Sentry who
 
 test('clean: a browser message that quotes a value keeps the message and drops the value', () => {
   const M = monitor();
-  assert.equal(M.clean("SyntaxError: Failed to execute 'querySelector' on 'Document': '#Kirk Cousins' is not a valid selector."), "SyntaxError: Failed to execute 'querySelector' on 'Document': '…' is not a valid selector.");
+  assert.equal(M.clean("SyntaxError: Failed to execute 'querySelector' on 'Document': '#Kirk Cousins' is not a valid selector."), "SyntaxError: Failed to execute 'querySelector' on 'Document': … is not a valid selector.");
+  const E = "Failed to execute 'querySelector' on 'Document': ";
+  [[E + `'[data-n="Ja'Marr Chase 12 yards"]' is not a valid selector.`, E + '… is not a valid selector.'], [E + 'Bills lead by three', E + '…'],
+    [`Failed to execute 'json' on 'Response': Unexpected token 'B', ..."Cook","a":Bills lead"... is not valid JSON`, "Failed to execute 'json' on 'Response': … is not valid JSON"],
+    [`SyntaxError: Unexpected token 'B', ..."Cook","a":Bills lead"... is not valid JSON`, "SyntaxError: Unexpected token 'B'"], ['Unexpected token < in JSON at position 0', 'Unexpected token < in JSON at position 0'],
+    ['JSON Parse error: Unexpected identifier "Bills"', 'JSON Parse error: Unexpected identifier'], ['JSON Parse error: Bad "Bills lead"', 'JSON Parse error: Bad …'],
+    ['Permission denied for Bills lead', 'Permission denied']].forEach(([raw, sent]) => assert.equal(M.clean(raw), sent));
   assert.equal(M.clean("Failed to execute 'json' on 'Response': Unexpected end of JSON input"), "Failed to execute 'json' on 'Response': Unexpected end of JSON input");
 });
 
 test('clean: game text still never leaves the phone', () => {
   const M = monitor(), W = '(text withheld: may hold game details)';
   for (const s of ['K.Cousins 3D context lost', '3D context lost K.Cousins', "Cannot read properties of undefined (reading 'K.Cousins')", "Cannot read properties of undefined (reading 'x') TOUCHDOWN",
-    'TOUCHDOWN is not a chart', 'Rams lead 21-14', "Failed to execute 'fillText' on 'Canvas': K.Cousins pass"]) assert.equal(M.clean(s), W, s);
+    'TOUCHDOWN is not a chart', 'Rams lead 21-14']) assert.equal(M.clean(s), W, s);
 });
 
 /* ---------- the teams (teams.js) ---------- */

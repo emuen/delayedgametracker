@@ -5,8 +5,9 @@
    Each round: ESPN's format (espn-shape.js), the live page while a game is on (watch-page.js), a check-in with Sentry.
    node scripts/watch-loop.js          the whole window
    node scripts/watch-loop.js --once   one round (also what a private repository gets, where minutes cost)
-   Writes result=done|successor|failed to GITHUB_OUTPUT. No result at all means GitHub's machine was lost on the way
-   (seen after 57 minutes, 28 Dec 2026); the workflow's second job then starts a replacement. Exits with 1 when a round fails. */
+   Writes result=done|successor|failed to GITHUB_OUTPUT. A request that fails is tried again; a real failure tells Sentry at once, the watching goes on, and the run
+   ends as failed. No result at all means GitHub's machine was lost on the way
+   (seen after 57 minutes, 28 Dec 2026); the workflow's second job then starts a replacement. Exits with 1 when a round failed. */
 "use strict";
 const cp = require('child_process'), fs = require('fs'), path = require('path');
 const MIN = 60000, ROUND = 60 * MIN, SOON = 4 * 60 * MIN, STAY = 320 * MIN, AFTER_KICKOFF = 10 * MIN;
@@ -36,21 +37,30 @@ async function checkIn(ok) {
   if (!r.ok) throw new Error('Sentry check-in: HTTP ' + r.status);
 }
 const tell = result => fs.appendFileSync(process.env.GITHUB_OUTPUT || '/dev/null', 'result=' + result + '\n');
+/* Try something up to three times, a minute apart: one hiccup at ESPN or Sentry is not a failure. */
+async function patient(fn, pause) { for (let n = 1; ; n++) { try { return await fn(); } catch (e) { console.log('Try ' + n + ': ' + e.message); if (n === 3) return null; await new Promise(r => setTimeout(r, pause === undefined ? MIN : pause)); } } }
+async function check(args) { return await patient(() => { const r = run(args); if (!r.ok) throw new Error(args[0] + ' failed'); return r; }) || { ok: false, out: '' }; }
+async function board() { const r = await fetch(BOARD); if (!r.ok) throw new Error('ESPN: HTTP ' + r.status); return (await r.json()).events || []; }
 /* Wait with a sign of life every five minutes. */
 async function sleep(ms) { for (const end = Date.now() + ms; Date.now() < end;) { await new Promise(r => setTimeout(r, Math.min(5 * MIN, end - Date.now()))); process.stdout.write('.'); } }
 async function main() {
   const started = Date.now(), once = process.argv.includes('--once');
+  let blind = 0;   /* rounds in a row in which ESPN's list of games couldn't be read */
   for (let n = 1; ; n++) {
     console.log('\n=== round ' + n + ' · ' + new Date().toISOString());
-    const shape = run(['scripts/espn-shape.js']), live = (/^live=(\d+)$/m.exec(shape.out) || [])[1];
-    const page = live ? run(['scripts/watch-page.js', live]) : { ok: true };
-    await checkIn(shape.ok && page.ok);
-    if (!shape.ok || !page.ok) { console.log('FAILED: ' + (shape.ok ? 'the live page' : 'ESPN\'s format')); tell('failed'); process.exitCode = 1; return; }
-    const next = after((await (await fetch(BOARD)).json()).events || [], Date.now(), started, once);
+    const shape = await check(['scripts/espn-shape.js']), live = (/^live=(\d+)$/m.exec(shape.out) || [])[1];
+    const page = live ? await check(['scripts/watch-page.js', live]) : { ok: true };
+    await patient(() => checkIn(shape.ok && page.ok).then(() => true));   /* no check-in for a day: Sentry says so itself */
+    if (!shape.ok || !page.ok) { console.log('FAILED: ' + (shape.ok ? 'the live page' : 'ESPN\'s format')); process.exitCode = 1; }
+    const events = await patient(board); blind = events ? 0 : blind + 1;
+    if (!events) process.exitCode = 1;
+    if (blind === 3) { console.log('FAILED: ESPN could not be read for three rounds.'); tell('failed'); return; }
+    /* Without the list, look again in an hour, as if a game were on. */
+    const next = after(events || [{ status: { type: { state: 'in' } } }], Date.now(), started, once);
     console.log(next.step + (next.wait ? ' ' + Math.round(next.wait / MIN) + ' min' : ''));
     if (next.step !== 'wait') { tell(next.step); return; }
     await sleep(next.wait);
   }
 }
 if (require.main === module) main().catch(e => { console.log('FAILED: ' + e.message); tell('failed'); process.exitCode = 1; });
-module.exports = { nextWait, after, ROUND, SOON, STAY, AFTER_KICKOFF, MIN };
+module.exports = { nextWait, after, patient, ROUND, SOON, STAY, AFTER_KICKOFF, MIN };

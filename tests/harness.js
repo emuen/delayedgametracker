@@ -69,10 +69,16 @@ test('watcher: hands over before its time is up, and does one round when asked',
   assert.equal(step(260), 'wait'); assert.equal(step(261), 'successor'); assert.equal(step(0, true), 'done'); assert.equal(W.after([], NOW, NOW, false).step, 'done');
 });
 
-test('watcher: a lost machine is replaced, a failed check is not', () => {
+test('watcher: a lost machine is replaced, a run stopped by hand is not', () => {
   const y = fs.readFileSync(path.join(ROOT, '.github/workflows/watch.yml'), 'utf8'), l = fs.readFileSync(path.join(ROOT, 'scripts/watch-loop.js'), 'utf8');
-  assert.match(y, /result == '' && /); assert.doesNotMatch(y, /result == 'failed'/);
+  assert.match(y, /result == '' && /); assert.match(y, /needs\.watch\.result != 'cancelled'/);
   assert.equal((l.match(/tell\('failed'\)/g) || []).length, 2, 'every way to fail says so');
+});
+
+test('watcher: one hiccup is tried again; three in a row is a failure', async () => {
+  let n = 0; const fails = times => () => { if (n++ < times) throw new Error('503'); return 'ok'; };
+  assert.equal(await W.patient(fails(2), 0), 'ok'); assert.equal(n, 3);
+  n = 0; assert.equal(await W.patient(fails(3), 0), null); assert.equal(n, 3);
 });
 
 test('the guide stays short enough to read in every session, and every part it points to exists', () => {

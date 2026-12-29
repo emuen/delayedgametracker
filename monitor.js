@@ -49,9 +49,18 @@ var Monitor = (function () {
   var MON_CODE_WORDS = /\b(JSON|HTTP|HTML|DOCTYPE|WebGL|NaN)\b|\((reading|setting) '[A-Z_$]+'\)|^[A-Z_$]+ is not (defined|a function)$|^Can't find variable: [A-Z_$]+$/g;
   var MON_WITHHELD = "(text withheld: may hold game details)";
   function isSafe(t) { return MON_SAFE_TEXTS.some(function (re) { return t.search(re) === 0; }) && !MON_GAME_SHAPE.test(t.replace(MON_CODE_WORDS, "")); }
+  /* Some messages quote what the browser choked on, which can be a piece of the feed. Quotes inside the piece make
+     cutting it out unreliable, so only the browser's own words are kept: the start, and an ending from this list. */
+  var MON_ENDINGS = /(Unexpected end of JSON input|is not valid JSON|is not a valid (selector|URL|enum value)|is not a child of this node|parameter \d+ is not of type '\w+'|\d+ arguments? required, but only \d+ present|The object is in an invalid state)\.?$/;
+  function fixedPart(s) {
+    var m = /^((?:\w*Error: )?Failed to execute '\w+' on '\w+': )([^]*)$/.exec(s);
+    if (m) { var e = MON_ENDINGS.exec(m[2]); return m[1] + (e ? (e.index ? "… " : "") + e[0] : "…"); }
+    m = /^((?:\w*Error: )?(?:JSON Parse error: )?(?:Unexpected|Unrecognized) (?:token|identifier|string|number))( '\S'| \S(?=[\s,]|$))?(?:( in JSON at position \d+)|[^]*)/.exec(s);
+    if (m) return m[1] + (m[2] || "") + (m[3] || "");
+    return s.replace(/^((?:\w*Error: )?Permission denied)[^]*$/, "$1").replace(/^((?:\w*Error: )?JSON[^'"]*)['"][^'"][^]*$/, "$1…");
+  }
   function clean(s) {
-    s = String(s == null ? "" : s).replace(/(Unexpected token [^,]*), ".*$/, "$1");   /* newer browsers quote the bad JSON */
-    s = cut(s.replace(/^((?:\w*Error: )?Failed to execute '\w+' on '\w+': )(.*)$/, function (_, head, rest) { return head + rest.replace(/'[^']*'|"[^"]*"/g, "'…'"); }));   /* and the value they refused */
+    s = cut(fixedPart(String(s == null ? "" : s)));
     if (!s || /^Problem: [\w\-]+$/.test(s)) return s;
     return isSafe(s.replace(/^\w*Error: /, "")) ? s : MON_WITHHELD;
   }
