@@ -1,12 +1,12 @@
 # Maintenance backlog
 
-Craft findings from code reviews: the code works, but is harder to maintain than it should be. They never block a go-live. Work through them as beta changes (see "Maintenance" in CLAUDE.md); behaviour must not change.
+Craft findings from code reviews: the code works, but is harder to maintain than it should be. One item never blocks a go-live; more than ten waiting do, unless the owner says not now. Work through them as beta changes (see guide/maintenance.md); behaviour must not change.
 
 Newest items are added at the end of "Open". Items marked "(on beta)" are done on beta and move to "Done" when they go live. When an item is done, move it to "Done" with the date and the release it went live in.
 
 ## Open
 
-### M-035 Generic constant names in the shared global scope
+### M-035 Generic constant names in the shared global scope (on beta)
 - Where: alerts.js (`POLL_MS`, `TICK_MS`, `HOLD_BEFORE_MS`, `HOLD_AFTER_MS`, `FLASH_MS`, `KEEP_SNAPS_MS`, ...), core.js (`POLL_MS`, `CATCHUP_GAP_MS`), live.js (`LIVE_*`), games.js (`LIST_*`, `SPAN_*`, `LONG_AGO`)
 - What: The maintenance pass gave magic numbers names, which helps, but most of them are top-level globals in files that share one scope. Unprefixed names like `POLL_MS` and `TICK_MS` will clash again (finding 1 is the first clash), and nothing warns when they do: the later file silently wins.
 - Suggestion: Give each file's constants its own prefix (alerts.js already almost has one: `DOCK_`/`DG_`), or group them in one object per file (`var DOCK_MS={poll:15000,tick:1000,...}`, as core.js's table does). Also add a duplicate-global guard to the checks: a few lines in tests/rules.js that list every file's top-level `var`/`function` names and fail on any name declared twice.
@@ -20,7 +20,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live maintenance-1 (review)
 
-### M-037 A name suffix is also read as a second name
+### M-037 A name suffix is also read as a second name (on beta)
 - Where: playtext.js `namesIn`
 - What: "Kenneth Walker III up the middle" gives two names: "Kenneth Walker III" and a stray "Walker III" (key `wiii`). Harmless today, because no roster entry has that key, but a future lookup by surname could pick it up. Shown as a TODO in the unit check.
 - Suggestion: Skip a match that starts inside a name already found. Remove `todo` from the test in tests/unit.js once fixed.
@@ -41,7 +41,7 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live safety-net (review)
 
-### M-040 The safe-text allowlist is one long, growing regex
+### M-040 The safe-text allowlist is one long, growing regex (on beta)
 - Where: monitor.js, `MON_SAFE_TEXT` / `clean`
 - What: about 20 browser-message families sit on one line, so it is hard to see what is allowed or to add a family safely. The page's own messages ("3D context lost" from chart3d.js) match none of them, so the "chart-3d-failed" reports say "text withheld" and lose their most useful detail.
 - Suggestion: make it an array of short patterns, one per line with a word on each family, joined once. Allow the page's own fixed messages through a small list (or a prefix the page uses when it throws).
@@ -52,17 +52,18 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Where: scripts/sentry-bundle.sh; monitor.js `start` (`vendor-sentry.js?v=1`)
 - What: the bundle's cache-buster sits in monitor.js, and the script that rebuilds the bundle doesn't mention it. After an update, phones keep the old cached copy unless someone remembers to bump `?v=1` in monitor.js and then monitor.js's own `?v=` in index.html.
 - Suggestion: have sentry-bundle.sh print that reminder, or write the version into monitor.js itself (`vendor-sentry.js?v=<sentry version>`).
+- Note (28 Dec 2026): low value. GitHub Pages files are reused without asking for about 10 minutes only, so phones correct themselves. Do it the next time Sentry is updated.
 - Size: small
 - From: go-live safety-net (review)
 
-### M-042 Failures caught and only written to the console
+### M-042 Failures caught and only written to the console (on beta)
 - Where: drivecore.js `still`, chartspec.js, drivecard.js (replay, step render, lane hits), live.js, players.js (`flush`, `changed`), alerts.js (scoring drive), main.js
 - What: ten `catch` blocks write the error with `console.log` and carry on. Nobody sees the console on a phone, so these failures never reach the owner; only some of them also call `Monitor.problem`. Found by the lint check (8 Dec 2026), which lists them as known problems.
 - Suggestion: for each, decide: a quiet problem the owner should hear about gets `Monitor.problem(key, codes)`; the rest use `console.warn`. Then `node tests/lint.js --accept` to shrink the known list.
 - Size: small
 - From: lint check, 8 Dec 2026
 
-### M-043 Unused leftovers found by the lint check
+### M-043 Unused leftovers found by the lint check (on beta)
 - Where: chart2d.js (`CONE`, `u`), feed.js (`m` in the punt reader), chartspec.js (`los`), chat.js (`other`), chatui.js (`welcomeShown`, written but never read)
 - What: names that are set and never used mislead the next reader.
 - Suggestion: remove them (play, visual, UI checks show no change), then `node tests/lint.js --accept`.
@@ -70,41 +71,41 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - From: lint check, 8 Dec 2026
 
 ### M-044 State objects gain fields the code never declares
-- Where: `S` (core.js), `DG` (alerts.js), `LS` (games.js), chart specs and a few result objects
-- What: most of the type check's 342 known problems are one pattern: an object is created with some fields and others are added later from other files. The type check can't tell such a field from a typo, so typos on those objects go unnoticed.
-- Suggestion: list every field in the object where it is created (with `null` or a default; `LS.hist` is done), file by file, then `node tests/types.js --accept`. Start with `S` and `DG`.
+- Where: `LS` (games.js), chart specs and a few result objects (`S` and `DG` are done, on beta)
+- What: about 230 of the type check's 256 known problems are one pattern: an object is created with some fields and others are added later. Typos are still caught as new problems, but correct use of such a field is reported in exactly the same way, so a session can waste time on it or accept a real mistake as known.
+- Suggestion: only when a file is being changed anyway: list its fields where the object is created, then `node tests/types.js --accept`. New fields on `S` and `DG` are always declared there.
 - Size: medium
 - From: type check, 8 Dec 2026
 
-### M-045 Tests that let planted bugs through (sabotage drill)
+### M-045 Tests that let planted bugs through (sabotage drill) (on beta)
 - Where: tests/unit.js, for delay.js (`checkFinal`'s `ok`, `delayedState`, `fetchEarly`, `endedDue`, `earlyOf`) and playtext.js (`scrub`, `outcomeOf`, `driveStory`, `tally`, `scoreDetail`)
 - What: the first drill (8 Dec 2026) caught 45% of the bugs planted in delay.js and 18% in playtext.js with the unit check alone. Some of these are covered by the browser checks, but a spoiler-rule gap found only in the browser is slower to pin down. Details: openspec/maintenance/drill.md.
 - Suggestion: add unit tests function by function, delay.js first (Final and a game's early state guard spoilers), rerun the drill and note the new score. Aim for 80% on delay.js.
 - Size: medium
 - From: sabotage drill, 8 Dec 2026
 
-### M-046 Colour roles are read from the page's CSS on every call, including every animation frame
+### M-046 Colour roles are read from the page's CSS on every call, including every animation frame (on beta)
 - Where: drivecore.js `role` (called in `drawFx`, `drawBanner`, the info box, line labels, the doink burst), chart2d.js/chart3d.js `K.role(...)`, feed.js `inkOn`, chartspec.js
 - What: each `role()` call runs `getComputedStyle(document.documentElement).getPropertyValue(...)`. During the live animation that happens several times per frame, and `inkOn` does it for every team badge on each list redraw (every 5 s with scores on). That is extra work on a phone during the busiest moment. It also adds a hidden link from feed.js, which the new architecture rules count as pure logic, to the page's styles through DriveCore.
 - Suggestion: resolve every role once per light/dark mode inside `makePal` (as the palette already does) and read the cached values (`pal().role[name]`); give `inkOn` its two inks as constants read once.
 - Size: small
 - From: go-live pregame-and-harness (review)
 
-### M-047 pregame.js and teamcard.js re-implement helpers that already exist
+### M-047 pregame.js and teamcard.js re-implement helpers that already exist (on beta)
 - Where: pregame.js (`esc`, `finalOk`, the event-state reading in `recordShows`, `sty`, the week key built again in `need` next to `weekKey`); teamcard.js (`esc`, `comp`, `stateOf`); stats.js and render.js (two more copies of the team-colour style attribute)
 - What: the same ideas appear in different forms. Each module has its own `esc` that shadows core.js's (and doesn't escape `'`). `finalOk` copies `lsFinalOk`, which is a spoiler rule, so the copies could drift apart. Reading an event's state duplicates games.js `evComp`/`evState`. The `--tc/--tci/team-edge` style string is built four ways. A change to any of these rules has to be found and made in each place.
 - Suggestion: use core.js `esc`, games.js `lsFinalOk`/`evComp`/`evState`, and call `weekKey(j)` in `need`; add one `teamCss(c)` helper next to `badgeColors` and use it in all four places.
 - Size: small
 - From: go-live pregame-and-harness (review)
 
-### M-048 Team identity tables are spread across three files
+### M-048 Team identity tables are spread across three files (on beta)
 - Where: teamcard.js `IDS`/`ABS` (ESPN id ↔ code), games.js `NAMES` (code → name), pregame.js `ABS` (name → code, built lazily from `NAMES`)
 - What: three lookups describe the same 32 teams in different files, and pregame.js reaches into TeamCard to turn standings ids into codes. A relocation or code change means editing several places, and a missed one silently breaks the spoiler match in finding 4.
 - Suggestion: put the id column next to `NAMES` in games.js (one `TEAMS` table: code, id, name) and derive `idOf`/`abOf`/name lookups from it; drop pregame's name-based `abOf` fallback.
 - Size: small
 - From: go-live pregame-and-harness (review)
 
-### M-049 The player-rank hold-back choice is buried in the drawing code
+### M-049 The player-rank hold-back choice is buried in the drawing code (on beta)
 - Where: pregame.js `keysHtml`
 - What: Whether to show live ranks, ranks from before this week, or the "show once the games match your delay" note is decided inline while the HTML is built, so the unit check can't reach it. The spec's "Checked by: unit check" for "Player ranks never spoil" covers only `prePlayers`. The source choice is checked only by the UI check's single "game under way" screen. The live case, the missing-snapshot note and the fallback when the live list is unreadable have no test.
 - Suggestion: Pull the choice into a pure `rankSource(oddsOk, ldData, preData, j)` that returns `{cols, old, wait}`, and add unit tests for oddsOk true and false, a missing live list and a missing snapshot.
@@ -125,12 +126,26 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Size: small
 - From: go-live pinned-chart-and-injuries (review)
 
-### M-052 The pinned chart's logic is split across two files, with a misplaced comment
+### M-052 The pinned chart's logic is split across two files, with a misplaced comment (on beta)
 - Where: render.js `chartPin` / `holdChartHeight`; main.js `pinCheck` and its scroll listener
 - What: The "stuck" shadow is set in main.js on scroll, and render.js copies it over by reading the old DOM before replacing it. To understand the pin you need both files. `pinCheck` runs a query and two `getComputedStyle` calls on every scroll event. The comment for `holdChartHeight` ("A new chart picture takes a moment to decode…") sits above `chartPin` instead.
 - Suggestion: Keep the pin's behaviour in one file (render.js, next to `chartPin`). Detect "stuck" with an IntersectionObserver on a 1 px sentinel above the pin, or cache the computed `top` once. Move the comment above `holdChartHeight`.
 - Size: small
 - From: go-live pinned-chart-and-injuries (review)
+
+### M-053 Who scored is worked out separately for the chip and for the story
+- Where: playtext.js, `SCORE_LINES`/`scoreDetail`, `driveStory` and `tally`
+- What: Returns, laterals and safeties now share one function (`scorerOf`). Interceptions and fumble recoveries still have their own patterns in the chip and in the story, so they can drift apart.
+- Suggestion: Move those two into `scorerOf` as well.
+- Size: small
+- From: go-live lighter-page-and-upkeep (review)
+
+### M-054 Guards for a missing monitor.js are left over beside the new stand-in
+- Where: core.js, feed.js, players.js, pregame.js, chatui.js (`typeof Monitor!=="undefined"`)
+- What: core.js now always provides a `Monitor`, and the new calls rely on it, but seven older calls still check for it first. A reader can't tell which way is right.
+- Suggestion: Remove the checks in the files loaded after core.js, and keep the one in drivecore.js, which loads before it. feed.js also runs alone in the unit check, so give the test page the same stand-in.
+- Size: small
+- From: go-live lighter-page-and-upkeep (review)
 
 ## Done
 

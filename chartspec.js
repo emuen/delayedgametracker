@@ -23,7 +23,7 @@ function renderChart(L,spec){
   /* The drive list decides the page's chart: 3D unless ?chart=2d (DriveCore.still sets S.engine, and
      switches the page to the flat chart for good if 3D fails). No chart at all if the flat one fails too. */
   var url;
-  try{url=DriveCore.still(spec,TEST3D)}catch(e){console.log("2D render failed",e);S.engine=null;return ""}
+  try{url=DriveCore.still(spec,TEST3D)}catch(e){Monitor.fail("chart-2d-failed",e);S.engine=null;return ""}
   S.spec3d=spec;
   return DriveCard.html(L,url,"c3d");
 }
@@ -162,10 +162,10 @@ function driveSpec(L,size){
     if(ri<L.rows.length&&tmo){rows[ri].tmo=tmo}
     tmo=null;
   });
-  var los=null, ltg=null, lastP=L.real[L.real.length-1];
+  var ltg=null, lastP=L.real[L.real.length-1];
   if(!L.done&&lastP&&!lastP.scoringPlay){
     var be=toPos(lastP.end,L.off,L.A);
-    if(be!=null&&be>=0&&be<=100){los=+F(be).toFixed(2);var dist=+((lastP.end||{}).distance)||0;if(dist&&lastP.end.down>0&&be+dist<100)ltg=+F(be+dist).toFixed(2)}
+    if(be!=null&&be>=0&&be<=100){var dist=+((lastP.end||{}).distance)||0;if(dist&&lastP.end.down>0&&be+dist<100)ltg=+F(be+dist).toFixed(2)}
   }
   function calloutOf(cp,row,only){return BoxText.calloutOf(cp,row,only,L,PLAYERS,TC)}
   /* Where each play started, for the replay's line of scrimmage and line to gain. */

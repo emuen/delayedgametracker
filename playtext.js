@@ -40,7 +40,7 @@ var PlayText=(function(){
   var TWO_INITIAL_NAME=/\b[A-Z]\.\s?[A-Z]\.\s?(?:St\. )?[A-Z][A-Za-z'\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?/g;   /* "J.J. McCarthy" as written in play text */
   var FULL_NAME=/\b([A-Z][A-Za-z'’]+(?:-[A-Z][A-Za-z]+)?)\s+((?:St\. )?[A-Z][A-Za-z'’\-]+(?: (?:Jr\.|Sr\.|III|II|IV))?)/g;
   /* A name's suffix, left out when a full name is looked up. */
-  var SUFFIX=/ (Jr\.|Sr\.|III|II|IV)$/;
+  var SUFFIX=/ (Jr\.|Sr\.|III|II|IV)$/, ONLY_SUFFIX=/^(Jr|Sr|III|II|IV)$/;
   /* A name already in the short form ("C.Williams"). */
   var IS_SHORT=/^[A-Z][a-z]?\./;
   /* A short name with an optional suffix, as a regex group, for the scoring lines' patterns
@@ -66,6 +66,7 @@ var PlayText=(function(){
     FULL_NAME.lastIndex=0;
     while((m=FULL_NAME.exec(l))){
       FULL_NAME.lastIndex=m.index+m[0].indexOf(m[2],m[1].length);   /* also try the 2nd word as a first name ("TOUCHDOWN Caleb Williams") */
+      if(ONLY_SUFFIX.test(m[2]))continue;   /* "Walker III", the end of a name already found */
       hits.push({i:m.index,t:m[0],k:nameKey(m[1].charAt(0)+m[2].replace(SUFFIX,""))});
     }
     return hits.sort(function(a,b){return a.i-b.i});
@@ -191,9 +192,31 @@ var PlayText=(function(){
   var LINE_MAX=90;   /* longer fallback lines are cut at a word, with "…" */
   /* Shortened to the short form, without the formation. */
   function scoreText(p,known){return shortNames(cleanText(ftext(p.text||"")),known)}
-  /* A short detail line: "Z.Gonzalez, 53 yds", "D.Jones to L.Treadwell, 7 yds". */
+  /* Who scored, for the scores whose text names someone else first; null for any other play. Used by the chip and
+     by the drive story, so they always agree.
+       {how:"return", n, yds}    a kick or punt returned for a touchdown (the text starts with the kicker)
+       {how:"lateral", n, yds}   a touchdown after a lateral: the last man, and his own yards
+       {how:"safety", all}       the tacklers, or the man ESPN's short wording credits ("D.Knight Safety") */
+  var IS_RETURN=/kickoff return|punt return/i;
+  var RETURNER=new RegExp("\\.\\s*"+NM+"(?: [^.]*?)? for (\\d+) yards?, TOUCHDOWN"), RETURNER_ANY=new RegExp(NM+"[^.]*? for (\\d+) yards?, TOUCHDOWN");
+  var LATERAL_TD=new RegExp("Lateral to "+NM+" "+STOP+"for (-?\\d+) yards?, TOUCHDOWN");
+  var NAME=NM.slice(1,-1), TACKLERS=new RegExp("\\((?:sack split by )?("+NAME+"(?:(?:; ?|, ?| and )"+NAME+")*)\\)"), SAFETY_BY=/^(?!Team\b)(.{3,40}?) Safety\.?$/i;
+  function scorerOf(p,known){
+    var t=scoreText(p,known), ty=(p.type||{}).text||"", m;
+    if(IS_RETURN.test(ty)){m=t.match(RETURNER)||t.match(RETURNER_ANY); return m?{how:"return",n:m[1],yds:+m[2]}:null}
+    if((m=t.match(LATERAL_TD)))return {how:"lateral",n:m[1],yds:+m[2]};
+    if(!/safety/i.test(ty))return null;
+    /* From the full text: the clean-up drops tacklers. */
+    if((m=shortNames(ftext(p.text||""),known).match(TACKLERS)))return {how:"safety",all:m[1].match(new RegExp(NAME,"g"))};
+    return (m=t.match(SAFETY_BY))?{how:"safety",all:[m[1]]}:null;
+  }
+  var PASSER=new RegExp("^"+NM+" pass (?!.*INTERCEPTED)");
+  /* A short detail line: "Z.Gonzalez, 53 yds", "D.Jones to L.Treadwell, 7 yds", "D.Laube, 95 yd return". */
   function scoreDetail(p,j){
-    var t=scoreText(p,boxNames(j)).replace(/^\s*\((?:No Huddle,?\s*)?(?:Shotgun|No Huddle)\)\s*/i,""), m;
+    var known=boxNames(j), t=scoreText(p,known).replace(/^\s*\((?:No Huddle,?\s*)?(?:Shotgun|No Huddle)\)\s*/i,""), r=scorerOf(p,known), m;
+    if(r&&r.how==="return")return r.n+", "+ydStr(r.yds,"return");
+    if(r&&r.how==="safety")return r.all.join(" and ");
+    if(r)return (m=t.match(PASSER))?m[1]+" to "+r.n+", "+ydStr(r.yds):r.n+", "+ydStr(r.yds)+" after a lateral";
     for(var i=0;i<SCORE_LINES.length;i++)if((m=t.match(SCORE_LINES[i][0])))return SCORE_LINES[i][1](m);
     /* Otherwise the first sentence, in the page's yardage format. */
     var f=t.split(/\.\s/)[0].replace(/\bfor (-?\d+) yards?\b/g,function(_,n){return "for "+ydStr(+n)}).replace(/\b(\d+) yards?\b/g,function(_,n){return ydStr(+n)});
@@ -212,21 +235,21 @@ var PlayText=(function(){
     var T=teamsOf(j), d=driveOf(j,p);
     var plays=d?(d.plays||[]).slice(0,(d.plays||[]).findIndex(function(q){return q.id===p.id})+1):[p];
     var real=plays.filter(function(q){return !isNonPlay(q)&&!isOfficialTO(q)}), known=boxNames(j);
-    var outcome=outcomeOf(T,d,p,kind,real), t0=scoreText(p,known), m, stars=[];
+    var outcome=outcomeOf(T,d,p,kind,real), t0=scoreText(p,known), by=scorerOf(p,known), m, stars=[];
     var tdY=(t0.match(/for (\d+) yards?, TOUCHDOWN/)||[])[1];
     if(kind==="DEF TD"){
-      if((m=t0.match(new RegExp("INTERCEPTED by "+NM))))stars.push({n:m[1],s:"INT"+(tdY?", "+ydStr(+tdY,"return"):"")+", TD"});
+      if(by&&by.how==="lateral")stars.push({n:by.n,s:ydStr(by.yds)+" after a lateral, TD"});
+      else if((m=t0.match(new RegExp("INTERCEPTED by "+NM))))stars.push({n:m[1],s:"INT"+(tdY?", "+ydStr(+tdY,"return"):"")+", TD"});
       else if((m=t0.match(new RegExp("RECOVERED by [A-Z]{2,4}-"+NM))))stars.push({n:m[1],s:"Fumble recovery"+(tdY?", "+ydStr(+tdY,"return"):"")+", TD"});
       return {kind:kind,outcome:outcome,stars:stars};
     }
     /* Kick and punt return touchdowns: the returner is the story, not the drive. */
     var ty=(p.type||{}).text||"";
-    if(/kickoff return|punt return/i.test(ty)){
-      var rm=t0.match(new RegExp("\\.\\s*"+NM+"(?: [^.]*?)? for (\\d+) yards?, TOUCHDOWN"))||t0.match(new RegExp(NM+"[^.]*? for (\\d+) yards?, TOUCHDOWN"));
-      if(rm)stars.push({n:rm[1],s:ydStr(+rm[2],"return")+", TD"});
+    if(IS_RETURN.test(ty)){
+      if(by)stars.push({n:by.n,s:ydStr(by.yds,"return")+", TD"});
       return {kind:kind,outcome:/punt/i.test(ty)?"Punt return TD":"Kickoff return TD",stars:stars};
     }
-    if(kind==="SAFETY"){if((m=t0.match(new RegExp("\\(("+NM.slice(1,-1)+")\\)"))))stars.push({n:m[1],s:"Safety"});return {kind:kind,outcome:outcome,stars:stars}}
+    if(kind==="SAFETY"){((by&&by.all)||[]).forEach(function(n){stars.push({n:n,s:"Safety"})});return {kind:kind,outcome:outcome,stars:stars}}
     return {kind:kind,outcome:outcome,stars:topPlayers(real,known)};
   }
   /* The drive the scoring play is in (the last one, if ESPN lists it twice). */
@@ -243,15 +266,16 @@ var PlayText=(function(){
   /* Each player's numbers on the drive, from the play text; the biggest contributors first. */
   function topPlayers(real,known){
     var P={};
-    function pl(nm){return P[nm]=P[nm]||{n:nm,att:0,cmp:0,py:0,car:0,ry:0,rec:0,cy:0,td:0,fg:0}}
+    function pl(nm){return P[nm]=P[nm]||{n:nm,att:0,cmp:0,py:0,car:0,ry:0,rec:0,cy:0,lat:0,td:0,fg:0}}
     real.forEach(function(q){tally(q,known,pl)});
-    var list=Object.keys(P).map(function(k){var x=P[k];x.score=Math.abs(x.py)*WEIGHT.pass+Math.abs(x.ry)+Math.abs(x.cy)+x.td*WEIGHT.td+(x.fg?WEIGHT.fg:0);return x})
+    var list=Object.keys(P).map(function(k){var x=P[k];x.score=Math.abs(x.py)*WEIGHT.pass+Math.abs(x.ry)+Math.abs(x.cy)+Math.abs(x.lat)+x.td*WEIGHT.td+(x.fg?WEIGHT.fg:0);return x})
       .filter(function(x){return x.score>0}).sort(function(a,b){return b.score-a.score});
     return list.slice(0,STAR_COUNT).map(function(x){
       var bits=[];
       if(x.att)bits.push(x.cmp+"/"+x.att+", "+ydStr(x.py));
       if(x.car)bits.push(x.car+(x.car===1?" carry, ":" carries, ")+ydStr(x.ry));
       if(x.rec)bits.push(x.rec+(x.rec===1?" catch, ":" catches, ")+ydStr(x.cy));
+      if(x.lat)bits.push(ydStr(x.lat)+" after a lateral");
       if(x.td)bits.push("TD");
       if(x.fg)bits.push(x.fg+" yd FG");
       return {n:x.n,s:bits.join(", ")};
@@ -259,6 +283,7 @@ var PlayText=(function(){
   }
   var FG_GOOD=new RegExp("^"+NM+" (\\d+) yard field goal is GOOD"), INCOMPLETE=new RegExp("^"+NM+" pass incomplete");
   var CATCH=new RegExp("^"+NM+" pass [^.]*?to "+NM+"[^.]*? for (-?\\d+) yards?"), CATCH_NO_GAIN=new RegExp("^"+NM+" pass [^.]*?to "+NM+"[^.]*? for (no gain)");
+  var LATERAL=new RegExp("Lateral to "+NM+" "+STOP+"for (-?\\d+) yards?","g");
   var CARRY_BY=new RegExp("^"+NM+" (?:[a-z][^.]*? )?for (-?\\d+) yards?"), CARRY_NO_GAIN=new RegExp("^"+NM+" (?:[a-z][^.]*? )?for (no gain)");
   /* One play's numbers: completions, carries, catches, touchdowns, field goals (plays wiped out by a foul,
      kicks and sacks don't count; a foul after the play is left out). */
@@ -267,12 +292,14 @@ var PlayText=(function(){
     if(/No Play|NULLIFIED/i.test(t)||/kickoff|punt|extra point|two.?point|timeout/i.test(ty))return;
     t=t.split(/\.\s+PENALTY/i)[0];
     var td=/TOUCHDOWN/.test(t);
+    /* Tossed on, after a catch or a run: the yards after it are the next man's (and the passer's), and so is the touchdown. */
+    function tossed(first,passer){var last=first; t.replace(LATERAL,function(_,n,y){last=pl(n); last.lat+=+y; if(passer)passer.py+=+y; return ""}); if(td)last.td++}
     if((mm=t.match(FG_GOOD))){pl(mm[1]).fg=+mm[2];return}
     if((mm=t.match(INCOMPLETE))){pl(mm[1]).att++;return}
     if((mm=t.match(CATCH))||(mm=t.match(CATCH_NO_GAIN))){
-      var g=mm[3]==="no gain"?0:+mm[3], a=pl(mm[1]), r=pl(mm[2]); a.att++;a.cmp++;a.py+=g;r.rec++;r.cy+=g;if(td)r.td++;return}
+      var g=mm[3]==="no gain"?0:+mm[3], a=pl(mm[1]), r=pl(mm[2]); a.att++;a.cmp++;a.py+=g;r.rec++;r.cy+=g; tossed(r,a);return}
     if(/sacked/i.test(t))return;
-    if((mm=t.match(CARRY_BY))||(mm=t.match(CARRY_NO_GAIN))){var c=pl(mm[1]); c.car++; c.ry+=mm[2]==="no gain"?0:+mm[2]; if(td)c.td++}
+    if((mm=t.match(CARRY_BY))||(mm=t.match(CARRY_NO_GAIN))){var c=pl(mm[1]); c.car++; c.ry+=mm[2]==="no gain"?0:+mm[2]; tossed(c,null)}
   }
 
   return {SPOT:SPOT, STOP:STOP, nameKey:nameKey, nameKeys:nameKeys, namesIn:namesIn, boxNames:boxNames, shortNames:shortNames, noParens:noParens,

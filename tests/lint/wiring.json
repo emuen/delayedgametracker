@@ -7,6 +7,7 @@
   "drivecard.js",
   "feed.js",
   "games.js",
+  "monitor.js",
   "players.js",
   "playtext.js"
  ],
@@ -16,6 +17,7 @@
   "core.js",
   "drivecard.js",
   "feed.js",
+  "monitor.js",
   "playtext.js",
   "render.js"
  ],
@@ -53,12 +55,14 @@
  "drivecard.js": [
   "core.js",
   "feed.js",
+  "monitor.js",
   "render.js"
  ],
  "drivecore.js": [],
  "feed.js": [
   "core.js",
-  "monitor.js"
+  "monitor.js",
+  "teams.js"
  ],
  "games.js": [
   "alerts.js",
@@ -70,7 +74,8 @@
   "main.js",
   "pregame.js",
   "render.js",
-  "teamcard.js"
+  "teamcard.js",
+  "teams.js"
  ],
  "live.js": [
   "alerts.js",
@@ -78,6 +83,7 @@
   "core.js",
   "delay.js",
   "feed.js",
+  "monitor.js",
   "render.js"
  ],
  "main.js": [
@@ -101,12 +107,12 @@
   "core.js",
   "delay.js",
   "feed.js",
-  "games.js",
   "monitor.js",
   "players.js",
   "render.js",
   "stats.js",
-  "teamcard.js"
+  "teamcard.js",
+  "teams.js"
  ],
  "render.js": [
   "chartspec.js",
@@ -120,7 +126,8 @@
   "players.js",
   "pregame.js",
   "stats.js",
-  "teamcard.js"
+  "teamcard.js",
+  "teams.js"
  ],
  "stats.js": [
   "core.js",
@@ -131,9 +138,12 @@
  "teamcard.js": [
   "alerts.js",
   "core.js",
+  "delay.js",
   "feed.js",
   "games.js",
   "players.js",
-  "render.js"
- ]
+  "render.js",
+  "teams.js"
+ ],
+ "teams.js": []
 }

@@ -122,7 +122,7 @@ function isDark(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme
 /* Makes a team badge open the team card (teamcard.js): the same data-team attributes TeamCard.attr writes. */
 function teamTap(el,ab){
   if(!el||typeof TeamCard==="undefined")return;
-  if(ab&&TeamCard.idOf(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",(NAMES[ab]||ab)+": schedule and roster")}
+  if(ab&&Teams.id(ab)){el.setAttribute("data-team",ab);el.setAttribute("role","button");el.tabIndex=0;el.setAttribute("aria-label",Teams.name(ab)+": schedule and roster")}
   else{el.removeAttribute("data-team");el.removeAttribute("role");el.removeAttribute("tabindex");el.removeAttribute("aria-label")}
 }
 /* The score badges' team colours (feed.js teamColors), per summary and light/dark. */
@@ -146,7 +146,7 @@ function renderDrives(j,T,V,L,over){
     var desc=done?((allShown&&d.description)||nReal+" play"+(nReal===1?"":"s")):nReal+" play"+(nReal===1?"":"s")+" so far";
     var start=d.start||{}, sc=done&&dst.scored, sClock=clockText(start);
     var startTx=(start.text?"From "+start.text:"")+(sClock.q?" · "+sClock.q+" "+sClock.clk:"");
-    var tc=TC[String((d.team||{}).id)], style=tc?' style="--tc:'+tc.bg+';--tci:'+tc.ink+(tc.edge?';box-shadow:inset 0 0 0 1px var(--team-edge)':'')+'"':'';
+    var tc=TC[String((d.team||{}).id)], style=teamCss(tc);
     var q=((d.start||{}).period||{}).number||((vis[0]||{}).period||{}).number||0;
     /* One row per drive (owner's choice, Dec 2026): the chart is where a drive is read, so a row only
        picks which drive the chart shows. The row in the chart is marked. */
@@ -180,6 +180,17 @@ function renderDrives(j,T,V,L,over){
 
 /* The card, its Back to live bar and "Just happened on TV", pinned at the top once scrolled there (stays "stuck" across redraws). */
 function chartPin(box,L,back,sync){return '<div class="chartpin'+(box.querySelector(".chartpin.stuck")?" stuck":"")+'">'+(L?back+fieldChart(L):"")+sync+'</div>'}
+/* Is the chart pinned on this screen (not on short ones), and how far down? Read from the page's styles once per
+   screen size: scrolling asks many times a second. */
+var PIN_CSS=null;
+function pinCss(p){if(!PIN_CSS){var c=getComputedStyle(p);PIN_CSS={sticky:c.position==="sticky",top:parseFloat(c.top)||0}}return PIN_CSS}
+/* The pinned chart gets a shadow once it is stuck at the top, so the rows clearly pass under it. */
+function pinCheck(){
+  var p=S.view==="game"?document.querySelector("#drives .chartpin"):null; if(!p)return;
+  var c=pinCss(p); p.classList.toggle("stuck",c.sticky&&window.scrollY>0&&p.getBoundingClientRect().top<=c.top+0.5);
+}
+window.addEventListener("scroll",pinCheck,{passive:true});
+window.addEventListener("resize",function(){PIN_CSS=null;pinCheck()});
 function chartImgHeight(box){var i=/** @type {HTMLImageElement|null} */(box.querySelector("#c3d img"));return i?i.offsetHeight:0}
 /* A new chart picture takes a moment to decode: its holder keeps the old picture's height meanwhile, so the
    page (and the list under the pinned chart) doesn't jump on every redraw. */

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Go-live check, on the beta branch: run every check and list each difference from "known good"
 # (tests/golden.json = production) for the owner to confirm. Commits and accepts nothing.
-# Usage: ./scripts/golive.sh     (see "Going live" in CLAUDE.md for the steps around it)
+# Usage: ./scripts/golive.sh     (see guide/going-live.md for the steps around it)
 cd "$(dirname "$0")/.."
 mkdir -p tests/out
 [ "$(git rev-parse --abbrev-ref HEAD)" = beta ] || { echo "Run this on the beta branch (git checkout beta)."; exit 1; }
@@ -26,6 +26,7 @@ node tests/monitor.js > tests/out/golive-monitor.txt 2>&1; monitor=$?
 node tests/types.js > tests/out/golive-types.txt 2>&1; types=$?
 node tests/lint.js > tests/out/golive-lint.txt 2>&1; lint=$?
 node tests/design.js > tests/out/golive-design.txt 2>&1; design=$?
+node tests/harness.js > tests/out/golive-harness.txt 2>&1; harness=$?
 [ -n "$started" ] && kill "$started"
 
 res() { [ "$1" -eq 0 ] && echo "pass" || echo "FAIL"; }
@@ -41,8 +42,10 @@ echo "Design check: $(res $design)  $(grep -o '[0-9]* design checks · [0-9]* fa
 echo "Reporting check: $(res $monitor)   $(grep -o '[0-9]* reporting checks · [0-9]* failed · [0-9]* page errors' tests/out/golive-monitor.txt)"
 echo "Type check:  $(res $types)   $(grep -o '[0-9]* new problems · [0-9]* known' tests/out/golive-types.txt)"
 echo "Lint check:  $(res $lint)   $(grep -o '[0-9]* new problems · [0-9]* known · [0-9]* new links' tests/out/golive-lint.txt)"
+echo "Harness check: $(res $harness)   $(grep -o '^# fail [0-9]*' tests/out/golive-harness.txt | sed 's/# //')"
 findings=$(./scripts/open-findings.sh); echo "Review records: $([ -z "$findings" ] && echo "pass   no bug, risk or tidy finding open" || echo "FAIL   findings still open (finish.sh refuses):")"
 [ -n "$findings" ] && echo "$findings"
+late=$(node scripts/upkeep.js --gate) && echo "Upkeep:      pass   nothing past its limit" || { echo "Upkeep:      FAIL   do it now, or ask the owner (finish.sh refuses):"; echo "$late"; }
 # Size: a go-live should be small enough to undo in one go (scripts/undo-golive.sh): about a week of beta work.
 oldest=$(git log origin/main..HEAD --no-merges --reverse --format=%ct | head -n 1)
 if [ -n "$oldest" ]; then
@@ -65,6 +68,7 @@ fi
 [ "$unit" -ne 0 ] && grep '^not ok' tests/out/golive-unit.txt | grep -v '# TODO'
 [ "$rules" -ne 0 ] && grep 'FAIL' tests/out/golive-rules.txt | grep -v 'PAGE ERROR'
 [ "$design" -ne 0 ] && grep 'FAIL' tests/out/golive-design.txt
+[ "$harness" -ne 0 ] && grep '^not ok' tests/out/golive-harness.txt
 [ "$monitor" -ne 0 ] && grep 'FAIL' tests/out/golive-monitor.txt | grep -v 'PAGE ERROR'
 [ "$types" -ne 0 ] && grep 'FAIL' tests/out/golive-types.txt
 [ "$lint" -ne 0 ] && grep 'FAIL' tests/out/golive-lint.txt

@@ -28,7 +28,7 @@ var Players=(function(){
      keyed by their link; a changed headshot comes with a new link, and links no longer used are cleared out. */
   var STORE="db-players-v1", FRESH=4*3600e3, CS=null;
   function store(){if(!CS)CS=(window.caches&&window.isSecureContext?caches.open(STORE):Promise.reject()).catch(function(){return null});return CS}
-  function flush(){var w=waiting;waiting=[];w.forEach(function(f){try{f()}catch(e){console.log(e)}})}
+  function flush(){var w=waiting;waiting=[];w.forEach(function(f){try{f()}catch(e){Monitor.fail("players-ready-failed",e)}})}
   function use(x){if(!x||!x.players)return false;D=x.players;index();VER++;changed();flush();return true}
   function ready(cb){
     if(D){cb&&cb();return}
@@ -77,7 +77,7 @@ var Players=(function(){
     return u.replace("/f_auto,q_auto/","/c_fill,g_face,w_"+px*2+",h_"+px*2+"/f_auto,q_auto/");
   }
   var IMGS={}, subs=[], tmr=0, VER=0;
-  function changed(){clearTimeout(tmr);tmr=setTimeout(function(){subs.forEach(function(f){try{f()}catch(e){console.log(e)}})},250)}
+  function changed(){clearTimeout(tmr);tmr=setTimeout(function(){subs.forEach(function(f){try{f()}catch(e){Monitor.fail("players-change-failed",e)}})},250)}
   function onChange(f){subs.push(f)}
   /* One Image per photo, fed from the phone's store when it has it (a local copy, so the chart can draw it),
      else fetched once (CORS) and saved. When that is settled (_done), face() <img>s waiting for it get it too. */
@@ -104,7 +104,6 @@ var Players=(function(){
   function imgOf(id){var u=url(byId(id));return u?imgFor(u,true):null
   }
   var SIL='<svg class="pf-sil" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="7.5"/><path d="M5 40c1.5-9 7.5-13.5 15-13.5S33.5 31 35 40z"/></svg>';
-  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function face(p,o){
     o=o||{}; var px=o.size||44, num=o.num!=null?o.num:(p&&p.num)||"", u=url(p), im=u&&(IMGS[u]||imgFor(u,false));   /* gets it into the store for next time */
     /* A photo still on its way: the <img> waits for that download (settled) instead of starting its own. */

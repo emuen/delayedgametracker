@@ -25,7 +25,7 @@ var ChatUI = (function () {
     return { alert: no, open: no, hostsCard: no, close: no, reset: no, closeTop: no, welcome: no, refresh: no, off: true,
       debug: { conn: function () { return null; }, state: function () { return { connected: false, rendered: 0, unread: 0, phase: "off", panel: false }; } } };
   }
-  var reopenLater = false, bannerTimer = null, genN = 0, C = null, st = null, timer = null, panelOpen = false, welcomeShown = false, welcomeDismissed = false;
+  var reopenLater = false, bannerTimer = null, genN = 0, C = null, st = null, timer = null, panelOpen = false, welcomeDismissed = false;
   function fresh() {
     return { id: null, connecting: false, failed: "", msgs: [], byId: {}, events: [], evById: {}, present: {}, meta: {}, shown: {}, sysK: {}, sysShown: {},
       count: 0, unread: 0, sentAt: 0, joinedAt: 0, ended: false, swept: false, pill: false, gen: 0 };
@@ -267,12 +267,12 @@ var ChatUI = (function () {
   function welcome(force) {
     if (el("nameSheet").hidden === false) return;
     if (!force && (myName() || welcomeDismissed)) return;
-    el("nameSheet").hidden = false; el("scrim").hidden = false; welcomeShown = true;
+    el("nameSheet").hidden = false; el("scrim").hidden = false;
     el("welcomeIn").value = ""; el("welcomeErr").textContent = "";
     el("welcomeIn").focus();
   }
   function welcomeClose(saved) {
-    el("nameSheet").hidden = true; el("scrim").hidden = true; welcomeShown = false;
+    el("nameSheet").hidden = true; el("scrim").hidden = true;
     if (!saved) welcomeDismissed = true;
   }
   /* Escape or a tap outside: the welcome sheet, then the chat panel. Returns true if it closed something. */

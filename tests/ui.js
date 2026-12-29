@@ -96,7 +96,7 @@ function leagueTable(M) {
 /* A team's season as ESPN's team schedule sends it: two finished games (one long ago, one just now, whose
    result must wait), one live, one to come. */
 function teamSchedule(id) {
-  const ids = Object.fromEntries([...fs.readFileSync(path.join(DIR, '..', 'teamcard.js'), 'utf8').match(/IDS=\{([^}]+)\}/)[1].matchAll(/(\w+):(\d+)/g)].map(m => [m[2], m[1]]));
+  const line = new RegExp('\\["(\\w+)", "[^"]+", ' + id + ',').exec(fs.readFileSync(path.join(DIR, '..', 'teams.js'), 'utf8')), ids = { [id]: line && line[1] };
   const tm = { id, abbreviation: ids[id], displayName: 'Team' }, op = n => ({ id: String(n), abbreviation: ['SF', 'SEA', 'ARI', 'KC'][n % 4], displayName: 'Opp' });
   const ev = (wk, days, state, a, b) => ({ id: '9' + wk, date: new Date(Date.now() + days * 864e5).toISOString(), week: { number: wk, text: 'Week ' + wk },
     competitions: [{ status: { type: { state } }, competitors: [{ homeAway: 'home', team: Object.assign({}, tm, { abbreviation: tm.abbreviation }), score: a == null ? undefined : { value: a, displayValue: String(a) } },

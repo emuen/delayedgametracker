@@ -6,7 +6,6 @@ var LS={cal:null, flat:[], cur:null, sel:null, data:null, timer:null, err:"", sc
 var LIST_POLL_MS={error:15000,live:30000,other:120000};   /* the week's scoreboard is read again after this long */
 var LIST_KEEP_EXTRA_MS=2*60*1000;   /* saved scoreboards are kept this much longer than the delay */
 var LIST_REFRESH_MS=5000;           /* while scores show (or a Final waits), the list is redrawn this often */
-var LONG_AGO=12*3600*1000;          /* a game that kicked off this long ago ended long ago */
 function wkKey(w){return w?w.year+"-"+w.type+"-"+w.week:""}
 function buildCal(sb){
   var year=+((sb.season||{}).year)||new Date().getFullYear(), groups=[];
@@ -82,7 +81,7 @@ function recordOf(t,opp,st,hide,safe){
 }
 /* Teams on a bye this week (ESPN's week.teamsOnBye), with the record each took into the week: read from
    the week before's scoreboard (cached per week), the same way the list reads records, so a game that
-   hasn't ended at least one delay ago (finalOk) gives no record. Pure apart from finalOk. */
+   hasn't ended at least one delay ago (finalOk: Delay.finalOk) gives no record. Pure apart from finalOk. */
 function byeRecords(prev,abs,finalOk){
   var out={};
   ((prev&&prev.events)||[]).forEach(function(e){
@@ -95,21 +94,21 @@ function byeRecords(prev,abs,finalOk){
   });
   return out;
 }
-var BYE={sb:{},busy:{},fail:{}};
-var BYE_RETRY_MS=60000;   /* a failed fetch of the week before waits this long before the next try */
+var LIST_BYE={sb:{},busy:{},fail:{}};
+var LIST_BYE_RETRY_MS=60000;   /* a failed fetch of the week before waits this long before the next try */
 function byeTeams(sb){return (((sb&&sb.week)||{}).teamsOnBye||[]).filter(function(t){return t&&t.abbreviation})}
 /* The records for week w's bye teams: from the cache, or null while the week before's scoreboard loads
    (the list redraws when it arrives). No week before in the calendar: no records. */
 function byeRecs(w,teams){
   /* The week before's scoreboard is kept; the records are worked out on every draw, so a game that reaches its
-     end one delay later gets its record without a reload. A failed fetch waits BYE_RETRY_MS before trying again. */
+     end one delay later gets its record without a reload. A failed fetch waits LIST_BYE_RETRY_MS before trying again. */
   var k=wkKey(w), i=weekIndex(w), p=i>0?LS.flat[i-1]:null, abs=teams.map(function(t){return t.abbreviation}), now=Date.now();
   if(!p)return {};
-  if(BYE.sb[k])return byeRecords(BYE.sb[k],abs,function(e){return lsFinalOk(e,now)});
-  if(!BYE.busy[k]&&!(now-(BYE.fail[k]||0)<BYE_RETRY_MS)){
-    BYE.busy[k]=1;
-    getJSON(API+"/scoreboard?dates="+p.year+"&seasontype="+p.type+"&week="+p.week).then(function(sb){BYE.sb[k]=sb;delete BYE.fail[k]},function(){BYE.fail[k]=Date.now()})
-      .then(function(){delete BYE.busy[k];if(S.view==="list"&&BYE.sb[k])renderList()});
+  if(LIST_BYE.sb[k])return byeRecords(LIST_BYE.sb[k],abs,function(e){return Delay.finalOk(e,now)});
+  if(!LIST_BYE.busy[k]&&!(now-(LIST_BYE.fail[k]||0)<LIST_BYE_RETRY_MS)){
+    LIST_BYE.busy[k]=1;
+    getJSON(API+"/scoreboard?dates="+p.year+"&seasontype="+p.type+"&week="+p.week).then(function(sb){LIST_BYE.sb[k]=sb;delete LIST_BYE.fail[k]},function(){LIST_BYE.fail[k]=Date.now()})
+      .then(function(){delete LIST_BYE.busy[k];if(S.view==="list"&&LIST_BYE.sb[k])renderList()});
   }
   return null;
 }
@@ -124,7 +123,6 @@ function byeBlock(w,sb){
       '<span class="nm">'+esc(nm)+(isFavAb(ab)?'<span class="star" aria-label="Favourite">★</span>':'')+(rec?'<small>'+esc(rec)+'</small>':'')+'</span><span class="sc"></span></div>';
   }).join("")+'</div></div>';
 }
-var NAMES={ARI:"Arizona Cardinals",ATL:"Atlanta Falcons",BAL:"Baltimore Ravens",BUF:"Buffalo Bills",CAR:"Carolina Panthers",CHI:"Chicago Bears",CIN:"Cincinnati Bengals",CLE:"Cleveland Browns",DAL:"Dallas Cowboys",DEN:"Denver Broncos",DET:"Detroit Lions",GB:"Green Bay Packers",HOU:"Houston Texans",IND:"Indianapolis Colts",JAX:"Jacksonville Jaguars",KC:"Kansas City Chiefs",LV:"Las Vegas Raiders",LAC:"Los Angeles Chargers",LAR:"Los Angeles Rams",MIA:"Miami Dolphins",MIN:"Minnesota Vikings",NE:"New England Patriots",NO:"New Orleans Saints",NYG:"New York Giants",NYJ:"New York Jets",PHI:"Philadelphia Eagles",PIT:"Pittsburgh Steelers",SF:"San Francisco 49ers",SEA:"Seattle Seahawks",TB:"Tampa Bay Buccaneers",TEN:"Tennessee Titans",WSH:"Washington Commanders"};
 /* ---------- settings sheet ----------
    Each control shows the saved setting; a saved value the control no longer offers shows the default. */
 (function(){   /* how long a replay's result stays up */
@@ -148,19 +146,19 @@ var NAMES={ARI:"Arizona Cardinals",ATL:"Atlanta Falcons",BAL:"Baltimore Ravens",
   show();
   b.onclick=function(){S.sounds=!S.sounds;save("db_sounds",S.sounds);show()};
 })();
-/* The eight divisions as a grid of team chips; chip(ab) gives one chip's HTML (DIVS: alerts.js). */
+/* The eight divisions as a grid of team chips; chip(ab) gives one chip's HTML (teams.js). */
 function teamGrid(chip){
-  return DIVS.map(function(d){
+  return Teams.divisions.map(function(d){
     return '<div class="sect tdiv"><h3>'+esc(d[0])+'</h3><div class="tgrid">'+d[1].map(chip).join("")+'</div></div>';
   }).join("");
 }
 /* Your teams: any number; their games are pinned on top of the game list. Stored on this phone. */
 function isFavAb(ab){return S.favs.indexOf(ab)>=0}
-function favSum(){var el=$("favSum");if(el)el.textContent=S.favs.length?S.favs.map(function(k){return (NAMES[k]||k).split(" ").pop()}).join(", "):"None picked"}
+function favSum(){var el=$("favSum");if(el)el.textContent=S.favs.length?S.favs.map(function(k){return Teams.name(k).split(" ").pop()}).join(", "):"None picked"}
 function favsDraw(){
   $("favList").innerHTML=teamGrid(function(ab){
     var on=isFavAb(ab);
-    return '<button class="tchip flogo'+(on?" fav":"")+'" data-t="'+ab+'" aria-pressed="'+on+'" aria-label="'+esc(NAMES[ab])+'">'+
+    return '<button class="tchip flogo'+(on?" fav":"")+'" data-t="'+ab+'" aria-pressed="'+on+'" aria-label="'+esc(Teams.name(ab))+'">'+
       teamMark({abbreviation:ab},ab,' style="'+teamTc(ab)+'"')+'<small>'+(on?"★ Yours":"")+'</small></button>';
   });
   favSum();
@@ -241,16 +239,14 @@ function listShows(dl,scoresOn,noSpoilers){
   var on=scoresOn&&!noSpoilers;
   return {score:on&&dl.st!=="pre"&&!dl.sync,pend:on&&!!dl.sync};
 }
-/* Known to have ended a delay ago (Delay.finalSafe), or kicked off over 12 h ago. */
-function lsFinalOk(e,now){return Delay.finalSafe(e.id)||now-Date.parse(e.date)>LONG_AGO}
 /* The list's view of a game now. A finished game not yet known to be safe starts the check:
    Delay.checkFinal answers at once from the saved scoreboards when it can, otherwise from the
    play-by-play, and then the list redraws. */
 function lsView(e){
   var now=Date.now(), H=LS.hist||[], E=Delay.early(e.id);
-  if(!evOff(e)&&!lsFinalOk(e,now)&&(evState(e)==="post"||listPick(e,H,E,now).st==="post"))
+  if(!evOff(e)&&!Delay.finalOk(e,now)&&(evState(e)==="post"||listPick(e,H,E,now).st==="post"))
     Delay.checkFinal(e.id,function(){setTimeout(function(){if(S.view==="list")renderList()},0)});
-  return listState(e,H,E,lsFinalOk(e,now),now);
+  return listState(e,H,E,Delay.finalOk(e,now),now);
 }
 /* Team logo on the game list (ESPN's own logo images); the letter badge stays as a fallback if the image can't load. */
 /* ESPN keeps a dark-background version of every logo (500-dark); 8 teams (LAR, NYG, DAL, DEN, GB, LV, MIN, NYJ) differ, the rest are the same file. */
@@ -345,36 +341,36 @@ function renderList(){
 setInterval(function(){if(S.view==="list"&&(LS.scores||LS.pendFinal)&&LS.data)renderList()},LIST_REFRESH_MS);
 /* Each week's span of games (first kickoff to last, your local dates), read from that week's
    scoreboard and kept on the phone: finished weeks for good, other weeks refreshed after a day. */
-var WS=(function(){try{return JSON.parse(localStorage.getItem("db_wkspan")||"{}")}catch(e){return {}}})();
+var LIST_WKSPAN=(function(){try{return JSON.parse(localStorage.getItem("db_wkspan")||"{}")}catch(e){return {}}})();
 function spanKeep(k,ev){
   var t=(ev||[]).map(function(x){return Date.parse(x.date)}).filter(function(x){return !isNaN(x)});
   if(!t.length)return;
   var done=(ev||[]).every(function(x){return evState(x)==="post"});
-  WS[k]={a:Math.min.apply(null,t),b:Math.max.apply(null,t),done:done,at:Date.now()};
-  try{localStorage.setItem("db_wkspan",JSON.stringify(WS))}catch(e){}
+  LIST_WKSPAN[k]={a:Math.min.apply(null,t),b:Math.max.apply(null,t),done:done,at:Date.now()};
+  try{localStorage.setItem("db_wkspan",JSON.stringify(LIST_WKSPAN))}catch(e){}
 }
 function spanText(e){
-  var v=WS[wkKey(e)]; if(!v)return "";
+  var v=LIST_WKSPAN[wkKey(e)]; if(!v)return "";
   var a=new Date(v.a), b=new Date(v.b), m=function(d){return d.toLocaleDateString(undefined,{month:"short"})};
   if(a.toDateString()===b.toDateString())return m(a)+" "+a.getDate();
   return m(a)+" "+a.getDate()+"–"+(m(a)===m(b)?"":m(b)+" ")+b.getDate();
 }
 /* Weeks without a known span are read when the picker opens: a few at a time (phone data), the chosen
    week's neighbours first, and a week already on its way isn't asked for again. */
-var SPAN_REFRESH_MS=24*3600*1000;   /* an unfinished week's span is read again after a day */
-var SPAN_PARALLEL=3;                /* scoreboards read at the same time */
-var SPANS={queue:[],busy:{},active:0};
+var LIST_SPAN_REFRESH_MS=24*3600*1000;   /* an unfinished week's span is read again after a day */
+var LIST_SPAN_PARALLEL=3;                /* scoreboards read at the same time */
+var LIST_SPANS={queue:[],busy:{},active:0};
 function spansLoad(){
   var now=Date.now(), at=weekIndex(LS.sel||LS.cur);
-  var need=LS.flat.filter(function(e){var k=wkKey(e),v=WS[k];return !SPANS.busy[k]&&(!v||(!v.done&&now-v.at>SPAN_REFRESH_MS))});
+  var need=LS.flat.filter(function(e){var k=wkKey(e),v=LIST_WKSPAN[k];return !LIST_SPANS.busy[k]&&(!v||(!v.done&&now-v.at>LIST_SPAN_REFRESH_MS))});
   if(at>=0)need.sort(function(x,y){return Math.abs(LS.flat.indexOf(x)-at)-Math.abs(LS.flat.indexOf(y)-at)});
-  SPANS.queue=need; spansNext();
+  LIST_SPANS.queue=need; spansNext();
 }
 function spansNext(){
-  while(SPANS.active<SPAN_PARALLEL&&SPANS.queue.length){
-    var e=SPANS.queue.shift(), k=wkKey(e);
-    if(SPANS.busy[k])continue;
-    SPANS.busy[k]=1; SPANS.active++;
+  while(LIST_SPANS.active<LIST_SPAN_PARALLEL&&LIST_SPANS.queue.length){
+    var e=LIST_SPANS.queue.shift(), k=wkKey(e);
+    if(LIST_SPANS.busy[k])continue;
+    LIST_SPANS.busy[k]=1; LIST_SPANS.active++;
     spanFetch(e,k);
   }
 }
@@ -383,7 +379,7 @@ function spanFetch(e,k){
     spanKeep(k,sb.events);
     var b=document.querySelector('.wtile[data-wk="'+k+'"] small');
     if(b)b.textContent=spanText(e);
-  }).catch(function(){}).then(function(){delete SPANS.busy[k];SPANS.active--;spansNext()});
+  }).catch(function(){}).then(function(){delete LIST_SPANS.busy[k];LIST_SPANS.active--;spansNext()});
 }
 /* Week picker: a sheet of number plates, grouped by part of the season. */
 function weekName(e){var l=e.label||"";return e.type===1?(/hall of fame/i.test(l)?"Hall of Fame":l):l}
@@ -487,18 +483,18 @@ function closeTopSheet(fromScrim){
 $("scrim").onclick=function(){closeTopSheet(true)};
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeTopSheet(false)});
 /* Teams: tap a team to go Follow → Not interested → No spoilers → Follow. Stored on this phone. */
-var TPLABEL={f:"Follow",n:"Not interested",x:"No spoilers"};
+var LIST_TPLABEL={f:"Follow",n:"Not interested",x:"No spoilers"};
 function teamSum(){
-  var n=0,x=0; Object.keys(NAMES).forEach(function(k){var v=teamPref(k);if(v==="n")n++;else if(v==="x")x++});
-  var all=Object.keys(NAMES).length;
+  var n=0,x=0; Teams.codes.forEach(function(k){var v=teamPref(k);if(v==="n")n++;else if(v==="x")x++});
+  var all=Teams.codes.length;
   $("teamSum").textContent=!n&&!x?"All teams followed":!n?"All teams followed · "+x+" no spoilers":(all-n-x)+" followed · "+n+" not interested"+(x?" · "+x+" no spoilers":"");
   $("teamReset").hidden=!n&&!x;
 }
 function teamsDraw(){
   $("teamList").innerHTML=teamGrid(function(ab){
     var v=teamPref(ab);
-    return '<button class="tchip '+v+'" data-t="'+ab+'" aria-label="'+esc(NAMES[ab]+": "+TPLABEL[v]+". Tap to change.")+'">'+
-      '<span class="ln"><i style="'+teamTc(ab)+'"></i>'+ab+'</span><small>'+TPLABEL[v]+'</small></button>';
+    return '<button class="tchip '+v+'" data-t="'+ab+'" aria-label="'+esc(Teams.name(ab)+": "+LIST_TPLABEL[v]+". Tap to change.")+'">'+
+      '<span class="ln"><i style="'+teamTc(ab)+'"></i>'+ab+'</span><small>'+LIST_TPLABEL[v]+'</small></button>';
   });
   teamSum();
 }

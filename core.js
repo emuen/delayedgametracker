@@ -1,5 +1,7 @@
 /* Delay Booth · State, settings, simulation, polling and broadcast crews. */
 "use strict";
+/* A content blocker can stop monitor.js: the page then runs without error reports instead of breaking on them. */
+if(typeof Monitor==="undefined")window.Monitor=/** @type {any} */({problem:function(){},fail:function(){}});
 var API="https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 /* Simulation: add ?sim=1 (optionally &speed=1|2|4|16 and &from=1..4) to replay a finished game as if
    it were live. Plays are released one by one, spaced like the real game (breaks capped at 40 s),
@@ -64,7 +66,14 @@ var S={
   lagSamples:load("db_lag",[]), statTab:"team", wantWake:load("db_wake",false),
   pick:"", eventId:null, sum:null, sumVer:0, state:"pre",
   seen:{}, estimated:{}, shownAt:{}, texts:{}, synced:{}, loaded:false, lastOk:0, nextPollAt:0, snaps:[], err:"", schedule:[],
-  tab:"drives", keys:{}, crews:null
+  tab:"drives", keys:{}, crews:null,
+  V:null,            /* which plays show now (Delay.visible), kept by render() */
+  chartDrive:null,   /* the earlier drive being looked at, null = the newest */
+  engine:null,       /* the page's chart: "3d", "2d" or null before the first one (DriveCore.still) */
+  spec3d:null,       /* what the shown chart was drawn from */
+  replay:null,       /* the drive card playing or stepping, null = still picture */
+  pfHook:0,          /* set once the page redraws when photos arrive */
+  no3d:false         /* 3D failed: flat charts from now on */
 };
 var $=function(id){return document.getElementById(id)};
 /* A file kept only in the site root (crews.json, players.json, the sounds; list: scripts/shared.sh):
@@ -76,9 +85,9 @@ function getJSON(url){return fetch(url,{cache:"no-store"}).then(function(r){if(!
 /* ---------- polling ----------
    Every play is held back for the full delay from the moment this page first
    receives it, so ESPN's quick corrections land before the play is shown (delay.js). */
-var CATCHUP_GAP_MS=30000;   /* after a gap this long between good polls (phone asleep, offline), new plays
+var GAME_CATCHUP_GAP_MS=30000;   /* after a gap this long between good polls (phone asleep, offline), new plays
                                are timed from when they happened, like plays found on opening */
-var POLL_MS={live:6000,simLive:2500,post:120000,simPost:5000,other:60000,error:15000};   /* time to the next poll */
+var GAME_POLL_MS={live:6000,simLive:2500,post:120000,simPost:5000,other:60000,error:15000};   /* time to the next poll */
 var timer=null;
 /* Reported to the owner (monitor.js) when the feed keeps failing or a live game stops getting new plays. */
 var FEED_FAILS_REPORT=3;              /* this many failed polls in a row (not counting being offline) */
@@ -111,7 +120,7 @@ function poll(){
   }).then(function(j){
     if(id!==S.pick)return;
     var now=Date.now();
-    var catchUp=!S.loaded||(S.lastOk&&now-S.lastOk>CATCHUP_GAP_MS), fresh=0;
+    var catchUp=!S.loaded||(S.lastOk&&now-S.lastOk>GAME_CATCHUP_GAP_MS), fresh=0;
     allPlays(j).forEach(function(p){
       if(!p.id||S.seen[p.id])return;
       S.seen[p.id]=now; fresh++;
@@ -141,10 +150,10 @@ function poll(){
   });
 }
 function pollWait(){
-  if(S.err)return POLL_MS.error;
-  if(S.state==="in")return SIM?POLL_MS.simLive:POLL_MS.live;
-  if(S.state==="post")return SIM?POLL_MS.simPost:POLL_MS.post;
-  return POLL_MS.other;
+  if(S.err)return GAME_POLL_MS.error;
+  if(S.state==="in")return SIM?GAME_POLL_MS.simLive:GAME_POLL_MS.live;
+  if(S.state==="post")return SIM?GAME_POLL_MS.simPost:GAME_POLL_MS.post;
+  return GAME_POLL_MS.other;
 }
 /* Broadcast crews, refreshed every few hours by a GitHub job from 506sports.com. */
 function loadCrews(){

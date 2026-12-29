@@ -25,11 +25,13 @@ function page(state) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['feed.js', 'delay.js', 'playtext.js', 'chat.js']) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['teams.js', 'feed.js', 'delay.js', 'playtext.js', 'chat.js']) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 const sec = 1000, T0 = Date.parse('2026-11-29T18:00:00Z');
 const at = s => new Date(T0 + s * sec).toISOString();
+/* Real plays, one or more of every kind; read once, and never changed by a test. */
+const FIXTURES = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures.json'), 'utf8'));
 const plain = x => JSON.parse(JSON.stringify(x));   // values from the sandbox, compared as plain data
 
 /* ---------- the delay rule ---------- */
@@ -314,9 +316,11 @@ test('namesIn: short and full names, in reading order', () => {
   assert.deepEqual(keys("DJ Moore pass to Ja'Marr Chase for 9 yards"), ['dmoore', 'jchase']);
 });
 
-test('namesIn: a suffix is read as part of the name, not as a second name', { todo: 'returns an extra "Walker III" (key wiii) after "Kenneth Walker III"; harmless today (no roster match), fix through beta' }, () => {
+test('namesIn: a suffix is read as part of the name, not as a second name', () => {
   const { PlayText } = page({});
   assert.deepEqual(plain(PlayText.namesIn('Kenneth Walker III up the middle')).map(n => n.t), ['Kenneth Walker III']);
+  assert.deepEqual(plain(PlayText.namesIn('Marvin Harrison Jr. and C.J. Stroud Jr. and Michael Penix Sr.')).map(n => n.k), ['mharrison', 'cjstroud', 'mpenix']);
+  assert.deepEqual(plain(PlayText.namesIn('TOUCHDOWN Caleb Williams')).map(n => n.k), ['tcaleb', 'cwilliams'], 'the second word may still start a name');
 });
 
 test('tidy: drops formations and tacklers, says the PAT briefly', () => {
@@ -350,6 +354,269 @@ test('keptFumble: a returner who falls on his own fumble kept the ball; one reco
 test('yardsAfter: adds up carries that start a sentence (after a recovery)', () => {
   const { PlayText } = page({});
   assert.equal(PlayText.yardsAfter('J.Lane to WAS 43 for 33 yards. FUMBLES (C.Downs), recovered by WAS-J.Lane. J.Lane to WAS 48 for 5 yards.'), 5);
+});
+
+/* What each clean-up step does, one line per step: [ESPN's text, what the info box says]. */
+const TIDIED = [
+  ['T.Lewis reported in as eligible.  J.Hill right tackle to BAL 41 for 1 yard (A.Smith).', 'J.Hill right tackle to BAL 41 for 1 yard.'],
+  ['J.Hill up the middle for 3 yards. ** Injury Update: BAL-J.Hill has returned to the game.', 'J.Hill up the middle for 3 yards.'],
+  ['J.Hill up the middle for 3 yards. ** Injury Update: BAL-J.Hill is out. J.Allen spikes the ball.', 'J.Hill up the middle for 3 yards. J.Allen spikes the ball.'],
+  ['J.Hill up the middle for 3 yards. ** The rest is a note.', 'J.Hill up the middle for 3 yards.'],
+  ['J.Hill up the middle for 3 yards. BAL-J.Hill was injured during the play.', 'J.Hill up the middle for 3 yards.'],
+  ['J.Hill up the middle for 3 yards. NE-D.Maye has returned to the game. PENALTY on NE, Holding, 5 yards.', 'J.Hill up the middle for 3 yards. PENALTY on NE, Holding, 5 yards.'],
+  ['J.Hill up the middle for 3 yards. The spot was assisted by replay.', 'J.Hill up the middle for 3 yards.'],
+  ['J.Hill up the middle for 3 yards. Fumble Forced by 55-D.Hunter.', 'J.Hill up the middle for 3 yards.'],
+  ['(Punt formation) J.Hill up the middle for 3 yards.', 'J.Hill up the middle for 3 yards.'],
+  ['(Field Goal formation) J.Hill up the middle for 3 yards.', 'J.Hill up the middle for 3 yards.'],
+  ['(Run formation) J.Hill up the middle for 3 yards.', 'J.Hill up the middle for 3 yards.'],
+  ['B.Nix FUMBLES (Aborted) at DEN 22, and recovers at DEN 22.', 'Aborted snap. B.Nix FUMBLE, recovered at DEN 22.'],
+  ['D.Jones Aborted. T.Bortolini FUMBLES at IND 27, recovered by IND-D.Jones at IND 24.', 'Aborted snap. T.Bortolini FUMBLE, IND recovers at IND 24.'],
+  ['J.Goff pass incomplete short left (A.Smith) [B.Jones].', 'J.Goff pass incomplete short left.'],
+  ['J.Hill for 9 yards.PENALTY on NE, Holding, 5 yards.', 'J.Hill for 9 yards. PENALTY on NE, Holding, 5 yards.'],
+  ['J.Hill for 9 yards.Penalty on NE-J.Doe, Offensive Holding, declined.', 'J.Hill for 9 yards.'],
+  ['M.Dickson punts 45 yards to LAC 23, Center-C.Stoll, downed by SEA-J.Doe.', 'M.Dickson punts 45 yards to LAC 23, downed.'],
+  ['M.Dickson punts 45 yards to LAC 23, Center-C.Stoll, fair catch by D.Davis.', 'M.Dickson punts 45 yards to LAC 23, fair catch.'],
+  ['J.Hill for 9 yards, TOUCHDOWN. J.Tucker extra point is No Good, Wide Left, Center-A.B, Holder-C.D.', 'J.Hill for 9 yards, TOUCHDOWN. PAT missed.'],
+  ['J.Hill for 9 yards, TOUCHDOWN. J.Tucker extra point is BLOCKED (B.Jones).', 'J.Hill for 9 yards, TOUCHDOWN. PAT missed.'],
+  ['J.Hill for 9 yards, TOUCHDOWN. J.Tucker extra point is GOOD, Center-A.Bee, Holder-C.Dee.', 'J.Hill for 9 yards, TOUCHDOWN. PAT good.'],
+  ['J.Hill for 9 yards, TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. J.Hill rushes left end. ATTEMPT SUCCEEDS.', 'J.Hill for 9 yards, TOUCHDOWN. 2-pt good.'],
+  ['J.Hill for 9 yards, TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. J.Hill rushes left end. ATTEMPT FAILS.', 'J.Hill for 9 yards, TOUCHDOWN. 2-pt failed.'],
+  ['TWO-POINT CONVERSION ATTEMPT. J.Hill is sacked. ATTEMPT FAILS. DEFENSIVE TWO-POINT ATTEMPT. L.Collier returned it. ATTEMPT SUCCEEDS.', '2-pt failed. Defensive 2-pt: L.Collier returned it.'],
+  ['TWO-POINT CONVERSION ATTEMPT. J.Hill is sacked. ATTEMPT FAILS. DEFENSIVE TWO-POINT ATTEMPT. L.Collier returned it. ATTEMPT FAILS.', '2-pt failed.'],
+  ['J.Hill for 9 yards, TOUCHDOWN NULLIFIED by Penalty.', 'J.Hill for 9 yards · TD nullified.'],
+  ['Direct snap to A.Barner.  A.Barner up the middle for 1 yard.', 'A.Barner up the middle for 1 yard.'],
+  ['K.Kroeger punts 47 yards to CIN 40, impetus ends at CIN 48, Center-A.Brinkman.', 'K.Kroeger punts 47 yards to CIN 40.'],
+  ['J.Hill for 9 yards. Penalty on DAL-T.Guyton, Offensive Holding, offsetting, enforced at DAL 35 - No Play. Penalty on GB, Taunting, offsetting.', 'J.Hill for 9 yards. Offsetting penalties, no play.'],
+  ['PENALTY on NE, False Start, 5 yards. 10-second runoff of the clock.', 'PENALTY on NE, False Start, 5 yards.'],
+  ['R.Dixon punts 36 yards to CAR 14. D.Moore MUFFS catch, touched at CAR 15, RECOVERED by TB-K.Kieft at CAR 18.', 'R.Dixon punts 36 yards to CAR 14. MUFFED, TB recovers at CAR 18.'],
+  ['R.Dixon punts 36 yards to CAR 14. D.Moore MUFFS catch, and recovers at CAR 18.', 'R.Dixon punts 36 yards to CAR 14. MUFFED, recovered at CAR 18.'],
+  ['R.Dixon punts 36 yards to CAR 14. D.Moore MUFFS catch, ball out of bounds at CAR 18.', 'R.Dixon punts 36 yards to CAR 14. MUFFED, out of bounds at CAR 18.'],
+  ['J.Hill for 9 yards. FUMBLES (A.Smith) at NE 30, touched at NE 31, RECOVERED by NE-J.Doe at NE 32. J.Doe to NE 40 for 8 yards.', 'J.Hill for 9 yards. FUMBLE, NE recovers at NE 32.'],
+  ['J.Hill for 9 yards. FUMBLES at NE 30, RECOVERED by NE-J.Doe at NE 32. J.Doe for no gain.', 'J.Hill for 9 yards. FUMBLE, NE recovers at NE 32.'],
+  ['J.Hill for 9 yards. FUMBLES, and recovers at NE 32.', 'J.Hill for 9 yards. FUMBLE, recovered at NE 32.'],
+  ['J.Hill for 9 yards. FUMBLES, ball out of bounds at NE 32.', 'J.Hill for 9 yards. FUMBLE, out of bounds at NE 32.'],
+  ['J.Hill for 9 yards. FUMBLES, ball out of bounds in End Zone.', 'J.Hill for 9 yards. FUMBLE, out of the end zone.'],
+  ['  J.Hill   up the middle .  ', 'J.Hill up the middle.'],
+  /* ESPN's spacing and full stops vary: two spaces, none, or a sentence that just ends. */
+  ['T.Lewis reported in as eligible.J.Hill for 1 yard', 'J.Hill for 1 yard'],
+  ['J.Hill for 3 yards.  **  Injury Update:  BAL-J.Hill  has returned.  J.Allen kneels.', 'J.Hill for 3 yards. J.Allen kneels.'],
+  ['J.Hill for 3 yards.**Injury Update:BAL-J.Hill. J.Allen kneels.', 'J.Hill for 3 yards.J.Allen kneels.'],
+  ['J.Hill for 3 yards.  The spot was assisted by replay', 'J.Hill for 3 yards.'],
+  ['J.Hill for 3 yards.  Fumble Forced by 55-D.Hunter', 'J.Hill for 3 yards.'],
+  ['J.Hill for 3 yards.  BAL-J.Hill was injured during the play', 'J.Hill for 3 yards.'],
+  ['(Punt formation)J.Hill for 3 yards.', 'J.Hill for 3 yards.'],
+  ['(Punt formation)  J.Hill for 3 yards.', 'J.Hill for 3 yards.'],
+  ['J.Hill for 9 yards.  TWO-POINT CONVERSION ATTEMPT.J.Hill rushes. ATTEMPT SUCCEEDS', 'J.Hill for 9 yards. 2-pt good.'],
+  ['J.Hill for 9 yards.  DEFENSIVE TWO-POINT ATTEMPT.L.Collier returned it.ATTEMPT SUCCEEDS', 'J.Hill for 9 yards. Defensive 2-pt: L.Collier returned it.'],
+  ['J.Hill for 9 yards.  DEFENSIVE TWO-POINT ATTEMPT.  L.Collier returned it.  ATTEMPT SUCCEEDS.', 'J.Hill for 9 yards. Defensive 2-pt: L.Collier returned it.'],
+  ['J.Hill for 9 yards.  J.Tucker extra point is GOOD', 'J.Hill for 9 yards. PAT good.'],
+  ['J.Hill for 9 yards.  J.Tucker extra point is No Good', 'J.Hill for 9 yards. PAT missed.'],
+  ['J.Hill for 9 yards.  Penalty on NE-J.Doe, Holding, declined', 'J.Hill for 9 yards.'],
+  ['J.Hill for 9 yards TOUCHDOWN NULLIFIED by Penalty', 'J.Hill for 9 yards · TD nullified.'],
+  ['J.Hill for 9 yards,TOUCHDOWN NULLIFIED by Penalty.', 'J.Hill for 9 yards · TD nullified.'],
+  ['J.Hill for 9 yards. Direct snap to A.Barner. More.', 'J.Hill for 9 yards. Direct snap to A.Barner. More.'],
+  ['J.Hill punts, Center-C.Stoll', 'J.Hill punts'], ['J.Hill punts,Center-C.Stoll, downed by SEA-J.Doe', 'J.Hill punts, downed'], ['J.Hill punts fair catch by D.Davis', 'J.Hill punts, fair catch'],
+  ['PENALTY on NE, False Start.  10-second runoff.', 'PENALTY on NE, False Start.'],
+  ['J.Hill for 9 yards.  ... Penalty on GB, Taunting, offsetting.', 'J.Hill for 9 yards. Offsetting penalties, no play.'],
+];
+test('tidy: every clean-up step, one line each', () => {
+  const { PlayText } = page({});
+  TIDIED.forEach(([raw, want]) => assert.equal(PlayText.tidy(raw), want, raw));
+});
+
+/* A game for the scoring lines: the Bills at home against the Dolphins; plays go into one Bills drive. */
+const NAMES_IN_BOX = ['J. Allen', 'J. Cook', 'D.J. Moore', 'K. Walker III', 'A. St. Brown'];   // as ESPN's box score writes them
+function game(plays, drive) {
+  const team = (id, abbreviation, name) => ({ id, abbreviation, name, displayName: name });
+  return { header: { competitions: [{ competitors: [{ homeAway: 'home', team: team('2', 'BUF', 'Bills') }, { homeAway: 'away', team: team('15', 'MIA', 'Dolphins') }] }] },
+    boxscore: { players: [{ statistics: [{ athletes: NAMES_IN_BOX.map(shortName => ({ athlete: { shortName } })).concat({ athlete: { displayName: 'D.Knox' } }, {}) }, {}] }, {}] },
+    drives: { previous: [Object.assign({ id: 'd1', team: team('2', 'BUF', 'Bills'), start: { text: 'BUF 25' }, timeElapsed: { displayValue: '4:12' }, plays }, drive)] } };
+}
+const pl = (id, text, type, statYardage, more) => Object.assign({ id, text, type: { text: type }, statYardage }, more);
+
+test('scoreDetail: one short line per kind of score', () => {
+  const { PlayText } = page({}), line = (text, type) => { const p = pl('1', text, type || 'Rushing Touchdown'); return PlayText.scoreDetail(p, game([p])); };
+  [['J.Bates 33 yard field goal is GOOD, Center-A.B, Holder-C.D.', 'J.Bates, 33 yds'],
+    ['(Shotgun) J.Allen pass short left to J.Cook for 12 yards, TOUCHDOWN. T.Bass extra point is GOOD.', 'J.Allen to J.Cook, 12 yds'],
+    ['(No Huddle, Shotgun) J.Allen pass short left to J.Cook for 12 yards, TOUCHDOWN.', 'J.Allen to J.Cook, 12 yds'],
+    ['(No Huddle) J.Cook left end for 7 yards, TOUCHDOWN.', 'J.Cook, 7 yds'],
+    ['T.Tagovailoa pass short left intended for T.Hill INTERCEPTED by C.Benford at MIA 20. C.Benford for 20 yards, TOUCHDOWN.', 'Intercepted by C.Benford, 20 yd return'],
+    ['T.Tagovailoa pass INTERCEPTED by C.Benford at BUF -3. Touchback.', 'Intercepted by C.Benford'],
+    ['D.Achane FUMBLES, RECOVERED by BUF-E.Oliver at MIA 5. E.Oliver for 5 yards, TOUCHDOWN.', 'Fumble recovered by E.Oliver'],
+    ['A.St. Brown 23 Yd pass from J.Goff (J.Bates Kick)', 'J.Goff to A.St. Brown, 23 yds'],
+    ['J.Gibbs 4 Yd Run (J.Bates Kick)', 'J.Gibbs, 4 yds'], ['J.Gibbs 4 Yd rush', 'J.Gibbs, 4 yds'],
+    ['Josh Allen pass deep right to Amon-Ra St. Brown for 40 yards, TOUCHDOWN.', 'J.Allen to A.St. Brown, 40 yds'],
+    ['Kenneth Walker III left end for 7 yards, TOUCHDOWN.', 'K.Walker III, 7 yds'],
+    ['Something odd for 12 yards happened. More text.', 'Something odd for 12 yds happened'], ['A 7 yards thing', 'A 7 yds thing'], ['', '']
+  ].forEach(([t, want]) => assert.equal(line(t), want, t));
+});
+
+test('scoreDetail: a kick or punt returned for a touchdown names the returner, not the kicker', () => {
+  const { PlayText } = page({}), line = (text, type) => { const p = pl('1', text, type); return PlayText.scoreDetail(p, game([p])); };
+  assert.equal(line('A.McNamara kicks 60 yards from NYJ 35 to LV 5. D.Laube for 95 yards, TOUCHDOWN.', 'Kickoff Return Touchdown'), 'D.Laube, 95 yd return');
+  assert.equal(line('R.Dixon punts 41 yards to MIN 14, Center-E.Deckers. M.Price for 86 yards, TOUCHDOWN.', 'Punt Return Touchdown'), 'M.Price, 86 yd return');
+  assert.equal(line('D.Laube for 95 yards, TOUCHDOWN.', 'Kickoff Return Touchdown'), 'D.Laube, 95 yd return');
+});
+
+test('names with two initials are found as written, however ESPN spaces them', () => {
+  const { PlayText } = page({}), hit = l => { const h = PlayText.namesIn(l)[0]; return [h.i, h.t, h.k]; };
+  assert.deepEqual(hit('to J.J. McCarthy for 3'), [3, 'J.J. McCarthy', 'jjmccarthy']);
+  assert.deepEqual(hit('to C. J. Stroud for 3'), [3, 'C. J. Stroud', 'cjstroud']);
+  assert.deepEqual(hit('to C.J.Stroud Jr. for 3'), [3, 'C.J.Stroud Jr.', 'cjstroud']);
+  assert.deepEqual(hit("to A.J. O'Neal-Smith III for 3"), [3, "A.J. O'Neal-Smith III", 'ajonealsmith']);
+  assert.deepEqual(hit('to A.J. St. Brown for 3'), [3, 'A.J. St. Brown', 'ajstbrown']);
+  assert.deepEqual(plain(PlayText.namesIn('Ja\'Marr Chase, J.J. McCarthy, K.Cousins').map(h => h.i)), [0, 15, 30]);
+  assert.deepEqual([plain(PlayText.nameKeys('C. J.Stroud')), plain(PlayText.nameKeys('Mr. C.J. Stroud'))], [['cjstroud', 'cstroud'], ['mrcjstroud']]);
+});
+
+test('intOf and the drive numbers cope with uneven spacing', () => {
+  const { PlayText } = page({}), i = PlayText.intOf('J.Goff pass deep  intended for J.Williams  INTERCEPTED by K.Byard at CHI 10K.Byard to CHI 30 for 20 yards.');
+  assert.deepEqual([i.play, i.target, i.after], ['J.Goff pass deep', 'J.Williams', 'K.Byard to CHI 30 for 20 yards.']);
+  const star = t => { const p = pl('1', t, 'Rushing Touchdown', 7); return PlayText.driveStory(game([p]), p, 'TD').stars.map(x => x.n + ' · ' + x.s).join(); };
+  ['  (Run formation)  J.Cook left end for 7 yards, TOUCHDOWN.', '(Run formation)J.Cook left end for 7 yards, TOUCHDOWN.', 'J.Cook left end for 7 yards, TOUCHDOWN. (Run formation) x'].forEach(t => assert.equal(star(t), 'J.Cook · 1 carry, 7 yds, TD', t));
+});
+
+test('scoreDetail: a long line is cut at a word, at most 90 characters', () => {
+  const { PlayText } = page({}), cut = n => { const p = pl('1', 'word '.repeat(40).slice(0, n), 'x'); return PlayText.scoreDetail(p, game([p])); };
+  assert.equal(cut(89).length, 89);
+  assert.equal(cut(94), 'word '.repeat(17).trim() + '…');
+  const p90 = pl('1', 'a'.repeat(90), 'x'), p91 = pl('1', 'bb ' + 'a'.repeat(88), 'x');
+  assert.equal(PlayText.scoreDetail(p90, game([p90])), 'a'.repeat(90)); assert.equal(PlayText.scoreDetail(p91, game([p91])), 'bb…');
+});
+
+const DRIVE = [
+  pl('1', '(Shotgun) J.Allen pass incomplete deep left to J.Cook.', 'Pass Incompletion', 0),
+  pl('2', 'J.Allen pass short left to J.Cook to BUF 45 for 20 yards (A.Smith).', 'Pass Reception', 20),
+  pl('3', 'J.Allen pass short left to T.Kincaid for no gain.', 'Pass Reception', 0),
+  pl('4', 'J.Cook left end to MIA 49 for 6 yards.', 'Rush', 6), pl('5', 'J.Cook up the middle for no gain.', 'Rush', 0),
+  pl('6', 'J.Allen sacked at BUF 48 for -3 yards (B.Chubb).', 'Sack', -3),
+  pl('7', 'J.Allen pass deep to K.Coleman for 30 yards. PENALTY on BUF, Holding, 10 yards, enforced at MIA 49 - No Play.', 'Penalty', 0),
+  pl('8', 'J.Allen scrambles left end for 9 yards. PENALTY on MIA-B.Chubb, Roughing, 15 yards.', 'Rush', 9),
+  pl('9', 'Timeout #1 by BUF at 03:40.', 'Timeout', 0),
+  pl('10', 'J.Cook left end for 2 yards, TOUCHDOWN. T.Bass extra point is GOOD.', 'Rushing Touchdown', 2),
+  pl('11', 'T.Bass kicks 65 yards from BUF 35 to end zone, Touchback.', 'Kickoff', 65)];
+
+test('driveStory: the outcome counts the drive up to the score, and the stars get their numbers', () => {
+  const { PlayText } = page({}), s = PlayText.driveStory(game(DRIVE), DRIVE[9], 'TD');
+  assert.equal(s.outcome, 'Touchdown · 9 plays, 34 yds, 4:12 · from BUF 25');
+  assert.deepEqual(plain(s.stars), [{ n: 'J.Cook', s: '3 carries, 8 yds, 1 catch, 20 yds, TD' }, { n: 'J.Allen', s: '2/3, 20 yds, 1 carry, 9 yds' }]);
+  assert.equal(s.kind, 'TD');
+});
+
+test('driveStory: a field goal, a one-play drive, and missing start or time', () => {
+  const { PlayText } = page({});
+  const fg = pl('12', 'T.Bass 40 yard field goal is GOOD, Center-R.F, Holder-S.M.', 'Field Goal Good', 40), one = pl('1', 'J.Cook left end for 75 yards, TOUCHDOWN.', 'Rushing Touchdown', 75);
+  const s = PlayText.driveStory(game([DRIVE[1], fg]), fg, 'FG');
+  assert.equal(s.outcome, 'Field goal · 2 plays, 20 yds, 4:12 · from BUF 25');
+  assert.deepEqual(plain(s.stars), [{ n: 'T.Bass', s: '40 yd FG' }, { n: 'J.Cook', s: '1 catch, 20 yds' }, { n: 'J.Allen', s: '1/1, 20 yds' }]);
+  assert.equal(PlayText.driveStory(game([one], { start: undefined, timeElapsed: undefined }), one, 'TD').outcome, 'Touchdown · 1 play, 75 yds');
+  assert.equal(PlayText.driveStory(game([]), one, 'TD').outcome, 'Touchdown · 1 play, 75 yds', 'a play in no known drive');
+});
+
+test('driveStory: a tossed-on catch gives the last man the touchdown and his own yards', () => {
+  const { PlayText } = page({}), p = pl('1', 'J.Allen pass short left to J.Cook to BUF 27 for 2 yards. Lateral to K.Shakir for 73 yards, TOUCHDOWN.', 'Passing Touchdown', 75);
+  assert.deepEqual(plain(PlayText.driveStory(game([p]), p, 'TD').stars), [{ n: 'K.Shakir', s: '73 yds after a lateral, TD' }, { n: 'J.Allen', s: '1/1, 75 yds' }, { n: 'J.Cook', s: '1 catch, 2 yds' }]);
+  assert.equal(PlayText.scoreDetail(p, game([p])), 'J.Allen to K.Shakir, 73 yds');
+});
+
+test('a tossed-on run or return: the last man scored, in the chip and in the story', () => {
+  const { PlayText } = page({}), both = (text, type, kind) => { const p = pl('1', text, type, 75), j = game([p]); return [PlayText.scoreDetail(p, j)].concat(plain(PlayText.driveStory(j, p, kind).stars).map(x => x.n + ' · ' + x.s)); };
+  assert.deepEqual(both('J.Cook left end to BUF 27 for 2 yards. Lateral to K.Shakir for 73 yards, TOUCHDOWN.', 'Rushing Touchdown', 'TD'), ['K.Shakir, 73 yds after a lateral', 'K.Shakir · 73 yds after a lateral, TD', 'J.Cook · 1 carry, 2 yds']);
+  assert.deepEqual(both('J.Cook left end to BUF 27 for 2 yards. Lateral to K.Shakir to BUF 30 for 3 yards. Lateral to J.Allen for 70 yards, TOUCHDOWN.', 'Rushing Touchdown', 'TD')[0], 'J.Allen, 70 yds after a lateral');
+  assert.deepEqual(both('J.Allen pass INTERCEPTED by J.Ramsey at BUF 40. J.Ramsey to BUF 30 for 10 yards. Lateral to B.Chubb for 30 yards, TOUCHDOWN.', 'Interception Return Touchdown', 'DEF TD'), ['B.Chubb, 30 yds after a lateral', 'B.Chubb · 30 yds after a lateral, TD']);
+});
+
+test('a safety names the tacklers, in the chip and in the story', () => {
+  const { PlayText } = page({}), both = text => { const p = pl('1', text, 'Safety', -8), j = game([p]); return [PlayText.scoreDetail(p, j)].concat(plain(PlayText.driveStory(j, p, 'SAFETY').stars).map(x => x.n)); };
+  assert.deepEqual(both('(Shotgun) J.Allen sacked in End Zone for -8 yards, SAFETY (B.Chubb).'), ['B.Chubb', 'B.Chubb']);
+  assert.deepEqual(both('J.Allen sacked in End Zone for -8 yards, SAFETY (B.Chubb and C.Wilkins).'), ['B.Chubb and C.Wilkins', 'B.Chubb', 'C.Wilkins']);
+  assert.deepEqual(both('J.Allen sacked in End Zone for -8 yards, SAFETY (sack split by B.Chubb and C.Wilkins).'), ['B.Chubb and C.Wilkins', 'B.Chubb', 'C.Wilkins']);
+  assert.deepEqual(both('J.Cook up the middle in End Zone for -2 yards, SAFETY (B.Chubb; C.Wilkins).'), ['B.Chubb and C.Wilkins', 'B.Chubb', 'C.Wilkins']);
+  assert.deepEqual(both('Team Safety'), ['Team Safety'], 'nobody named');
+});
+
+test('driveStory: a defensive score names the scorer and whose drive it ended', () => {
+  const { PlayText } = page({}), st = (text, type, kind) => { const p = pl('1', text, type, 0), s = PlayText.driveStory(game([p]), p, kind); return [s.outcome].concat(plain(s.stars).map(x => x.n + ' · ' + x.s)); };
+  assert.deepEqual(st('J.Allen pass INTERCEPTED by J.Ramsey at BUF 20. J.Ramsey for 20 yards, TOUCHDOWN.', 'Interception Return Touchdown', 'DEF TD'), ['Pick-six on the Bills drive', 'J.Ramsey · INT, 20 yd return, TD']);
+  assert.deepEqual(st('J.Cook for 3 yards. FUMBLES, RECOVERED by MIA-B.Chubb at BUF 20. B.Chubb for 20 yards, TOUCHDOWN.', 'Fumble Return Touchdown', 'DEF TD'), ['Fumble return TD on the Bills drive', 'B.Chubb · Fumble recovery, 20 yd return, TD']);
+  assert.deepEqual(st('J.Cook FUMBLES, RECOVERED by MIA-B.Chubb at BUF -4. TOUCHDOWN.', 'Fumble Return Touchdown', 'DEF TD'), ['Fumble return TD on the Bills drive', 'B.Chubb · Fumble recovery, TD']);
+  assert.deepEqual(st('Something else, TOUCHDOWN.', 'Fumble Return Touchdown', 'DEF TD'), ['Fumble return TD on the Bills drive']);
+  assert.deepEqual(st('J.Allen sacked in End Zone for -8 yards, SAFETY (B.Chubb).', 'Safety', 'SAFETY'), ['Safety on the Bills drive', 'B.Chubb · Safety']);
+  assert.deepEqual(st('Team Safety', 'Safety', 'SAFETY'), ['Safety on the Bills drive']);
+  assert.deepEqual(st('T.Bass kicks 60 yards. M.Washington for 95 yards, TOUCHDOWN.', 'Kickoff Return Touchdown', 'TD'), ['Kickoff return TD', 'M.Washington · 95 yd return, TD']);
+  assert.deepEqual(st('R.Dixon punts 41 yards. M.Washington for 86 yards, TOUCHDOWN.', 'Punt Return Touchdown', 'TD'), ['Punt return TD', 'M.Washington · 86 yd return, TD']);
+});
+
+test('driveStory: at most three stars, biggest contribution first; passing yards count less', () => {
+  const { PlayText } = page({}), last = pl('9', 'J.Allen pass short to D.Knox for 1 yard, TOUCHDOWN.', 'Passing Touchdown', 1);
+  const s = PlayText.driveStory(game([pl('1', 'J.Allen pass deep to K.Coleman for 30 yards.', 'Pass Reception', 30), pl('2', 'J.Cook left end for 25 yards.', 'Rush', 25), pl('3', 'R.Davis left end for -2 yards.', 'Rush', -2), last]), last, 'TD');
+  assert.deepEqual(plain(s.stars).map(x => x.n + ' · ' + x.s), ['K.Coleman · 1 catch, 30 yds', 'J.Cook · 1 carry, 25 yds', 'J.Allen · 2/2, 31 yds']);
+});
+
+test('boxNames / shortNames: names in the box score, and full names of known players made short', () => {
+  const { PlayText } = page({}), known = PlayText.boxNames(game([]));
+  assert.deepEqual(Object.keys(known).sort(), ['astbrown', 'djmoore', 'dknox', 'dmoore', 'jallen', 'jcook', 'kwalker', 'kwalkeriii']);
+  assert.deepEqual([plain(PlayText.boxNames(null)), plain(PlayText.boxNames({})), plain(PlayText.boxNames({ boxscore: {} }))], [{}, {}, {}]);
+  const k = { jallen: true, jcook: true };
+  assert.equal(PlayText.shortNames('Josh Allen pass to James Cook. Josh Allen again. Tyreek Hill', k), 'J.Allen pass to J.Cook. J.Allen again. Tyreek Hill');
+  assert.equal(PlayText.shortNames('J.Allen pass', k), 'J.Allen pass');
+});
+
+test('nameKeys: suffixes, two initials, nothing', () => {
+  const { PlayText } = page({}), keys = n => plain(PlayText.nameKeys(n));
+  assert.deepEqual(keys('K.Walker III'), ['kwalkeriii', 'kwalker']);
+  assert.deepEqual(keys('C.J. Stroud Jr.'), ['cjstroudjr', 'cstroudjr', 'cjstroud', 'cstroud']);
+  assert.deepEqual(keys(''), []); assert.deepEqual(keys(null), []); assert.equal(PlayText.nameKey(null), '');
+});
+
+test('intOf: no return, a pick-six by a full name, a text that starts with the pick, and no interception', () => {
+  const { PlayText } = page({}), i = t => plain(PlayText.intOf(t));
+  assert.deepEqual(i('J.Goff pass INTERCEPTED by K.Byard at CHI 10. K.Byard to CHI 10 for no gain.'), { by: 'K.Byard', at: 'CHI 10', play: 'J.Goff pass', target: '', from: 'INTERCEPTED by K.Byard at CHI 10. K.Byard to CHI 10 for no gain.', after: 'K.Byard to CHI 10 for no gain.', ret: { yds: null, td: false, stop: 'CHI 10' }, pickSixYds: null });
+  assert.deepEqual(i('INTERCEPTED by K.Byard at 50. Kevin Byard for 40 yards, TOUCHDOWN.'), { by: 'K.Byard', at: '50', play: null, target: '', from: 'INTERCEPTED by K.Byard at 50. Kevin Byard for 40 yards, TOUCHDOWN.', after: 'Kevin Byard for 40 yards, TOUCHDOWN.', ret: null, pickSixYds: 40 });
+  const six = i('J.Goff pass intended for J.Williams INTERCEPTED by K.Byard at DET 40. K.Byard for 40 yards, TOUCHDOWN.');
+  assert.deepEqual([six.ret, six.pickSixYds, six.play, six.target], [{ yds: 40, td: true, stop: null }, 40, 'J.Goff pass', 'J.Williams']);
+  assert.deepEqual(i('J.Goff pass INTERCEPTED by K.Byard at CHI -4. Touchback.').ret, null);
+  assert.equal(i('J.Goff pass incomplete.'), null);
+});
+
+test('keptFumble: recovered by a teammate adds his run; out of bounds keeps it; a second, lost fumble does not', () => {
+  const { PlayText } = page({}), k = (t, tm) => plain(PlayText.keptFumble(t, tm));
+  assert.deepEqual(k('J.Lane to WAS 43 for 33 yards. FUMBLES (C.Downs), recovered by WAS-B.Sinnott at WAS 45. B.Sinnott to WAS 50 for 5 yards.', 'WSH'), { extra: 5 });
+  assert.deepEqual(k('J.Lane to WAS 43 for 33 yards. FUMBLES, ball out of bounds at WAS 44.', 'WSH'), { extra: 0 });
+  assert.equal(k('J.Lane for 3 yards. FUMBLES, recovered by WAS-A.B at WAS 4. A.B for 2 yards. FUMBLES, RECOVERED by DAL-C.D at WAS 6.', 'WSH'), null);
+  assert.equal(k('J.Lane to WAS 43 for 33 yards.', 'WSH'), null); assert.equal(k('J.Lane FUMBLES, and recovers at WAS 43.', ''), null);
+  assert.equal(PlayText.retSuffix({ extra: 0 }), ', fumbled and kept'); assert.equal(PlayText.retSuffix(null), '');
+});
+
+test('firstCarry / yardsAfter / noParens: small helpers', () => {
+  const { PlayText } = page({}), t = 'X FUMBLES. A.B to NE 40 for 12 yards. C.D for -3 yards.';
+  assert.deepEqual([PlayText.firstCarry(t), PlayText.firstCarry(t), PlayText.firstCarry('A.B for 12 yards')], [12, 12, null]);
+  assert.deepEqual([PlayText.yardsAfter(t), PlayText.yardsAfter(''), PlayText.noParens('a (b) c(d)')], [9, 0, 'a c']);
+});
+
+/* Real plays, one or more of every kind (tests/fixtures.json), read by every reader in playtext.js and compared with
+   the saved, looked-through readings in tests/playtext-known.json. A changed reading is either a bug or an
+   improvement: when it is meant, run node tests/unit.js --accept-readings and look at the file's diff. */
+const READINGS = path.join(__dirname, 'playtext-known.json');
+function readings() {
+  const ctx = page({}), { PlayText } = ctx, out = {};
+  FIXTURES.forEach(f => {
+    const j = f.game, p = [].concat(...(j.drives.previous || []).map(d => d.plays || [])).find(q => q.id === f.play), r = { tidy: PlayText.tidy(f.text) };
+    const cs = j.header.competitions[0].competitors, i = PlayText.intOf(f.text); if (i) r.int = i;
+    cs.forEach(c => { const k = PlayText.keptFumble(f.text, c.team.abbreviation); if (k) r['kept by ' + c.team.abbreviation] = k.extra; });
+    if (p && (p.scoringPlay || /touchdown|field goal|safety/i.test((p.type || {}).text || ''))) {
+      const ty = (p.type || {}).text || '', kind = /field goal/i.test(ty) ? 'FG' : /safety/i.test(ty) ? 'SAFETY' : /INTERCEPTED|RECOVERED by/.test(f.text) ? 'DEF TD' : 'TD', st = PlayText.driveStory(j, p, kind);
+      r.line = PlayText.scoreDetail(p, j); r.story = st.outcome; r.stars = st.stars.map(x => x.n + ' · ' + x.s);
+    }
+    out[f.type + ' ' + f.play] = r;
+  });
+  return plain(out);
+}
+if (process.argv.includes('--accept-readings')) { fs.writeFileSync(READINGS, JSON.stringify(readings(), null, 1) + '\n'); console.log('Saved.'); process.exit(0); }
+test('play text: every kind of real play reads as it did when last looked through', () => {
+  const now = readings(), known = JSON.parse(fs.readFileSync(READINGS, 'utf8'));
+  assert.deepEqual(Object.keys(now), Object.keys(known));
+  Object.keys(known).forEach(k => assert.deepEqual(now[k], known[k], k));
 });
 
 /* ---------- error reporting (monitor.js, spec environments-and-release) ---------- */
@@ -434,7 +701,7 @@ test('clean: browser error texts are kept; anything shaped like game text is wit
 /* ---------- ESPN format check (scripts/espn-shape.js, run live by the game-day watcher) ---------- */
 const shape = require(path.join(__dirname, '..', 'scripts', 'espn-shape.js'));
 function savedSeason() {
-  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures.json'), 'utf8')), g = {};
+  const fx = JSON.parse(JSON.stringify(FIXTURES)), g = {};
   fx.forEach(f => { if (f.game && f.game.header) g[f.game.header.id] = f.game; });
   const first = Object.values(g)[0];
   return { header: first.header, drives: { previous: [].concat(...Object.values(g).map(x => x.drives.previous || [])) } };
@@ -752,6 +1019,18 @@ test('espn-shape: shares are judged from 20 items; below that a field only has t
     assert.deepEqual(plain(P.ranksOf(null, box([st('totalPointsPerGame', '30')], [st('totalPointsPerGame', '26')]))), {}, 'no table');
     assert.deepEqual(plain(P.ranksOf(t, { teams: [] })), {});
   });
+  test('Pregame.rankSource: which player ranks show, in every case', () => {
+    const now = { n: 1 }, before = { b: 1 }, r = (...x) => plain(P.rankSource(...x)), none = { cols: null, old: false, wait: false };
+    assert.deepEqual(r(true, false, now, before, true), { cols: now, old: false, wait: false }, 'nothing to spoil: today\'s');
+    assert.deepEqual(r(false, false, now, before, true), { cols: before, old: true, wait: false }, 'a game under way: from before this week, never today\'s');
+    assert.deepEqual(r(false, false, now, null, true), { cols: null, old: false, wait: true }, 'and with none from before: a note, still never today\'s');
+    assert.deepEqual(r(false, false, now, null, false), none, 'who is playing not known yet: nothing, no note');
+    assert.deepEqual(r(true, false, null, before, true), { cols: before, old: true, wait: false }, 'today\'s can\'t be read');
+    assert.deepEqual(r(true, false, null, null, true), none);
+    assert.deepEqual(r(false, true, now, before, true), { cols: now, old: false, wait: false }, 'playoffs: the final regular-season ranks');
+    assert.deepEqual(r(false, true, null, before, true), none, 'playoffs without them: nothing');
+  });
+
   test('Pregame.ranksShow: only when every team playing this week may show its record', () => {
     const ev = (st, ab1, ab2, extra) => Object.assign({ id: ab1, date: '2026-11-29T18:00:00Z', competitions: [{ status: { type: { state: st } }, competitors: [{ team: { abbreviation: ab1 } }, { team: { abbreviation: ab2 } }] }] }, extra);
     const ok = () => true, no = () => false, pref = () => '';
@@ -928,4 +1207,81 @@ test('monitor.js: every page script in index.html is on its list of files that m
   const list = [...read('monitor.js').match(/MON_CORE = \{([^}]*)\}/)[1].matchAll(/"([\w.-]+\.js)":/g)].map(m => m[1]);
   assert.ok(tags.length > 15);
   assert.deepEqual(list.slice().sort(), tags.slice().sort());
+});
+
+test('clean: messages the page or the browser writes about code reach Sentry whole', () => {
+  const M = monitor();
+  for (const s of ['3D context lost', 'Error: 3D context lost', "Cannot read properties of undefined (reading 'FINALOK')", 'ROSTER is not defined', "Can't find variable: DOCK_CHIPCOL",
+    "Cannot access 'spec' before initialization", 'ReferenceError: ROSTER is not defined', "NotAllowedError: The request is not allowed by the user agent", 'The network connection was lost.',
+    'Cannot convert undefined or null to object', 'InvalidStateError: The object is in an invalid state.', 'Error creating WebGL context.']) assert.equal(M.clean(s), s);
+});
+
+test('clean: a browser message that quotes a value keeps the message and drops the value', () => {
+  const M = monitor();
+  assert.equal(M.clean("SyntaxError: Failed to execute 'querySelector' on 'Document': '#Kirk Cousins' is not a valid selector."), "SyntaxError: Failed to execute 'querySelector' on 'Document': … is not a valid selector.");
+  const E = "Failed to execute 'querySelector' on 'Document': ";
+  [[E + `'[data-n="Ja'Marr Chase 12 yards"]' is not a valid selector.`, E + '… is not a valid selector.'], [E + 'Bills lead by three', E + '…'],
+    [`Failed to execute 'json' on 'Response': Unexpected token 'B', ..."Cook","a":Bills lead"... is not valid JSON`, "Failed to execute 'json' on 'Response': … is not valid JSON"],
+    [`SyntaxError: Unexpected token 'B', ..."Cook","a":Bills lead"... is not valid JSON`, "SyntaxError: Unexpected token 'B'"], ['Unexpected token < in JSON at position 0', 'Unexpected token < in JSON at position 0'],
+    ['JSON Parse error: Unexpected identifier "Bills"', 'JSON Parse error: Unexpected identifier'], ['JSON Parse error: Bad "Bills lead"', 'JSON Parse error: Bad …'],
+    ['Permission denied for Bills lead', 'Permission denied']].forEach(([raw, sent]) => assert.equal(M.clean(raw), sent));
+  assert.equal(M.clean("Failed to execute 'json' on 'Response': Unexpected end of JSON input"), "Failed to execute 'json' on 'Response': Unexpected end of JSON input");
+});
+
+test('clean: game text still never leaves the phone', () => {
+  const M = monitor(), W = '(text withheld: may hold game details)';
+  for (const s of ['K.Cousins 3D context lost', '3D context lost K.Cousins', "Cannot read properties of undefined (reading 'K.Cousins')", "Cannot read properties of undefined (reading 'x') TOUCHDOWN",
+    'TOUCHDOWN is not a chart', 'Rams lead 21-14']) assert.equal(M.clean(s), W, s);
+});
+
+/* ---------- the teams (teams.js) ---------- */
+test('teams.js: 32 teams, eight divisions of four, no code, id or name twice', () => {
+  const { Teams } = page({}), uniq = a => new Set(a).size;
+  assert.equal(Teams.codes.length, 32);
+  assert.deepEqual(plain(Teams.divisions.map(d => d[1].length)), Array(8).fill(4));
+  assert.deepEqual([uniq(Teams.codes), uniq(Teams.codes.map(Teams.id)), uniq(Teams.codes.map(Teams.name))], [32, 32, 32]);
+  Teams.codes.forEach(c => {
+    assert.equal(Teams.byId(Teams.id(c)), c); assert.equal(Teams.byName(Teams.name(c)), c); assert.equal(Teams.code(c), c);
+    assert.ok(Teams.colors(c).length === 2 && Teams.colors(c).every(x => /^[0-9A-F]{6}$/.test(x)), c);
+  });
+});
+
+test('teams.js: agrees with ESPN\'s own ids, codes and names in the saved games', () => {
+  const { Teams } = page({}), seen = new Set();
+  FIXTURES.forEach(f => f.game.header.competitions[0].competitors.forEach(({ team }) => {
+    seen.add(team.abbreviation);
+    assert.deepEqual([Teams.id(team.abbreviation), Teams.name(team.abbreviation)], [String(team.id), team.displayName]);
+  }));
+  assert.ok(seen.size > 20);
+});
+
+test('teams.js: older codes become today\'s, only as words of their own; unknown ones are left alone', () => {
+  const { Teams } = page({});
+  assert.equal(Teams.fixCodes('BLT 30, LA 5, WAS-J.Smith'), 'BAL 30, LAR 5, WSH-J.Smith');
+  assert.equal(Teams.fixCodes("LA.Smith SD's LAST"), "LA.Smith SD's LAST");
+  assert.deepEqual([Teams.code('HST'), Teams.code('KC'), Teams.code('XX'), Teams.isOld('HST'), Teams.isOld('KC')], ['HOU', 'KC', 'XX', true, false]);
+  assert.deepEqual([Teams.name('XX'), Teams.id('XX'), Teams.byId(99), Teams.byName('Nobody'), plain(Teams.colors('XX')), Teams.id('toString'), Teams.fixCodes(null)], ['XX', '', '', '', [], '', '']);
+});
+
+test('the bots\' team codes (crews.py, players.py) are the ones in teams.js', () => {
+  const { Teams } = page({}), read = f => fs.readFileSync(path.join(__dirname, '..', 'scripts', f), 'utf8');
+  const crews = [...read('crews.py').matchAll(/"[a-z0-9 .]+": "([A-Z]{2,3})"/g)].map(m => m[1]);
+  assert.ok(crews.length >= 32); crews.forEach(c => assert.ok(Teams.codes.includes(c), c));
+  [...read('players.py').match(/TEAM = \{([^}]*)\}/)[1].matchAll(/"([A-Z]+)": "([A-Z]+)"/g)].forEach(m => assert.equal(Teams.code(m[1]), m[2]));
+});
+
+/* ---------- "may this game show as over?" ---------- */
+test('finalOk: known to have ended a delay ago, or kicked off over 12 hours ago; otherwise not', () => {
+  const { Delay } = pageAt(5000, summary([0, 0, 7])), now = T0, e = h => ({ id: 'g', date: new Date(now - h * 3600e3).toISOString() });
+  assert.equal(Delay.finalOk(e(3), now), false, 'over on ESPN, but not known to be old enough');
+  assert.equal(Delay.finalOk(e(12), now), false, 'exactly 12 hours');
+  assert.equal(Delay.finalOk({ id: 'g', date: new Date(now - 12 * 3600e3 - 1).toISOString() }, now), true);
+  assert.equal(Delay.finalOk({ id: 'g' }, now), false, 'no kickoff time');
+  Delay.checkFinal('g', null, summary([0, 0, 7]));
+  assert.equal(Delay.finalOk(e(3), now), true, 'its last play is a delay old');
+  assert.equal(Delay.finalOk({ id: 'other', date: e(3).date }, now), false);
+});
+
+test('finalOk is the only such rule: no other page script decides it for itself', () => {
+  fs.readdirSync(DIR).filter(f => /\.js$/.test(f) && f !== 'delay.js').forEach(f => assert.doesNotMatch(fs.readFileSync(path.join(DIR, f), 'utf8'), /finalSafe\([^)]*\)\s*\|\||12\s*\*\s*3600/, f));
 });

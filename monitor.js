@@ -6,7 +6,9 @@
    Sentry's code (vendor-sentry.js, made by scripts/sentry-bundle.sh) is loaded a few seconds after the page
    starts; anything that goes wrong before that waits in a short queue.
    Monitor.problem(key, info, err): a quiet failure (the page keeps going but something is wrong), reported
-   once per page visit and game; info holds numbers and codes only. */
+   once per page visit and game; info holds numbers and codes only.
+   Monitor.fail(key, err, info): something the page caught and carried on from. Writes it to the browser's console
+   and reports it as a problem. The only way the page writes to the console: whatever is written there reaches the owner. */
 "use strict";
 var MON_DSN = "https://3389c347da28c6e3864e5d58500862f7@o4512534364684288.ingest.de.sentry.io/4512534432514128";   /* the Sentry project's DSN (Settings > Client Keys); empty = reporting off */
 var MON_MAX_EVENTS = 10;      /* most reports one page visit sends, whatever happens (protects the free quota) */
@@ -23,17 +25,44 @@ var Monitor = (function () {
   }
   /* Error texts are cut short, so a long message can't carry anything from the feed. */
   function cut(s) { s = String(s == null ? "" : s); return s.length > MON_TEXT_MAX ? s.slice(0, MON_TEXT_MAX) + "…" : s; }
-  /* An error's text is only sent when it is one of the browser's own kinds of message (which name code,
-     not the game) and holds nothing shaped like a player ("K.Cousins") or ESPN's capitals ("TOUCHDOWN").
-     Anything else, such as a message built from play text, is replaced: the file and line still say where. */
-  var MON_SAFE_TEXT = /^(Cannot (read|set) propert|[\w$.\[\]'"() ]{1,60} is (not a function|not defined|not iterable|null|undefined|not an object|not a constructor)|(undefined|null) is not an object|Unexpected (token|end|identifier|character)|JSON|HTTP \d{3}$|Failed to fetch|Load failed|NetworkError|Maximum call stack|Invalid (array length|time value|date|regular expression)|Assignment to constant|Illegal invocation|Out of memory|.{0,40}WebGL|Script error|The (operation|request) (was aborted|is not allowed)|QuotaExceeded|The quota has been exceeded)/;
+  /* An error's text is only sent when it is one of the browser's own kinds of message (which name code, not the
+     game) or one the page itself writes, and holds nothing shaped like a player ("K.Cousins") or ESPN's capitals
+     ("TOUCHDOWN"). Anything else, such as a message built from play text, is replaced: the file and line still
+     say where. One pattern per kind of message, matched from the start of the text: */
+  var MON_SAFE_TEXTS = [
+    /Cannot (read|set) propert/,                              /* Chrome: something is missing */
+    /[\w$.\[\]'"() ]{1,60} is (not a function|not defined|not iterable|null|undefined|not an object|not a constructor)/,
+    /(undefined|null) is not an object/,                      /* the same in Safari */
+    /Cannot access '[\w$]+' before initialization/, /Can't find variable: [\w$]+$/, /Cannot convert undefined or null to object/,
+    /Assignment to constant/, /Illegal invocation/, /Invalid (array length|time value|date|regular expression)/, /Reduce of empty array/,
+    /Maximum call stack/, /Out of memory/, /too much recursion/, /Converting circular structure to JSON/,
+    /Unexpected (token|end|identifier|character)/, /JSON/,    /* a broken file or feed */
+    /HTTP \d{3}$/, /Failed to fetch/, /Load failed/, /NetworkError/, /The network connection was lost/, /The Internet connection appears to be offline/, /cancelled$/,
+    /Failed to execute '\w+' on '\w+'/, /The object (is in an invalid state|can not be found here)/, /An attempt was made to use an object/, /InvalidStateError/,   /* a browser function refused */
+    /The (operation|request) (was aborted|is not allowed|is insecure)/, /The play\(\) request was interrupted/, /Permission denied/,
+    /QuotaExceeded/, /The quota has been exceeded/,           /* the phone's storage is full */
+    /.{0,40}WebGL/, /3D context lost$/,                       /* the 3D chart; the last one is the page's own (chart3d.js) */
+    /ResizeObserver loop/, /Script error/
+  ];
   var MON_GAME_SHAPE = /\b[A-Z][a-z]?\.[A-Z][A-Za-z'\-]+|\b[A-Z]{4,}\b/;
+  /* Capitals that are code, not the game: technical words, and the page's own names ("reading 'FINALOK'"). */
+  var MON_CODE_WORDS = /\b(JSON|HTTP|HTML|DOCTYPE|WebGL|NaN)\b|\((reading|setting) '[A-Z_$]+'\)|^[A-Z_$]+ is not (defined|a function)$|^Can't find variable: [A-Z_$]+$/g;
   var MON_WITHHELD = "(text withheld: may hold game details)";
+  function isSafe(t) { return MON_SAFE_TEXTS.some(function (re) { return t.search(re) === 0; }) && !MON_GAME_SHAPE.test(t.replace(MON_CODE_WORDS, "")); }
+  /* Some messages quote what the browser choked on, which can be a piece of the feed. Quotes inside the piece make
+     cutting it out unreliable, so only the browser's own words are kept: the start, and an ending from this list. */
+  var MON_ENDINGS = /(Unexpected end of JSON input|is not valid JSON|is not a valid (selector|URL|enum value)|is not a child of this node|parameter \d+ is not of type '\w+'|\d+ arguments? required, but only \d+ present|The object is in an invalid state)\.?$/;
+  function fixedPart(s) {
+    var m = /^((?:\w*Error: )?Failed to execute '\w+' on '\w+': )([^]*)$/.exec(s);
+    if (m) { var e = MON_ENDINGS.exec(m[2]); return m[1] + (e ? (e.index ? "… " : "") + e[0] : "…"); }
+    m = /^((?:\w*Error: )?(?:JSON Parse error: )?(?:Unexpected|Unrecognized) (?:token|identifier|string|number))( '\S'| \S(?=[\s,]|$))?(?:( in JSON at position \d+)|[^]*)/.exec(s);
+    if (m) return m[1] + (m[2] || "") + (m[3] || "");
+    return s.replace(/^((?:\w*Error: )?Permission denied)[^]*$/, "$1").replace(/^((?:\w*Error: )?JSON[^'"]*)['"][^'"][^]*$/, "$1…");
+  }
   function clean(s) {
-    s = cut(String(s == null ? "" : s).replace(/(Unexpected token [^,]*), ".*$/, "$1"));   /* newer browsers quote the bad JSON */
+    s = cut(fixedPart(String(s == null ? "" : s)));
     if (!s || /^Problem: [\w\-]+$/.test(s)) return s;
-    var t = s.replace(/^(TypeError|ReferenceError|SyntaxError|RangeError|Error): /, "");
-    return MON_SAFE_TEXT.test(t) && !MON_GAME_SHAPE.test(t.replace(/\b(JSON|HTTP|WebGL|NaN)\b/g, "")) ? s : MON_WITHHELD;
+    return isSafe(s.replace(/^\w*Error: /, "")) ? s : MON_WITHHELD;
   }
   /* Only numbers, true/false and short codes (starting with a letter; letters, digits, _ . :) go into a
      report's details, so a score like "21-14" or a name with a space can never get in. */
@@ -76,7 +105,7 @@ var Monitor = (function () {
   /* A page file that didn't arrive (network blip, a blocker, a tab Chrome reloads in the background) breaks
      everything that relies on it. That is one problem: it is reported once, naming the file, the errors it sets
      off in the later files are not reported, and the page offers a reload instead of staying half broken. */
-  var MON_CORE = { "drivecore.js": "DriveCore", "chart2d.js": "Chart2D", "core.js": "S", "delay.js": "Delay", "feed.js": "COLORS",
+  var MON_CORE = { "drivecore.js": "DriveCore", "chart2d.js": "Chart2D", "core.js": "S", "teams.js": "Teams", "delay.js": "Delay", "feed.js": "PLAY_KIND",
     "render.js": "VIEW", "playtext.js": "PlayText", "chartspec.js": "BoxText", "drivecard.js": "DriveCard", "stats.js": "renderStats",
     "games.js": "LS", "teamcard.js": "TeamCard", "pregame.js": "Pregame", "players.js": "Players", "alerts.js": "DG",
     "live.js": "liveTick", "chat.js": "Chat", "chatui.js": "ChatUI", "main.js": "stopReplay" };
@@ -121,18 +150,24 @@ var Monitor = (function () {
     var report = /** @type {any} */ (function (Sn) { Sn.withScope(function (sc) { sc.setTag("game", g); Sn.captureException(err); }); });
     report.isError = true; send(report);
   }
-  function problem(key, info, err) {
+  function problem(key, info, err, caught) {
     var g = game(), k = key + "|" + g;
     if (once[k]) return;
     once[k] = 1;
     var data = safeInfo(info);
-    send(function (Sn) {
+    var report = /** @type {any} */ (function (Sn) {
       Sn.withScope(function (sc) {
         sc.setTag("game", g); sc.setTag("problem", key); sc.setLevel("warning");
         sc.setFingerprint(["problem", key]); sc.setContext("details", data);
         if (err) Sn.captureException(err); else Sn.captureMessage("Problem: " + key);
       });
     });
+    report.isError = !!caught; send(report);
+  }
+  function fail(key, err, info) {
+    console.warn("Problem: " + key, err || "", info || "");
+    /* Once a page file is missing, this is one of its knock-on effects, already reported as one problem. */
+    if (!missing) problem(key, info, err, true);
   }
   function start() {
     var sc = document.createElement("script");
@@ -156,5 +191,5 @@ var Monitor = (function () {
     window.addEventListener("unhandledrejection", function (e) { if (e.reason instanceof Error) error(e.reason); });
     setTimeout(start, MON_LOAD_AFTER_MS);
   }
-  return { env: env, on: on, missing: function () { return missing; }, envOf: envOf, cut: cut, safeInfo: safeInfo, clean: clean, scrub: scrub, keepCrumb: keepCrumb, problem: problem, error: error };
+  return { env: env, on: on, missing: function () { return missing; }, envOf: envOf, cut: cut, safeInfo: safeInfo, clean: clean, scrub: scrub, keepCrumb: keepCrumb, problem: problem, fail: fail, error: error };
 })();

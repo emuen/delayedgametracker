@@ -31,7 +31,7 @@ jobs:
       - name: Every script loads (syntax check)
         run: |
           fail=0
-          for f in *.js tests/*.js; do
+          for f in *.js tests/*.js scripts/*.js; do
             if [ -f "$f" ]; then node --check "$f" || fail=1; fi
           done
           exit $fail
@@ -44,6 +44,9 @@ jobs:
       - name: Unit check
         if: always()
         run: node tests/unit.js
+      - name: Harness check
+        if: always()
+        run: node tests/harness.js
       - name: Design check
         if: always()
         run: node tests/design.js

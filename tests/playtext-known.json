@@ -1,0 +1,1676 @@
+{
+ "pass_gain 4018729792410": {
+  "tidy": "T.Shough pass short right to C.Olave to ATL 45 for 11 yards."
+ },
+ "pass_gain 4018729913205": {
+  "tidy": "J.Goff pass short middle to J.Gibbs to DET 34 for 8 yards."
+ },
+ "pass_gain 4018729604327": {
+  "tidy": "D.Prescott pass short left to R.Flournoy pushed ob at BLT 29 for 9 yards."
+ },
+ "pass_big 4018730062748": {
+  "tidy": "P.Mahomes pass short right to N.Gray to LAC 21 for 31 yards."
+ },
+ "pass_big 4018729903372": {
+  "tidy": "C.Keenum pass deep left to R.Odunze to GB 47 for 20 yards."
+ },
+ "pass_big 401873005619": {
+  "tidy": "J.Allen pass deep right to J.Palmer ran ob at LV 31 for 37 yards."
+ },
+ "pass_nogain 4018729631608": {
+  "tidy": "C.Keenum pass short left to D.Swift to PHI 33 for no gain."
+ },
+ "pass_nogain 4018730263983": {
+  "tidy": "J.Fagnano pass short left to M.Andrews to BLT 44 for no gain."
+ },
+ "pass_nogain 4018730053344": {
+  "tidy": "J.Allen pass short right to D.Knox to BUF 40 for no gain."
+ },
+ "pass_loss 4018730063972": {
+  "tidy": "P.Mahomes pass short right to X.Worthy pushed ob at KC 49 for -2 yards."
+ },
+ "pass_loss 4018729774175": {
+  "tidy": "J.Herbert pass short left to K.Mitchell to LAC 10 for -3 yards."
+ },
+ "pass_loss 4018729933017": {
+  "tidy": "M.Penix pass short right to Z.Branch ran ob at ATL 37 for -8 yards."
+ },
+ "pass_inc_short 4018730462296": {
+  "tidy": "C.Stroud pass incomplete short left to X.Hutchinson."
+ },
+ "pass_inc_short 4018729761958": {
+  "tidy": "K.Cousins pass incomplete short right to B.Bowers."
+ },
+ "pass_inc_short 4018729371103": {
+  "tidy": "C.Wentz pass incomplete short left to T.Hockenson."
+ },
+ "pass_inc_deep 401872975612": {
+  "tidy": "B.Nix pass incomplete deep left to J.Waddle."
+ },
+ "pass_inc_deep 4018730584307": {
+  "tidy": "M.Penix pass incomplete deep middle to B.Collins."
+ },
+ "pass_inc_deep 4018730642890": {
+  "tidy": "A.Rodgers pass incomplete deep middle to D.Metcalf."
+ },
+ "pass_td 4018730603568": {
+  "tidy": "K.Cousins pass short middle to G.Bartholomew for 20 yards, TOUCHDOWN. PAT good.",
+  "line": "K.Cousins to G.Bartholomew, 20 yds",
+  "story": "Touchdown · 12 plays, 80 yds, 6:50 · from MIN 25",
+  "stars": [
+   "J.Jefferson · 6 catches, 43 yds",
+   "K.Cousins · 8/8, 68 yds",
+   "G.Bartholomew · 2 catches, 25 yds, TD"
+  ]
+ },
+ "pass_td 4018729803742": {
+  "tidy": "D.Prescott pass deep left to G.Pickens for 18 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "D.Prescott to G.Pickens, 18 yds",
+  "story": "Touchdown · 10 plays, 99 yds, 3:06 · from DAL 1",
+  "stars": [
+   "G.Pickens · 3 catches, 51 yds, TD",
+   "D.Prescott · 6/8, 90 yds",
+   "R.Flournoy · 1 catch, 16 yds"
+  ]
+ },
+ "pass_td 4018729503060": {
+  "tidy": "J.Burrow pass deep middle to M.Gesicki for 25 yards, TOUCHDOWN. PAT good.",
+  "line": "J.Burrow to M.Gesicki, 25 yds",
+  "story": "Touchdown · 8 plays, 64 yds, 4:14 · from CIN 36",
+  "stars": [
+   "M.Gesicki · 1 catch, 25 yds, TD",
+   "J.Burrow · 3/4, 56 yds",
+   "T.Higgins · 2 catches, 31 yds"
+  ]
+ },
+ "spike 4018729502074": {
+  "tidy": "A.Rodgers spiked the ball to stop the clock."
+ },
+ "spike 4018729234759": {
+  "tidy": "T.Shough spiked the ball to stop the clock."
+ },
+ "spike 4018730652167": {
+  "tidy": "J.Brissett spiked the ball to stop the clock."
+ },
+ "pass_lateral 4018730513055": {
+  "tidy": "J.Allen pass short left to K.Coleman to BUF 48 for 1 yard. Lateral to K.Shakir pushed ob at MIN 47 for 5 yards."
+ },
+ "pass_lateral 4018729673957": {
+  "tidy": "C.Stroud pass short right to D.Schultz to DAL 25 for 2 yards. Lateral to D.Montgomery pushed ob at DAL 6 for 19 yards."
+ },
+ "pass_lateral 4018729861345": {
+  "tidy": "D.Maye pass short middle to E.Chism to NE 43 for 4 yards. Lateral to T.Henderson pushed ob at LV 45 for 12 yards."
+ },
+ "pass_lateral_td 401872958503": {
+  "tidy": "B.Purdy pass short left to M.Evans to SF 20 for 2 yards. Lateral to D.Samuel for 80 yards, TOUCHDOWN. PAT good.",
+  "line": "B.Purdy to D.Samuel, 80 yds",
+  "story": "Touchdown · 4 plays, 85 yds, 0:52 · from SF 20",
+  "stars": [
+   "D.Samuel · 80 yds after a lateral, TD",
+   "B.Purdy · 1/2, 82 yds",
+   "C.McCaffrey · 1 carry, 3 yds"
+  ]
+ },
+ "hail_mary 4018729542040": {
+  "tidy": "G.Smith pass incomplete deep middle."
+ },
+ "hail_mary 4018730382214": {
+  "tidy": "M.Penix pass incomplete deep middle."
+ },
+ "hail_mary 4018730034231": {
+  "tidy": "D.Jones pass incomplete deep right."
+ },
+ "run_gain 4018729361101": {
+  "tidy": "K.Johnson left guard to GB 48 for 12 yards."
+ },
+ "run_gain 4018729641816": {
+  "tidy": "Q.Judkins right guard to PIT 10 for 4 yards."
+ },
+ "run_gain 4018730452642": {
+  "tidy": "B.Hall up the middle to NYJ 38 for 5 yards."
+ },
+ "run_big 4018729742372": {
+  "tidy": "O.Gordon left tackle pushed ob at MIN 11 for 53 yards."
+ },
+ "run_big 401872993737": {
+  "tidy": "Bi.Robinson left guard to ATL 32 for 20 yards."
+ },
+ "run_big 401872975826": {
+  "tidy": "D.Samuel up the middle pushed ob at DEN 43 for 22 yards."
+ },
+ "run_nogain 4018730233521": {
+  "tidy": "J.Jacobs right tackle to GB 23 for no gain."
+ },
+ "run_nogain 4018729951132": {
+  "tidy": "E.Wilson left end to DEN 45 for no gain."
+ },
+ "run_nogain 401872980243": {
+  "tidy": "J.Williams up the middle to TB 4 for no gain."
+ },
+ "run_loss 4018730273352": {
+  "tidy": "Q.Judkins left tackle to PIT 5 for -3 yards."
+ },
+ "run_loss 4018729723358": {
+  "tidy": "K.Monangai left tackle to NYJ 3 for -2 yards."
+ },
+ "run_loss 4018730183298": {
+  "tidy": "T.Etienne left guard to CAR 38 for -1 yards."
+ },
+ "run_td 4018730164295": {
+  "tidy": "D.Singletary up the middle for 30 yards, TOUCHDOWN.",
+  "line": "D.Singletary, 30 yds",
+  "story": "Touchdown · 3 plays, 81 yds, 1:29 · from NYG 19",
+  "stars": [
+   "D.Singletary · 1 carry, 30 yds, TD",
+   "C.Skattebo · 1 carry, 42 yds",
+   "M.Nabers · 1 catch, 9 yds"
+  ]
+ },
+ "run_td 4018729534151": {
+  "tidy": "J.Cook up the middle for 3 yards, TOUCHDOWN. PAT good.",
+  "line": "J.Cook, 3 yds",
+  "story": "Touchdown · 6 plays, 45 yds, 1:55 · from LAC 45",
+  "stars": [
+   "J.Cook · 3 carries, 29 yds, TD",
+   "J.Allen · 1/1, 16 yds, 1 carry, 7 yds",
+   "D.Moore · 1 catch, 16 yds"
+  ]
+ },
+ "run_td 4018729792971": {
+  "tidy": "Br.Robinson right tackle for 8 yards, TOUCHDOWN. PAT good.",
+  "line": "Br.Robinson, 8 yds",
+  "story": "Touchdown · 9 plays, 74 yds, 5:27 · from ATL 26",
+  "stars": [
+   "Bi.Robinson · 4 carries, 29 yds, 1 catch, 2 yds",
+   "M.Penix · 3/3, 39 yds",
+   "J.Dotson · 1 catch, 23 yds"
+  ]
+ },
+ "scramble 401872967124": {
+  "tidy": "C.Stroud scrambles right end pushed ob at DAL 29 for 9 yards."
+ },
+ "scramble 4018729834219": {
+  "tidy": "D.Watson scrambles left end ran ob at CLV 46 for 11 yards."
+ },
+ "scramble 4018730523229": {
+  "tidy": "J.Daniels scrambles right end to WAS 37 for 5 yards."
+ },
+ "scramble_td 4018729883376": {
+  "tidy": "J.Daniels scrambles left tackle for 26 yards, TOUCHDOWN. 2-pt good.",
+  "line": "J.Daniels, 26 yds",
+  "story": "Touchdown · 8 plays, 81 yds, 4:39 · from WSH 19",
+  "stars": [
+   "J.Daniels · 3/3, 24 yds, 1 carry, 26 yds, TD",
+   "J.Croskey-Merritt · 2 carries, 23 yds",
+   "T.McLaurin · 1 catch, 14 yds"
+  ]
+ },
+ "scramble_td 401873065309": {
+  "tidy": "J.Herbert scrambles up the middle for 22 yards, TOUCHDOWN. PAT good.",
+  "line": "J.Herbert, 22 yds",
+  "story": "Touchdown · 6 plays, 63 yds, 2:49 · from LAC 37",
+  "stars": [
+   "J.Herbert · 1/2, 22 yds, 1 carry, 22 yds, TD",
+   "T.Harris · 1 catch, 22 yds",
+   "O.Hampton · 2 carries, 15 yds"
+  ]
+ },
+ "scramble_td 4018730314927": {
+  "tidy": "J.Burrow scrambles left end for 9 yards, TOUCHDOWN. PAT good.",
+  "line": "J.Burrow, 9 yds",
+  "story": "Touchdown · 5 plays, 70 yds, 3:00 · from CIN 30",
+  "stars": [
+   "J.Burrow · 4/4, 61 yds, 1 carry, 9 yds, TD",
+   "J.Chase · 2 catches, 31 yds",
+   "T.Higgins · 1 catch, 21 yds"
+  ]
+ },
+ "kneel 4018730174325": {
+  "tidy": "M.Penix kneels to ATL 19 for -1 yards."
+ },
+ "kneel 4018729884317": {
+  "tidy": "J.Winston kneels to NYG 1 for -1 yards."
+ },
+ "kneel 4018729403921": {
+  "tidy": "B.Nix kneels to JAX 19 for -1 yards."
+ },
+ "direct_snap 4018726561395": {
+  "tidy": "A.Barner up the middle to NE 45 for 1 yard. PENALTY on SEA-A.Bradford, Offensive Offside, 4 yards, enforced at NE 46 - No Play."
+ },
+ "direct_snap 401873058335": {
+  "tidy": "J.Fields up the middle to ATL 12 for no gain."
+ },
+ "direct_snap 4018726613922": {
+  "tidy": "D.Swift left tackle to CAR 41 for 7 yards. PENALTY on CHI, Illegal Formation, 5 yards, enforced at CAR 48 - No Play."
+ },
+ "sack 4018730152064": {
+  "tidy": "G.Smith sacked at MIA 29 for -6 yards."
+ },
+ "sack 4018730234474": {
+  "tidy": "B.Young sacked at CAR 16 for -4 yards."
+ },
+ "sack 4018730623273": {
+  "tidy": "F.Mendoza sacked at LV 31 for -8 yards."
+ },
+ "sack_fum_own 4018729862271": {
+  "tidy": "K.Cousins sacked at LV 22 for -9 yards. FUMBLE, LV recovers at LV 20."
+ },
+ "sack_fum_own 4018729413705": {
+  "tidy": "J.Herbert sacked at LAC 36 for -4 yards. FUMBLE, LAC recovers at LAC 46."
+ },
+ "sack_fum_own 4018730043169": {
+  "tidy": "M.Stafford sacked at ARZ 30 for -11 yards. FUMBLE, recovered at ARZ 30.",
+  "kept by LAR": 0,
+  "kept by ARI": 0
+ },
+ "sack_fum_lost 4018729313078": {
+  "tidy": "B.Nix sacked at DEN 26 for -9 yards. FUMBLE, KC recovers at DEN 34.",
+  "kept by KC": 0
+ },
+ "sack_fum_lost 4018729513552": {
+  "tidy": "D.Jones sacked at HST 45 for -6 yards. FUMBLE, HST recovers at HST 46."
+ },
+ "sack_fum_lost 401873027461": {
+  "tidy": "D.Watson sacked at CLV 45 for -5 yards. FUMBLE, PIT recovers at CLV 45."
+ },
+ "sack_fum_td 4018730592121": {
+  "tidy": "K.McCord sacked at MIA 2 for -8 yards. FUMBLE, IND recovers at MIA -6. TOUCHDOWN. PAT good.",
+  "line": "Fumble recovered by A.Adebawore",
+  "story": "Fumble return TD on the Dolphins drive",
+  "stars": [
+   "A.Adebawore · Fumble recovery, TD"
+  ]
+ },
+ "sack_fum_td 4018729231472": {
+  "tidy": "Goff pass incomplete to Sam LaPorta."
+ },
+ "sack_fum_td 4018729463144": {
+  "tidy": "A.Rodgers sacked at PIT 21 for -9 yards. FUMBLE, NE recovers at PIT 19., TOUCHDOWN. PAT good.",
+  "line": "Fumble recovered by E.Ponder",
+  "story": "Fumble return TD on the Steelers drive",
+  "stars": [
+   "E.Ponder · Fumble recovery, 19 yd return, TD"
+  ]
+ },
+ "int_noret 4018730404919": {
+  "tidy": "D.Jones pass deep middle intended for K.Allen INTERCEPTED by C.Downs at IND 37. C.Downs to IND 37 for no gain."
+ },
+ "int_noret 4018729592682": {
+  "tidy": "K.Murray pass short middle intended for J.Addison INTERCEPTED by A.Robinson at MIN 22. A.Robinson to MIN 22 for no gain."
+ },
+ "int_noret 4018730313382": {
+  "tidy": "J.Burrow pass deep right intended for J.Chase INTERCEPTED by A.Hooker at TEN 5. A.Hooker to TEN 5 for no gain.",
+  "int": {
+   "by": "A.Hooker",
+   "at": "TEN 5",
+   "play": "(Shotgun) J.Burrow pass deep right",
+   "target": "J.Chase",
+   "from": "INTERCEPTED by A.Hooker at TEN 5. A.Hooker to TEN 5 for no gain (J.Chase).",
+   "after": "A.Hooker to TEN 5 for no gain (J.Chase).",
+   "ret": {
+    "yds": null,
+    "td": false,
+    "stop": "TEN 5"
+   },
+   "pickSixYds": null
+  }
+ },
+ "int_ret_gain 4018730532003": {
+  "tidy": "T.DeVito pass deep middle intended for M.Hollins INTERCEPTED by R.McCreary at DET 36. R.McCreary to NE 42 for 22 yards.",
+  "int": {
+   "by": "R.McCreary",
+   "at": "DET 36",
+   "play": "(Shotgun) T.DeVito pass deep middle",
+   "target": "M.Hollins",
+   "from": "INTERCEPTED by R.McCreary at DET 36. R.McCreary to NE 42 for 22 yards (M.Moses).",
+   "after": "R.McCreary to NE 42 for 22 yards (M.Moses).",
+   "ret": {
+    "yds": 22,
+    "td": false,
+    "stop": "NE 42"
+   },
+   "pickSixYds": null
+  }
+ },
+ "int_ret_gain 40187297789": {
+  "tidy": "S.Darnold pass short left intended for E.Wilson INTERCEPTED by T.Tuipulotu at LAC 44. T.Tuipulotu to LAC 48 for 4 yards.",
+  "int": {
+   "by": "T.Tuipulotu",
+   "at": "LAC 44",
+   "play": "S.Darnold pass short left",
+   "target": "E.Wilson",
+   "from": "INTERCEPTED by T.Tuipulotu at LAC 44. T.Tuipulotu to LAC 48 for 4 yards (E.Wilson).",
+   "after": "T.Tuipulotu to LAC 48 for 4 yards (E.Wilson).",
+   "ret": {
+    "yds": 4,
+    "td": false,
+    "stop": "LAC 48"
+   },
+   "pickSixYds": null
+  }
+ },
+ "int_ret_gain 4018730071853": {
+  "tidy": "D.Prescott pass short left intended for C.Lamb INTERCEPTED by B.Cisse at GB 18. B.Cisse ran ob at GB 23 for 5 yards.",
+  "int": {
+   "by": "B.Cisse",
+   "at": "GB 18",
+   "play": "(Shotgun) D.Prescott pass short left",
+   "target": "C.Lamb",
+   "from": "INTERCEPTED by B.Cisse at GB 18. B.Cisse ran ob at GB 23 for 5 yards (G.Pickens).",
+   "after": "B.Cisse ran ob at GB 23 for 5 yards (G.Pickens).",
+   "ret": {
+    "yds": 5,
+    "td": false,
+    "stop": "GB 23"
+   },
+   "pickSixYds": null
+  }
+ },
+ "int_ret_loss 4018729552662": {
+  "tidy": "S.Darnold pass short left intended for J.Smith-Njigba INTERCEPTED by S.Styles at SEA 42. S.Styles to SEA 43 for -1 yards."
+ },
+ "int_ret_loss 401872937860": {
+  "tidy": "C.Williams pass deep middle intended for L.Burden INTERCEPTED by B.Murphy at MIN 36. B.Murphy pushed ob at MIN 35 for -1 yards."
+ },
+ "int_ret_loss 4018730561856": {
+  "tidy": "C.Stroud pass short left intended for N.Collins INTERCEPTED by T.Campbell at CLV 26. T.Campbell to CLV 21 for -5 yards.",
+  "int": {
+   "by": "T.Campbell",
+   "at": "CLV 26",
+   "play": "(No Huddle, Shotgun) C.Stroud pass short left",
+   "target": "N.Collins",
+   "from": "INTERCEPTED by T.Campbell at CLV 26. T.Campbell to CLV 21 for -5 yards (D.Schultz).",
+   "after": "T.Campbell to CLV 21 for -5 yards (D.Schultz).",
+   "ret": {
+    "yds": -5,
+    "td": false,
+    "stop": "CLV 21"
+   },
+   "pickSixYds": null
+  }
+ },
+ "int_touchback 4018730061559": {
+  "tidy": "P.Mahomes pass short right intended for A.Armstrong INTERCEPTED by C.Hart at LAC -9. Touchback."
+ },
+ "int_touchback 4018730101658": {
+  "tidy": "D.Maye pass deep right intended for E.Raridon INTERCEPTED by D.Jackson at CHI -7. Touchback.",
+  "int": {
+   "by": "D.Jackson",
+   "at": "CHI -7",
+   "play": "(Shotgun) D.Maye pass deep right",
+   "target": "E.Raridon",
+   "from": "INTERCEPTED by D.Jackson at CHI -7. Touchback.",
+   "after": "Touchback.",
+   "ret": null,
+   "pickSixYds": null
+  }
+ },
+ "int_touchback 4018730294182": {
+  "tidy": "G.Smith pass deep left intended for G.Wilson INTERCEPTED by J.Chinn at LV -6. Touchback."
+ },
+ "int_td 4018730282125": {
+  "tidy": "D.Jones pass short left intended for T.Warren INTERCEPTED by R.Lane at JAX 8. R.Lane for 92 yards, TOUCHDOWN. PAT good.",
+  "line": "Intercepted by R.Lane, 92 yd return",
+  "story": "Pick-six on the Colts drive",
+  "stars": [
+   "R.Lane · INT, 92 yd return, TD"
+  ]
+ },
+ "int_td 4018729333261": {
+  "tidy": "J.Strand pass short right intended for J.Dotson INTERCEPTED by D.Lloyd at ATL 16. D.Lloyd for 16 yards, TOUCHDOWN. PAT good.",
+  "line": "Intercepted by D.Lloyd, 16 yd return",
+  "story": "Pick-six on the Falcons drive",
+  "stars": [
+   "D.Lloyd · INT, 16 yd return, TD"
+  ]
+ },
+ "int_td 4018729664393": {
+  "tidy": "J.Brissett pass short left intended for Mi.Wilson INTERCEPTED by D.Banks at NYG 2. D.Banks for 98 yards, TOUCHDOWN.",
+  "int": {
+   "by": "D.Banks",
+   "at": "NYG 2",
+   "play": " (Shotgun) J.Brissett pass short left",
+   "target": "Mi.Wilson",
+   "from": "INTERCEPTED by D.Banks at NYG 2. D.Banks for 98 yards, TOUCHDOWN.",
+   "after": "D.Banks for 98 yards, TOUCHDOWN.",
+   "ret": {
+    "yds": 98,
+    "td": true,
+    "stop": null
+   },
+   "pickSixYds": 98
+  },
+  "line": "Intercepted by D.Banks, 98 yd return",
+  "story": "Pick-six on the Cardinals drive",
+  "stars": [
+   "D.Banks · INT, 98 yd return, TD"
+  ]
+ },
+ "int_fumble 4018729614001": {
+  "tidy": "T.Shough pass short left intended for B.Lance INTERCEPTED by H.Masses at NO 43. H.Masses to NO 8 for 35 yards. FUMBLE, LV recovers at NO 4.",
+  "kept by LV": 0
+ },
+ "int_fumble 4018730543008": {
+  "tidy": "C.Klubnik pass deep right intended for G.Wilson INTERCEPTED by D.Igbinosun at 50. D.Igbinosun to NYJ 33 for 17 yards. FUMBLE, NYJ recovers at NYJ 23.",
+  "int": {
+   "by": "D.Igbinosun",
+   "at": "50",
+   "play": "(Shotgun) C.Klubnik pass deep right",
+   "target": "G.Wilson",
+   "from": "INTERCEPTED by D.Igbinosun at 50. D.Igbinosun to NYJ 33 for 17 yards (J.Ruckert; B.Hall). FUMBLES (J.Ruckert), RECOVERED by NYJ-J.Myers at NYJ 23.",
+   "after": "D.Igbinosun to NYJ 33 for 17 yards (J.Ruckert; B.Hall). FUMBLES (J.Ruckert), RECOVERED by NYJ-J.Myers at NYJ 23.",
+   "ret": {
+    "yds": 17,
+    "td": false,
+    "stop": "NYJ 33"
+   },
+   "pickSixYds": null
+  },
+  "kept by NYJ": 0
+ },
+ "fum_own 4018729643747": {
+  "tidy": "D.Watson scrambles right end to PIT 31 for 2 yards. FUMBLE, recovered at PIT 26.",
+  "kept by CLE": 0,
+  "kept by PIT": 0
+ },
+ "fum_own 4018729293872": {
+  "tidy": "J.Croskey-Merritt up the middle to PHI 19 for 2 yards. FUMBLE, WAS recovers at PHI 18.",
+  "kept by WSH": 0
+ },
+ "fum_own 4018730643610": {
+  "tidy": "A.Rodgers pass short right to J.Warren to PIT 45 for 3 yards. FUMBLE, PIT recovers at PIT 46.",
+  "kept by PIT": 0
+ },
+ "fum_lost 4018730003868": {
+  "tidy": "C.Donaldson up the middle to NYG 48 for 1 yard. FUMBLE, NYG recovers at NYG 48.",
+  "kept by NYG": 0
+ },
+ "fum_lost 4018730202011": {
+  "tidy": "J.Gibbs up the middle to GB 6 for 6 yards. FUMBLE, GB recovers at GB 8.",
+  "kept by GB": 0
+ },
+ "fum_lost 4018729903504": {
+  "tidy": "C.Keenum pass short right to R.Odunze to GB 31 for 9 yards. FUMBLE, GB recovers at GB 43.",
+  "kept by GB": 0
+ },
+ "fum_lost_ret 4018729442756": {
+  "tidy": "M.Mariota pass short left to D.Brown to WAS 18 for -6 yards. FUMBLE, DAL recovers at WAS 18. D.Winters ran ob at WAS 13 for 5 yards.",
+  "kept by DAL": 5
+ },
+ "fum_lost_ret 4018729921482": {
+  "tidy": "E.Wilson right end to SEA 11 for 2 yards. FUMBLE, SF recovers at SEA 12.",
+  "kept by SF": 1
+ },
+ "fum_lost_ret 4018729413781": {
+  "tidy": "O.Hampton up the middle to LV 46 for 2 yards. FUMBLE, LV recovers at LV 41.",
+  "kept by LV": 43
+ },
+ "fum_lost_ret_neg 4018729301688": {
+  "tidy": "T.Tracy left end to DAL 21 for 8 yards. FUMBLE, DAL recovers at DAL 19.",
+  "kept by DAL": -3
+ },
+ "fum_lost_ret_neg 4018730131542": {
+  "tidy": "D.Watson pass short right to H.Fannin to CLV 40 for 2 yards. FUMBLE, TEN recovers at CLV 41.",
+  "kept by TEN": -3
+ },
+ "fum_td 4018729922147": {
+  "tidy": "G.Holani left guard to SEA 0 for -4 yards. FUMBLE, SF recovers at SEA -4. TOUCHDOWN. PAT good.",
+  "kept by SF": 0,
+  "line": "Fumble recovered by G.Halton",
+  "story": "Fumble return TD on the Seahawks drive",
+  "stars": [
+   "G.Halton · Fumble recovery, TD"
+  ]
+ },
+ "fum_td 401872993486": {
+  "tidy": "T.Huntley pass short middle to M.Andrews to BLT 34 for 9 yards. FUMBLE, ATL recovers at BLT 36., TOUCHDOWN. PAT good.",
+  "kept by ATL": 36,
+  "line": "Fumble recovered by J.Bates",
+  "story": "Fumble return TD on the Ravens drive",
+  "stars": [
+   "J.Bates · Fumble recovery, 36 yd return, TD"
+  ]
+ },
+ "fum_td 4018729872643": {
+  "tidy": "K.Murray pass short left to M.Price to NO 12 for 7 yards. FUMBLE, NO recovers at NO 13., TOUCHDOWN. PAT missed.",
+  "kept by NO": 87,
+  "line": "Fumble recovered by J.Sanker",
+  "story": "Fumble return TD on the Vikings drive",
+  "stars": [
+   "J.Sanker · Fumble recovery, 87 yd return, TD"
+  ]
+ },
+ "fum_oob 4018730503389": {
+  "tidy": "B.Irving left tackle to CHI 33 for 25 yards. FUMBLE, out of bounds at CHI 31.",
+  "kept by CHI": 0,
+  "kept by TB": 0
+ },
+ "fum_oob 4018729614232": {
+  "tidy": "K.Miller right end to NO 49 for 5 yards. FUMBLE, out of bounds at LV 47.",
+  "kept by NO": 0,
+  "kept by LV": 0
+ },
+ "fum_oob 401873049470": {
+  "tidy": "J.Jacobs left end to NE 5 for 2 yards. FUMBLE, out of bounds at NE 3.",
+  "kept by NE": 0,
+  "kept by GB": 0
+ },
+ "fum_touchback 4018730472593": {
+  "tidy": "K.Cousins pass deep middle to M.Mayer to SF 1 for 24 yards. FUMBLE, SF recovers at SF -2. Touchback.",
+  "kept by SF": 0
+ },
+ "fum_touchback 401873025519": {
+  "tidy": "B.Mayfield to ATL 17 for -2 yards. FUMBLE, recovered at ATL 18. B.Mayfield to ATL 16 for 2 yards. Lateral to B.Irving to ATL 1 for 15 yards. FUMBLE, out of the end zone., Touchback.",
+  "kept by TB": 2,
+  "kept by ATL": 2
+ },
+ "fum_touchback 4018729251213": {
+  "tidy": "B.Mayfield scrambles up the middle to CIN 4 for 8 yards. FUMBLE, CIN recovers at CIN -3. Touchback.",
+  "kept by CIN": 0
+ },
+ "fum_aborted_own 4018730594047": {
+  "tidy": "Aborted snap. T.Bortolini FUMBLE, IND recovers at IND 24.",
+  "kept by IND": 2
+ },
+ "fum_aborted_own 4018729313721": {
+  "tidy": "Aborted snap. B.Nix FUMBLE, recovered at DEN 22.",
+  "kept by KC": 0,
+  "kept by DEN": 0
+ },
+ "fum_aborted_own 4018730581295": {
+  "tidy": "Aborted snap. M.Penix FUMBLE, recovered at KC 36.",
+  "kept by ATL": 0,
+  "kept by KC": 0
+ },
+ "fum_aborted_lost 4018730602402": {
+  "tidy": "Aborted snap. J.Williams FUMBLE, MIN recovers at GB 27.",
+  "kept by MIN": 0
+ },
+ "fum_aborted_lost 4018730264458": {
+  "tidy": "Aborted snap. J.Fagnano FUMBLE, BUF recovers at BUF 47.",
+  "kept by BUF": 0
+ },
+ "fum_aborted_lost 4018730202136": {
+  "tidy": "Aborted snap. J.Goff FUMBLE, GB recovers at DET 42.",
+  "kept by GB": 0
+ },
+ "downs 4018730211856": {
+  "tidy": "K.Cousins pass incomplete short left to C.White."
+ },
+ "downs 4018730283557": {
+  "tidy": "A.Richardson pass short left to K.Allen to IND 43 for 5 yards."
+ },
+ "downs 4018729893444": {
+  "tidy": "J.Herbert right guard to LAC 41 for no gain."
+ },
+ "ko_touchback 4018729972318": {
+  "tidy": "A.Szmyt kicks 65 yards from CLV 35 to end zone, Touchback to the BLT 35."
+ },
+ "ko_touchback 4018730394324": {
+  "tidy": "A.Szmyt kicks 65 yards from CLV 35 to end zone, Touchback to the NO 35."
+ },
+ "ko_touchback 4018730283081": {
+  "tidy": "C.Little kicks 65 yards from JAX 35 to end zone, Touchback to the IND 35."
+ },
+ "ko_return 4018729463190": {
+  "tidy": "A.Borregales kicks 62 yards from NE 35 to PIT 3. K.Wetjen to PIT 27 for 24 yards."
+ },
+ "ko_return 4018729821279": {
+  "tidy": "E.McPherson kicks 58 yards from CIN 35 to MIA 7. J.Wright to MIA 28 for 21 yards."
+ },
+ "ko_return 4018730381721": {
+  "tidy": "E.McPherson kicks 64 yards from CIN 35 to ATL 1. O.Zaccheaus to ATL 29 for 28 yards."
+ },
+ "ko_return_td 4018730291385": {
+  "tidy": "A.McNamara kicks 60 yards from NYJ 35 to LV 5. D.Laube for 95 yards, TOUCHDOWN. PAT good.",
+  "line": "D.Laube, 95 yd return",
+  "story": "Kickoff return TD",
+  "stars": [
+   "D.Laube · 95 yd return, TD"
+  ]
+ },
+ "ko_short 4018730032162": {
+  "tidy": "J.Slye kicks 43 yards from TEN 35 to IND 22, short of landing zone. PENALTY on TEN-J.Slye, Kickoff Short of Landing Zone, placed at IND 40."
+ },
+ "ko_short 401873050333": {
+  "tidy": "C.Santos kicks 42 yards from CHI 35 to TB 23, short of landing zone. PENALTY on CHI-C.Santos, Kickoff Short of Landing Zone, placed at TB 40."
+ },
+ "ko_short 4018729852503": {
+  "tidy": "R.Sanchez kicks 43 yards from IND 35 to PIT 22, short of landing zone. PENALTY on IND-R.Sanchez, Kickoff Short of Landing Zone, placed at PIT 40."
+ },
+ "ko_oob 40187292440": {
+  "tidy": "J.Slye kicks 60 yards from TEN 35 to NYJ 5, out of bounds. PENALTY on TEN-J.Slye, Kickoff Out of Bounds, placed at NYJ 40."
+ },
+ "ko_oob 40187305540": {
+  "tidy": "R.Fitzgerald kicks 60 yards from CAR 35 to NO 5, out of bounds. PENALTY on CAR-R.Fitzgerald, Kickoff Out of Bounds, placed at NO 40."
+ },
+ "ko_oob 4018730533569": {
+  "tidy": "A.Borregales kicks 55 yards from NE 35 to DET 10, out of bounds. PENALTY on NE-A.Borregales, Kickoff Out of Bounds, placed at DET 40."
+ },
+ "ko_muff_own 40187292340": {
+  "tidy": "D.Carlson kicks 60 yards from NO 35 to DET 5. MUFFED, DET recovers at DET 18."
+ },
+ "ko_muff_own 4018730132320": {
+  "tidy": "J.Slye kicks 62 yards from TEN 35 to CLV 3. MUFFED, recovered at CLV 3. J.McLaughlin to CLV 19 for 16 yards."
+ },
+ "ko_muff_own 401872960405": {
+  "tidy": "B.Aubrey kicks 56 yards from DAL 35 to BLT 9. MUFFED, recovered at BLT 21."
+ },
+ "ko_fum_lost 4018729612817": {
+  "tidy": "D.Carlson kicks 63 yards from NO 35 to LV 2. D.Laube to LV 30 for 28 yards. FUMBLE, NO recovers at LV 32.",
+  "kept by NO": 0
+ },
+ "ko_fum_lost 4018730001971": {
+  "tidy": "D.Carlson kicks 60 yards from NO 35 to NYG 5. C.Jones to NYG 27 for 22 yards. FUMBLE, NO recovers at NYG 28.",
+  "kept by NO": 0
+ },
+ "ko_fum_lost 4018729993133": {
+  "tidy": "C.Santos kicks 62 yards from CHI 35 to ATL 3. Z.Branch to ATL 29 for 26 yards. FUMBLE, CHI recovers at ATL 31.",
+  "kept by CHI": 0
+ },
+ "ko_fum_own 401873045419": {
+  "tidy": "A.Beck kicks 59 yards from NYJ 35 to KC 6. C.Allen to KC 25 for 19 yards. FUMBLE, KC recovers at KC 25.",
+  "kept by KC": 0
+ },
+ "ko_fum_own 4018729444072": {
+  "tidy": "B.Aubrey kicks 55 yards from DAL 35 to WAS 10. J.Lane to WAS 43 for 33 yards. FUMBLE, recovered at WAS 43.",
+  "kept by DAL": 0,
+  "kept by WSH": 0
+ },
+ "ko_fum_own 4018730572405": {
+  "tidy": "J.Slye kicks 58 yards from TEN 35 to JAX 7. J.Cameron to JAX 32 for 25 yards. FUMBLE, JAX recovers at JAX 29.",
+  "kept by JAX": 0
+ },
+ "onside_kept 4018730004114": {
+  "tidy": "D.Zvada kicks onside 14 yards from NYG 35 to NYG 49. J.Johnson ran ob at NYG 49 for no gain."
+ },
+ "onside_kept 4018729534477": {
+  "tidy": "C.Dicker kicks onside 10 yards from LAC 35 to LAC 45. K.Coleman to LAC 45 for no gain."
+ },
+ "onside_kept 4018730464246": {
+  "tidy": "C.Dicker kicks onside 9 yards from LAC 35 to LAC 44. M.Stewart to LAC 44 for no gain."
+ },
+ "onside_rec 4018730583661": {
+  "tidy": "J.Moody kicks onside 15 yards from ATL 35 to 50. RECOVERED by ATL-C.Blair."
+ },
+ "ko_lateral 401873047393": {
+  "tidy": "E.Pineiro kicks 65 yards from SF 35 to LV 0. D.Laube to LV 16 for 16 yards. Lateral to D.Young pushed ob at LV 37 for 21 yards."
+ },
+ "ko_lateral 4018730473538": {
+  "tidy": "E.Pineiro kicks 65 yards from SF 35 to LV 0. D.Laube to LV 18 for 18 yards. Lateral to D.Young to LV 22 for 4 yards."
+ },
+ "punt_return 4018730533995": {
+  "tidy": "J.Fox punts 48 yards to NE 28. M.Jones to NE 35 for 7 yards."
+ },
+ "punt_return 401872944423": {
+  "tidy": "T.Way punts 47 yards to DAL 27. K.Turpin to DAL 36 for 9 yards."
+ },
+ "punt_return 4018730402175": {
+  "tidy": "R.Sanchez punts 50 yards to DAL 13. J.Mingo pushed ob at DAL 25 for 12 yards."
+ },
+ "punt_ret_nogain 4018730043637": {
+  "tidy": "B.Gillikin punts 41 yards to LA 14. A.Bachman to LA 14 for no gain."
+ },
+ "punt_ret_nogain 4018730093309": {
+  "tidy": "B.Mann punts 61 yards to DAL 16. J.Mingo to DAL 16 for no gain."
+ },
+ "punt_ret_nogain 401872934544": {
+  "tidy": "K.Kroeger punts 47 yards to CIN 40. D.Meyers to CIN 40 for no gain."
+ },
+ "punt_ret_loss 4018729992755": {
+  "tidy": "T.Taylor punts 44 yards to ATL 7. O.Zaccheaus to ATL 6 for -1 yards."
+ },
+ "punt_ret_loss 401873065691": {
+  "tidy": "R.Eckley punts 51 yards to LAC 41. D.Davis to LAC 40 for -1 yards."
+ },
+ "punt_ret_loss 401872940720": {
+  "tidy": "L.Cooke punts 46 yards to DEN 12. K.Abrams-Draine to DEN 11 for -1 yards."
+ },
+ "punt_fair 401872961130": {
+  "tidy": "R.Wright punts 47 yards to LV 24, fair catch."
+ },
+ "punt_fair 4018729592013": {
+  "tidy": "J.Hekker punts 51 yards to TB 23, fair catch."
+ },
+ "punt_fair 4018729921021": {
+  "tidy": "C.Waitman punts 42 yards to SEA 8, fair catch."
+ },
+ "punt_downed 401873049779": {
+  "tidy": "M.Wishnowsky punts 50 yards to GB 2, downed."
+ },
+ "punt_downed 401872957362": {
+  "tidy": "M.Wishnowsky punts 33 yards to JAX 12, downed."
+ },
+ "punt_downed 4018729292064": {
+  "tidy": "B.Mann punts 51 yards to WAS 2, downed."
+ },
+ "punt_oob 4018730263204": {
+  "tidy": "R.Eckley punts 40 yards to BUF 27, out of bounds."
+ },
+ "punt_oob 4018729811548": {
+  "tidy": "L.Cooke punts 38 yards to PHI 38, out of bounds."
+ },
+ "punt_oob 401872975134": {
+  "tidy": "J.Crawshaw punts 57 yards to SF 6, out of bounds."
+ },
+ "punt_touchback 4018729643210": {
+  "tidy": "C.Johnston punts 45 yards to end zone, Touchback."
+ },
+ "punt_touchback 4018729234687": {
+  "tidy": "J.Fox punts 56 yards to end zone, Touchback."
+ },
+ "punt_touchback 4018729873651": {
+  "tidy": "B.Thorson punts 54 yards to end zone, Touchback."
+ },
+ "punt_muff_own 4018730462163": {
+  "tidy": "J.Scott punts 54 yards to HST 25. MUFFED, recovered at HST 24."
+ },
+ "punt_muff_own 4018729733682": {
+  "tidy": "T.Townsend punts 54 yards to BLT 29. MUFFED, out of bounds at BLT 25."
+ },
+ "punt_muff_own 401873024155": {
+  "tidy": "B.Gillikin punts 45 yards to DAL 17. MUFFED, recovered at DAL 14. J.Mingo to DAL 12 for -2 yards."
+ },
+ "punt_muff_lost 401873018761": {
+  "tidy": "R.Dixon punts 36 yards to CAR 14. MUFFED, TB recovers at CAR 18."
+ },
+ "punt_muff_lost 401872977500": {
+  "tidy": "M.Dickson punts 45 yards to LAC 23. MUFFED, SEA recovers at LAC 23."
+ },
+ "punt_muff_lost 4018726611812": {
+  "tidy": "T.Taylor punts 48 yards to CAR 22. MUFFED, CHI recovers at CAR 28."
+ },
+ "punt_fum_lost 4018729752717": {
+  "tidy": "C.Waitman punts 61 yards to DEN 28. M.Mims to DEN 29 for 1 yard. FUMBLE, SF recovers at DEN 28.",
+  "kept by SF": 0
+ },
+ "punt_fum_lost 4018730391499": {
+  "tidy": "C.Bojorquez punts 57 yards to NO 23. B.Brown to NO 20 for -3 yards. FUMBLE, CLV recovers at NO 19.",
+  "kept by CLE": 0
+ },
+ "punt_ret_td 401872959362": {
+  "tidy": "R.Dixon punts 41 yards to MIN 14. M.Price for 86 yards, TOUCHDOWN.PENALTY on MIN, Unsportsmanlike Conduct, 15 yards, enforced between downs. PAT good.",
+  "line": "M.Price, 86 yd return",
+  "story": "Punt return TD",
+  "stars": [
+   "M.Price · 86 yd return, TD"
+  ]
+ },
+ "punt_blocked 4018729263223": {
+  "tidy": "J.Scott punt is BLOCKED by S.Fehoko, recovered by LAC-A.Ingold at LAC 3."
+ },
+ "punt_blocked_td 4018730033284": {
+  "tidy": "R.Sanchez punt is BLOCKED by J.Chestnut, RECOVERED by TEN-O.Oladejo at IND 14. O.Oladejo for 14 yards, TOUCHDOWN. PENALTY on TEN, Unsportsmanlike Conduct, 15 yards, enforced between downs. PAT good.",
+  "line": "Fumble recovered by O.Oladejo",
+  "story": "Fumble return TD on the Colts drive",
+  "stars": [
+   "O.Oladejo · Fumble recovery, 14 yd return, TD"
+  ]
+ },
+ "fake_punt 4018730212574": {
+  "tidy": "A.Cole pass short middle to C.Heyward to LV 43 for 13 yards."
+ },
+ "fake_punt 401873042970": {
+  "tidy": "J.Fox pass short left to T.Martin to DET 41 for 11 yards."
+ },
+ "fake_punt 401872976166": {
+  "tidy": "M.Araiza right end to KC 42 for 12 yards."
+ },
+ "fake_fg 4018729341153": {
+  "tidy": "K.Kroeger to CIN 24 for -8 yards. FUMBLE, recovered at CIN 25. K.Kroeger pass incomplete short right.",
+  "kept by HOU": 0,
+  "kept by CIN": 0
+ },
+ "fg_good 4018729554119": {
+  "tidy": "D.Stevens 36 yard field goal is GOOD.",
+  "line": "D.Stevens, 36 yds",
+  "story": "Field goal · 13 plays, 28 yds, 7:19 · from WSH 40",
+  "stars": [
+   "D.Stevens · 36 yd FG",
+   "M.Mariota · 4/4, 27 yds, 2 carries, 4 yds",
+   "S.Diggs · 2 catches, 14 yds"
+  ]
+ },
+ "fg_good 4018730014300": {
+  "tidy": "J.Sanders 36 yard field goal is GOOD.",
+  "line": "J.Sanders, 36 yds",
+  "story": "Field goal · 7 plays, 40 yds, 0:40 · from NYJ 25",
+  "stars": [
+   "J.Sanders · 36 yd FG",
+   "G.Smith · 3/5, 40 yds",
+   "O.Cooper · 1 catch, 18 yds"
+  ]
+ },
+ "fg_good 4018729402360": {
+  "tidy": "C.Little 23 yard field goal is GOOD.",
+  "line": "C.Little, 23 yds",
+  "story": "Field goal · 11 plays, 61 yds, 5:58 · from JAX 31",
+  "stars": [
+   "B.Tuten · 3 carries, 36 yds, 1 catch, 0 yds",
+   "C.Little · 23 yd FG",
+   "P.Washington · 1 catch, 18 yds"
+  ]
+ },
+ "fg_wide_l 4018729991390": {
+  "tidy": "C.Santos 56 yard field goal is No Good, Wide Left.",
+  "line": "C.Santos, 56 yds",
+  "story": "Field goal · 6 plays, -7 yds, 2:06 · from CHI 44",
+  "stars": [
+   "K.Raymond · 1 catch, 21 yds",
+   "C.Williams · 2/3, 30 yds",
+   "R.Johnson · 1 carry, -1 yds, 1 catch, 9 yds"
+  ]
+ },
+ "fg_wide_l 4018729973559": {
+  "tidy": "A.Szmyt 48 yard field goal is No Good, Wide Left.",
+  "line": "A.Szmyt, 48 yds",
+  "story": "Field goal · 9 plays, 36 yds, 3:19 · from CLE 40",
+  "stars": [
+   "D.Watson · 2/4, 25 yds, 1 carry, 5 yds",
+   "J.Jeudy · 1 catch, 13 yds",
+   "T.Wallace · 1 catch, 12 yds"
+  ]
+ },
+ "fg_wide_l 4018729282961": {
+  "tidy": "R.Patterson 41 yard field goal is No Good, Wide Left.",
+  "line": "R.Patterson, 41 yds",
+  "story": "Field goal · 4 plays, -5 yds, 2:27 · from LV 18",
+  "stars": [
+   "D.Achane · 2 carries, 5 yds"
+  ]
+ },
+ "fg_wide_r 4018729912685": {
+  "tidy": "C.Ryland 53 yard field goal is No Good, Wide Right.",
+  "line": "C.Ryland, 53 yds",
+  "story": "Field goal · 5 plays, 31 yds, 2:41 · from ARI 34",
+  "stars": [
+   "E.Higgins · 1 catch, 38 yds",
+   "J.Brissett · 2/2, 42 yds",
+   "Mi.Wilson · 1 catch, 4 yds"
+  ]
+ },
+ "fg_wide_r 4018726581956": {
+  "tidy": "N.Folk 54 yard field goal is No Good, Wide Right.",
+  "line": "N.Folk, 54 yds",
+  "story": "Field goal · 7 plays, 19 yds, 3:26 · from PIT 45",
+  "stars": [
+   "Bi.Robinson · 2 carries, 4 yds, 1 catch, 7 yds",
+   "C.Rush · 2/3, 15 yds",
+   "D.London · 1 catch, 8 yds"
+  ]
+ },
+ "fg_wide_r 4018730223417": {
+  "tidy": "H.Butker 45 yard field goal is No Good, Wide Right.",
+  "line": "H.Butker, 45 yds",
+  "story": "Field goal · 12 plays, 70 yds, 5:44 · from KC 13",
+  "stars": [
+   "P.Mahomes · 4/6, 53 yds, 2 carries, 14 yds",
+   "T.Kelce · 1 catch, 19 yds",
+   "N.Gray · 1 catch, 19 yds"
+  ]
+ },
+ "fg_short 4018729342846": {
+  "tidy": "K.Fairbairn 58 yard field goal is No Good, Short.",
+  "line": "K.Fairbairn, 58 yds",
+  "story": "Field goal · 9 plays, 38 yds, 4:59 · from HOU 27",
+  "stars": [
+   "C.Stroud · 2/3, 18 yds, 1 carry, 14 yds",
+   "W.Marks · 3 carries, 6 yds, 1 catch, 9 yds",
+   "F.Moreau · 1 catch, 9 yds"
+  ]
+ },
+ "fg_short 4018730222098": {
+  "tidy": "H.Butker 58 yard field goal is No Good, Short.",
+  "line": "H.Butker, 58 yds",
+  "story": "Field goal · 2 plays, 4 yds, 0:07 · from SEA 44",
+  "stars": [
+   "K.Walker · 1 carry, 4 yds"
+  ]
+ },
+ "fg_doink 401872941246": {
+  "tidy": "C.Dicker 58 yard field goal is No Good, Hit Right Upright.",
+  "line": "C.Dicker, 58 yds",
+  "story": "Field goal · 8 plays, 28 yds, 3:21 · from LAC 32",
+  "stars": [
+   "O.Hampton · 3 carries, 12 yds",
+   "J.Herbert · 2/4, 16 yds",
+   "D.Njoku · 1 catch, 9 yds"
+  ]
+ },
+ "fg_doink 4018730133372": {
+  "tidy": "A.Szmyt 43 yard field goal is No Good, Hit Right Upright.",
+  "line": "A.Szmyt, 43 yds",
+  "story": "Field goal · 10 plays, 62 yds, 4:31 · from CLE 18",
+  "stars": [
+   "D.Sampson · 1 carry, 7 yds, 1 catch, 22 yds",
+   "Q.Judkins · 2 carries, 19 yds, 1 catch, 8 yds",
+   "D.Watson · 3/5, 36 yds"
+  ]
+ },
+ "fg_doink 401872962949": {
+  "tidy": "W.Lutz 43 yard field goal is No Good, Hit Left Upright.",
+  "line": "W.Lutz, 43 yds",
+  "story": "Field goal · 10 plays, 25 yds, 3:36 · from DEN 35",
+  "stars": [
+   "C.Sutton · 1 catch, 10 yds",
+   "B.Nix · 2/5, 15 yds",
+   "R.Harvey · 1 carry, 4 yds, 1 catch, 5 yds"
+  ]
+ },
+ "fg_blocked 4018730363024": {
+  "tidy": "J.Myers 33 yard field goal is BLOCKED.",
+  "line": "J.Myers, 33 yds",
+  "story": "Field goal · 13 plays, 49 yds, 6:29 · from SEA 41",
+  "stars": [
+   "Z.Charbonnet · 3 carries, 16 yds, 1 catch, 6 yds",
+   "S.Darnold · 3/4, 36 yds",
+   "A.Barner · 1 catch, 17 yds"
+  ]
+ },
+ "fg_blocked 4018730203900": {
+  "tidy": "T.Smack 35 yard field goal is BLOCKED.",
+  "line": "T.Smack, 35 yds",
+  "story": "Field goal · 4 plays, 5 yds, 1:29 · from DET 22",
+  "stars": [
+   "J.Jacobs · 1 carry, 0 yds, 1 catch, 5 yds",
+   "J.Love · 1/2, 5 yds"
+  ]
+ },
+ "fg_blocked 4018729671686": {
+  "tidy": "B.Aubrey 62 yard field goal is BLOCKED.",
+  "line": "B.Aubrey, 62 yds",
+  "story": "Field goal · 7 plays, 20 yds, 2:12 · from DAL 36",
+  "stars": [
+   "C.Lamb · 1 catch, 11 yds",
+   "T.Goodson · 2 carries, 9 yds",
+   "D.Prescott · 1/4, 11 yds"
+  ]
+ },
+ "fg_blocked_ret 4018729752223": {
+  "tidy": "E.Pineiro 54 yard field goal is BLOCKED, RECOVERED by DEN-T.Hufanga at DEN 37. T.Hufanga to DEN 42 for 5 yards. FUMBLE, DEN recovers at DEN 42.",
+  "kept by DEN": 4,
+  "line": "E.Pineiro, 54 yds",
+  "story": "Field goal · 8 plays, 46 yds, 0:41 · from SF 18",
+  "stars": [
+   "M.Evans · 2 catches, 32 yds",
+   "B.Purdy · 4/5, 41 yds, 1 carry, 5 yds",
+   "C.McCaffrey · 2 catches, 9 yds"
+  ]
+ },
+ "fg_blocked_off 4018729373475": {
+  "tidy": "C.Santos 23 yard field goal is BLOCKED, recovered by CHI-T.Taylor at MIN 12.",
+  "line": "C.Santos, 23 yds",
+  "story": "Field goal · 12 plays, 62 yds, 6:37 · from CHI 33",
+  "stars": [
+   "D.Swift · 2 carries, 3 yds, 2 catches, 33 yds",
+   "C.Williams · 3/4, 54 yds",
+   "R.Odunze · 1 catch, 15 yds"
+  ]
+ },
+ "pat_good 4018730091152": {
+  "tidy": "D.Pierce left tackle for 5 yards, TOUCHDOWN. PAT good.",
+  "line": "D.Pierce, 5 yds",
+  "story": "Touchdown · 16 plays, 62 yds, 7:07 · from PHI 24",
+  "stars": [
+   "D.Pierce · 4 carries, 16 yds, TD",
+   "T.McKee · 3/5, 33 yds",
+   "D.Cooper · 1 catch, 17 yds"
+  ]
+ },
+ "pat_good 4018729251788": {
+  "tidy": "B.Irving left end for 10 yards, TOUCHDOWN. PAT good.",
+  "line": "B.Irving, 10 yds",
+  "story": "Touchdown · 7 plays, 70 yds, 3:43 · from TB 25",
+  "stars": [
+   "B.Mayfield · 5/5, 60 yds",
+   "C.Godwin · 1 catch, 30 yds",
+   "B.Irving · 1 carry, 10 yds, 1 catch, -4 yds, TD"
+  ]
+ },
+ "pat_good 4018729883079": {
+  "tidy": "J.Winston pass short right to I.Likely for 3 yards, TOUCHDOWN. PAT good.",
+  "line": "J.Winston to I.Likely, 3 yds",
+  "story": "Touchdown · 15 plays, 59 yds, 7:03 · from NYG 37",
+  "stars": [
+   "J.Winston · 6/7, 46 yds, 1 carry, 5 yds",
+   "T.Tracy · 2 catches, 25 yds",
+   "I.Likely · 2 catches, 8 yds, TD"
+  ]
+ },
+ "pat_wide 4018729814408": {
+  "tidy": "T.Lawrence pass deep right to P.Washington for 27 yards, TOUCHDOWN. PAT missed.",
+  "line": "T.Lawrence to P.Washington, 27 yds",
+  "story": "Touchdown · 5 plays, 51 yds, 2:07 · from JAX 49",
+  "stars": [
+   "P.Washington · 1 catch, 27 yds, TD",
+   "T.Lawrence · 2/3, 46 yds",
+   "J.Meyers · 1 catch, 19 yds"
+  ]
+ },
+ "pat_wide 4018730244667": {
+  "tidy": "G.Minshew pass short middle to Mi.Wilson for 13 yards, TOUCHDOWN. PAT missed.",
+  "line": "G.Minshew to Mi.Wilson, 13 yds",
+  "story": "Touchdown · 8 plays, 80 yds, 1:03 · from ARI 20",
+  "stars": [
+   "Mi.Wilson · 3 catches, 61 yds, TD",
+   "G.Minshew · 5/5, 80 yds",
+   "T.Allgeier · 2 catches, 19 yds"
+  ]
+ },
+ "pat_wide 4018730361939": {
+  "tidy": "S.Darnold pass deep left to J.Smith-Njigba for 43 yards, TOUCHDOWN. PAT missed.",
+  "line": "S.Darnold to J.Smith-Njigba, 43 yds",
+  "story": "Touchdown · 6 plays, 55 yds, 0:38 · from SEA 29",
+  "stars": [
+   "J.Smith-Njigba · 2 catches, 55 yds, TD",
+   "S.Darnold · 2/5, 55 yds"
+  ]
+ },
+ "pat_upright 4018729583844": {
+  "tidy": "B.Purdy pass short middle to G.Kittle for 10 yards, TOUCHDOWN. PAT missed.",
+  "line": "B.Purdy to G.Kittle, 10 yds",
+  "story": "Touchdown · 10 plays, 64 yds, 4:24 · from SF 35",
+  "stars": [
+   "G.Kittle · 2 catches, 21 yds, TD",
+   "C.McCaffrey · 2 carries, 19 yds",
+   "K.Black · 2 carries, 13 yds"
+  ]
+ },
+ "pat_upright 4018729833803": {
+  "tidy": "D.Watson pass deep left to D.Boston for 29 yards, TOUCHDOWN. PAT missed.",
+  "line": "D.Watson to D.Boston, 29 yds",
+  "story": "Touchdown · 10 plays, 72 yds, 4:23 · from CLE 14",
+  "stars": [
+   "D.Boston · 2 catches, 37 yds, TD",
+   "D.Watson · 3/4, 36 yds, 1 carry, 20 yds",
+   "Q.Judkins · 3 carries, 16 yds"
+  ]
+ },
+ "pat_upright 401873023666": {
+  "tidy": "J.Love pass short middle to T.Kraft for 12 yards, TOUCHDOWN. PAT missed.",
+  "line": "J.Love to T.Kraft, 12 yds",
+  "story": "Touchdown · 10 plays, 44 yds, 3:33 · from GB 44",
+  "stars": [
+   "T.Kraft · 1 catch, 12 yds, TD",
+   "C.Watson · 1 catch, 24 yds",
+   "J.Love · 3/4, 36 yds"
+  ]
+ },
+ "pat_blocked 401872961788": {
+  "tidy": "T.Shough pass short left to J.Johnson for 2 yards, TOUCHDOWN. PAT missed.",
+  "line": "T.Shough to J.Johnson, 2 yds",
+  "story": "Touchdown · 14 plays, 84 yds, 6:45 · from NO 21",
+  "stars": [
+   "T.Shough · 4/6, 31 yds, 1 carry, 36 yds",
+   "J.Johnson · 2 catches, 8 yds, TD",
+   "T.Etienne · 5 carries, 12 yds"
+  ]
+ },
+ "pat_blocked 4018729291861": {
+  "tidy": "J.Croskey-Merritt left guard for 1 yard, TOUCHDOWN. PAT missed.",
+  "line": "J.Croskey-Merritt, 1 yds",
+  "story": "Touchdown · 13 plays, 72 yds, 4:34 · from WSH 33",
+  "stars": [
+   "J.Croskey-Merritt · 4 carries, 25 yds, TD",
+   "J.Daniels · 2/5, 31 yds, 2 carries, 14 yds",
+   "A.Williams · 1 catch, 16 yds"
+  ]
+ },
+ "pat_blocked 4018726614523": {
+  "tidy": "B.Young pass short left to J.Coker for 8 yards, TOUCHDOWN. PAT missed.",
+  "line": "B.Young to J.Coker, 8 yds",
+  "story": "Touchdown · 11 plays, 86 yds, 2:27 · from CAR 24",
+  "stars": [
+   "B.Young · 5/9, 83 yds, 1 carry, 3 yds",
+   "J.Coker · 2 catches, 21 yds, TD",
+   "T.McMillan · 2 catches, 33 yds"
+  ]
+ },
+ "two_pass_good 4018729603063": {
+  "tidy": "D.Prescott pass deep right to J.Ferguson for 19 yards, TOUCHDOWN. 2-pt good.",
+  "line": "D.Prescott to J.Ferguson, 19 yds",
+  "story": "Touchdown · 6 plays, 52 yds, 1:56 · from DAL 33",
+  "stars": [
+   "J.Ferguson · 1 catch, 19 yds, TD",
+   "D.Prescott · 2/4, 38 yds",
+   "G.Pickens · 1 catch, 19 yds"
+  ]
+ },
+ "two_pass_good 4018730303536": {
+  "tidy": "K.Murray pass short middle to T.Hockenson for 8 yards, TOUCHDOWN. 2-pt good.",
+  "line": "K.Murray to T.Hockenson, 8 yds",
+  "story": "Touchdown · 7 plays, 84 yds, 3:56 · from MIN 16",
+  "stars": [
+   "K.Murray · 4/4, 70 yds, 1 carry, 9 yds",
+   "J.Addison · 1 catch, 51 yds",
+   "T.Hockenson · 1 catch, 8 yds, TD"
+  ]
+ },
+ "two_pass_good 4018730314303": {
+  "tidy": "C.Ward pass short right to W.Robinson for 15 yards, TOUCHDOWN. 2-pt good.",
+  "line": "C.Ward to W.Robinson, 15 yds",
+  "story": "Touchdown · 8 plays, 68 yds, 3:27 · from TEN 32",
+  "stars": [
+   "C.Ward · 4/6, 61 yds",
+   "W.Robinson · 1 catch, 15 yds, TD",
+   "G.Helm · 1 catch, 25 yds"
+  ]
+ },
+ "two_pass_fail 4018730314047": {
+  "tidy": "J.Burrow pass deep left to M.Gesicki for 25 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "J.Burrow to M.Gesicki, 25 yds",
+  "story": "Touchdown · 7 plays, 73 yds, 4:16 · from CIN 27",
+  "stars": [
+   "M.Gesicki · 2 catches, 43 yds, TD",
+   "J.Burrow · 5/5, 82 yds",
+   "J.Chase · 2 catches, 29 yds"
+  ]
+ },
+ "two_pass_fail 4018730413583": {
+  "tidy": "J.Coleman right end for 9 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "J.Coleman, 9 yds",
+  "story": "Touchdown · 16 plays, 80 yds, 6:13 · from DEN 20",
+  "stars": [
+   "J.Coleman · 4 carries, 23 yds, 1 catch, 10 yds, TD",
+   "B.Nix · 6/9, 54 yds",
+   "T.Franklin · 2 catches, 17 yds"
+  ]
+ },
+ "two_pass_fail 4018729543240": {
+  "tidy": "G.Smith pass short middle to J.Ruckert for 4 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "G.Smith to J.Ruckert, 4 yds",
+  "story": "Touchdown · 10 plays, 64 yds, 3:40 · from NYJ 20",
+  "stars": [
+   "K.Sadiq · 2 catches, 46 yds",
+   "G.Smith · 4/5, 71 yds",
+   "I.Williams · 1 catch, 21 yds"
+  ]
+ },
+ "two_run_good 4018729753866": {
+  "tidy": "B.Nix pass short left to J.Waddle for 13 yards, TOUCHDOWN. 2-pt good.",
+  "line": "B.Nix to J.Waddle, 13 yds",
+  "story": "Touchdown · 8 plays, 70 yds, 4:47 · from DEN 30",
+  "stars": [
+   "R.Harvey · 1 carry, 9 yds, 2 catches, 25 yds",
+   "J.Waddle · 1 catch, 13 yds, TD",
+   "B.Nix · 3/3, 38 yds"
+  ]
+ },
+ "two_run_good 4018730634619": {
+  "tidy": "D.Prescott pass short left to C.Lamb for 1 yard, TOUCHDOWN. 2-pt good.",
+  "line": "D.Prescott to C.Lamb, 1 yds",
+  "story": "Touchdown · 14 plays, 42 yds, 2:40 · from DAL 24",
+  "stars": [
+   "D.Prescott · 7/10, 67 yds, 1 carry, 5 yds",
+   "B.Spann-Ford · 1 catch, 26 yds",
+   "G.Pickens · 2 catches, 20 yds"
+  ]
+ },
+ "two_run_good 4018729663022": {
+  "tidy": "J.Winston pass short middle to T.Johnson for 11 yards, TOUCHDOWN. 2-pt good.",
+  "line": "J.Winston to T.Johnson, 11 yds",
+  "story": "Touchdown · 11 plays, 76 yds, 5:36 · from NYG 24",
+  "stars": [
+   "J.Winston · 4/5, 81 yds",
+   "M.Fields · 1 catch, 40 yds",
+   "M.Nabers · 1 catch, 28 yds"
+  ]
+ },
+ "two_run_fail 4018730302812": {
+  "tidy": "J.Gibbs up the middle for 30 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "J.Gibbs, 30 yds",
+  "story": "Touchdown · 6 plays, 72 yds, 2:53 · from DET 28",
+  "stars": [
+   "J.Gibbs · 3 carries, 43 yds, TD",
+   "S.LaPorta · 1 catch, 19 yds",
+   "J.Goff · 1/2, 19 yds"
+  ]
+ },
+ "two_run_fail 4018729493922": {
+  "tidy": "B.Young pass short left to J.Metchie for 8 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "B.Young to J.Metchie, 8 yds",
+  "story": "Touchdown · 6 plays, 72 yds, 3:05 · from CAR 28",
+  "stars": [
+   "C.Hubbard · 3 carries, 30 yds",
+   "B.Young · 3/3, 42 yds",
+   "J.Metchie · 1 catch, 8 yds, TD"
+  ]
+ },
+ "two_def 4018730183755": {
+  "tidy": "Zyon McCollum Defensive PAT Conversion",
+  "line": "Zyon McCollum Defensive PAT Conversion",
+  "story": "Touchdown · 6 plays, 72 yds, 1:56 · from CAR 28",
+  "stars": [
+   "J.Coker · 1 catch, 9 yds",
+   "C.Hubbard · 1 carry, 8 yds",
+   "B.Young · 1/2, 9 yds"
+  ]
+ },
+ "two_def 4018730041275": {
+  "tidy": "M.Stafford pass short right to B.Corum for 15 yards, TOUCHDOWN. 2-pt failed.",
+  "line": "M.Stafford to B.Corum, 15 yds",
+  "story": "Touchdown · 12 plays, 68 yds, 6:28 · from LAR 27",
+  "stars": [
+   "B.Corum · 3 carries, 10 yds, 2 catches, 18 yds, TD",
+   "M.Stafford · 7/8, 51 yds",
+   "C.Parkinson · 2 catches, 15 yds"
+  ]
+ },
+ "safety 4018730313455": {
+  "tidy": "Demetrius Knight Jr. Safety",
+  "line": "Demetrius Knight Jr.",
+  "story": "Safety on the Titans drive",
+  "stars": [
+   "Demetrius Knight Jr. · Safety"
+  ]
+ },
+ "safety 4018729414219": {
+  "tidy": "Team Safety",
+  "line": "Team Safety",
+  "story": "Touchdown · 2 plays, 0 yds, 0:11 · from LAC 6",
+  "stars": []
+ },
+ "pen_pre_off 401872933184": {
+  "tidy": "PENALTY on CAR-R.Hunt, False Start, 5 yards, enforced at ATL 24 - No Play."
+ },
+ "pen_pre_off 4018726581719": {
+  "tidy": "PENALTY on PIT, Delay of Game, 4 yards, enforced at PIT 8 - No Play."
+ },
+ "pen_pre_off 401872656111": {
+  "tidy": "PENALTY on SEA-E.Saubert, False Start, 5 yards, enforced at 50 - No Play."
+ },
+ "pen_pre_def 4018729271778": {
+  "tidy": "PENALTY on GB-B.Cox, Neutral Zone Infraction, 5 yards, enforced at MIN 7 - No Play."
+ },
+ "pen_pre_def 401873026923": {
+  "tidy": "PENALTY on BUF-D.Walker, Encroachment, 3 yards, enforced at BUF 5 - No Play."
+ },
+ "pen_pre_def 401872974681": {
+  "tidy": "PENALTY on MIN-D.Turner, Neutral Zone Infraction, 5 yards, enforced at MIA 33 - No Play."
+ },
+ "pen_live_off 4018729801775": {
+  "tidy": "J.Daniels pass incomplete short left to C.Otton. PENALTY on TB-B.Bredeson, Offensive Holding, 10 yards, enforced at TB 48 - No Play."
+ },
+ "pen_live_off 401872938405": {
+  "tidy": "L.Jackson pass short right to D.Henry to NO 47 for 9 yards. PENALTY on BLT-L.Wester, Illegal Shift, 5 yards, enforced at BLT 44 - No Play."
+ },
+ "pen_live_off 4018729663122": {
+  "tidy": "J.Love right end to NYG 48 for 6 yards. PENALTY on ARZ-I.Seumalo, Offensive Holding, 10 yards, enforced at ARZ 46 - No Play."
+ },
+ "pen_live_def 4018730554374": {
+  "tidy": "B.Young pass incomplete short middle to J.Coker. PENALTY on NO-K.McKinstry, Defensive Pass Interference, 30 yards, enforced at CAR 34 - No Play."
+ },
+ "pen_live_def 401873061238": {
+  "tidy": "C.Beck pass incomplete deep right to R.Virgil. PENALTY on LA-M.Garrett, Defensive Offside, 5 yards, enforced at LA 29 - No Play."
+ },
+ "pen_live_def 4018730653010": {
+  "tidy": "J.Herbert pass incomplete short middle to D.Njoku. PENALTY on BLT-M.Green, Roughing the Passer, 15 yards, enforced at LAC 30 - No Play."
+ },
+ "pen_with_play 4018729441299": {
+  "tidy": "D.Prescott pass short right to G.Pickens to WAS 19 for 9 yards. PENALTY on WAS-J.Reaves, Unnecessary Roughness, 9 yards, enforced at WAS 19."
+ },
+ "pen_with_play 4018730213936": {
+  "tidy": "B.Corum up the middle to LV 8 for 3 yards. PENALTY on LV-T.Stukes, Horse Collar Tackle, 4 yards, enforced at LV 8."
+ },
+ "pen_with_play 4018729741605": {
+  "tidy": "M.Willis left end pushed ob at MIA 31 for 3 yards. PENALTY on MIN-D.Orange, Unnecessary Roughness, 15 yards, enforced at MIA 31."
+ },
+ "pen_declined 4018729752355": {
+  "tidy": "B.Purdy pass incomplete short left to G.Kittle."
+ },
+ "pen_declined 4018729703827": {
+  "tidy": "M.Stafford pass deep right to P.Nacua to PHI 35 for 32 yards."
+ },
+ "pen_declined 4018729581910": {
+  "tidy": "B.Purdy pass short middle to M.Evans to SF 47 for 9 yards."
+ },
+ "pen_offsetting 4018730073405": {
+  "tidy": "D.Prescott pass incomplete deep left to C.Lamb. Offsetting penalties, no play."
+ },
+ "pen_offsetting 4018729432862": {
+  "tidy": "B.Gillikin punts 37 yards to SEA 20, fair catch. Offsetting penalties, no play."
+ },
+ "pen_offsetting 4018729432552": {
+  "tidy": "G.Holani left end to ARZ 4 for 11 yards. Offsetting penalties, no play."
+ },
+ "pen_between 4018729343315": {
+  "tidy": "K.Fairbairn 45 yard field goal is GOOD. PENALTY on HST-K.Rutledge, Unnecessary Roughness, 15 yards, enforced between downs.",
+  "line": "K.Fairbairn, 45 yds",
+  "story": "Field goal · 8 plays, 42 yds, 2:28 · from HOU 31",
+  "stars": [
+   "C.Stroud · 2/4, 27 yds, 2 carries, 15 yds",
+   "K.Fairbairn · 45 yd FG",
+   "K.Boutte · 1 catch, 21 yds"
+  ]
+ },
+ "pen_between 4018730122513": {
+  "tidy": "J.Burrow pass short middle to T.Higgins for 13 yards, TOUCHDOWN. PAT good. PENALTY on BLT-K.Martin, Defensive Offside, 5 yards, enforced between downs.",
+  "line": "J.Burrow to T.Higgins, 13 yds",
+  "story": "Touchdown · 6 plays, 47 yds, 2:41 · from BAL 47",
+  "stars": [
+   "T.Higgins · 2 catches, 32 yds, TD",
+   "J.Burrow · 3/4, 41 yds",
+   "E.All · 1 catch, 9 yds"
+  ]
+ },
+ "pen_between 4018729293423": {
+  "tidy": "J.Daniels pass short middle to S.Diggs for 10 yards, TOUCHDOWN.PENALTY on WAS-S.Diggs, Unsportsmanlike Conduct, 15 yards, enforced between downs. PAT good.",
+  "line": "J.Daniels to S.Diggs, 10 yds",
+  "story": "Touchdown · 10 plays, 72 yds, 5:45 · from WSH 33",
+  "stars": [
+   "J.Daniels · 4/4, 53 yds, 2 carries, 15 yds",
+   "A.Williams · 1 catch, 33 yds",
+   "S.Diggs · 1 catch, 10 yds, TD"
+  ]
+ },
+ "pen_kick 401873001587": {
+  "tidy": "A.McNamara punts 53 yards to NE 43. M.Jones pushed ob at NYJ 47 for 10 yards. PENALTY on NYJ-Q.Stiggers, Player Out of Bounds on Kick, 5 yards, enforced at NYJ 47."
+ },
+ "pen_kick 4018729791182": {
+  "tidy": "N.Folk kicks 60 yards from ATL 35 to NO 5. J.Price to NO 31 for 26 yards. PENALTY on ATL-B.Bowman, Unnecessary Roughness, 15 yards, enforced at NO 31."
+ },
+ "pen_kick 401873008693": {
+  "tidy": "E.Pineiro kicks 62 yards from SF 35 to WAS 3. L.McCaffrey to WAS 28 for 25 yards. PENALTY on SF-L.Farrell, Face Mask, 15 yards, enforced at WAS 28."
+ },
+ "pen_td_null 4018729242770": {
+  "tidy": "B.Allen left tackle for 23 yards · TD nullified. PENALTY on NYJ-J.Myers, Offensive Holding, 9 yards, enforced at TEN 23 - No Play."
+ },
+ "pen_td_null 4018729902039": {
+  "tidy": "J.Love pass deep right to J.Sturdivant for 43 yards · TD nullified. PENALTY on GB-J.Sturdivant, Offensive Pass Interference, 10 yards, enforced at CHI 43 - No Play."
+ },
+ "pen_td_null 4018726591099": {
+  "tidy": "L.Jackson pass short right to J.Lane for 4 yards · TD nullified. PENALTY on BLT-J.Gwyn, Offensive Holding, 10 yards, enforced at IND 4 - No Play."
+ },
+ "pen_to_null 4018730593876": {
+  "tidy": "K.McCord pass short middle intended for O.Gordon INTERCEPTED by C.Allen at MIA 20. C.Allen to MIA 20 for no gain. PENALTY on IND-K.Harris, Illegal Contact, 5 yards, enforced at MIA 21 - No Play.",
+  "int": {
+   "by": "C.Allen",
+   "at": "MIA 20",
+   "play": "K.McCord pass short middle",
+   "target": "O.Gordon",
+   "from": "INTERCEPTED by C.Allen at MIA 20. C.Allen to MIA 20 for no gain (O.Gordon).PENALTY on IND-K.Harris, Illegal Contact, 5 yards, enforced at MIA 21 - No Play.",
+   "after": "C.Allen to MIA 20 for no gain (O.Gordon).PENALTY on IND-K.Harris, Illegal Contact, 5 yards, enforced at MIA 21 - No Play.",
+   "ret": {
+    "yds": null,
+    "td": false,
+    "stop": "MIA 20"
+   },
+   "pickSixYds": null
+  }
+ },
+ "pen_to_null 4018730363158": {
+  "tidy": "S.Darnold pass deep right intended for C.Kupp INTERCEPTED by C.Lewis at CHI -2. Touchback. PENALTY on CHI-C.Phillips, Defensive Holding, 5 yards, enforced at CHI 16 - No Play.",
+  "int": {
+   "by": "C.Lewis",
+   "at": "CHI -2",
+   "play": "S.Darnold pass deep right",
+   "target": "C.Kupp",
+   "from": "INTERCEPTED by C.Lewis at CHI -2. Touchback.PENALTY on CHI-C.Phillips, Defensive Holding, 5 yards, enforced at CHI 16 - No Play.",
+   "after": "Touchback.PENALTY on CHI-C.Phillips, Defensive Holding, 5 yards, enforced at CHI 16 - No Play.",
+   "ret": null,
+   "pickSixYds": null
+  }
+ },
+ "pen_to_null 4018729892762": {
+  "tidy": "J.Herbert pass short right intended for M.Valdes-Scantling INTERCEPTED by K.Abrams-Draine at LAC 17. K.Abrams-Draine to LAC 3 for 14 yards. PENALTY on DEN-K.Abrams-Draine, Defensive Pass Interference, 5 yards, enforced at LAC 8 - No Play.",
+  "int": {
+   "by": "K.Abrams-Draine",
+   "at": "LAC 17",
+   "play": "(Shotgun) J.Herbert pass short right",
+   "target": "M.Valdes-Scantling",
+   "from": "INTERCEPTED by K.Abrams-Draine at LAC 17. K.Abrams-Draine to LAC 3 for 14 yards (O.Gadsden).PENALTY on DEN-K.Abrams-Draine, Defensive Pass Interference, 5 yards, enforced at LAC 8 - No Play.",
+   "after": "K.Abrams-Draine to LAC 3 for 14 yards (O.Gadsden).PENALTY on DEN-K.Abrams-Draine, Defensive Pass Interference, 5 yards, enforced at LAC 8 - No Play.",
+   "ret": {
+    "yds": 14,
+    "td": false,
+    "stop": "LAC 3"
+   },
+   "pickSixYds": null
+  }
+ },
+ "pen_multi 4018729711857": {
+  "tidy": "J.Allen pass incomplete short right to D.Moore. PENALTY on NE-M.Jones, Defensive Holding, 5 yards, enforced at NE 16 - No Play. PENALTY on NE, Unsportsmanlike Conduct, 5 yards, enforced between downs."
+ },
+ "pen_multi 401872982560": {
+  "tidy": "R.Patterson kicks 43 yards from MIA 35 to CIN 22, short of landing zone. PENALTY on MIA-R.Patterson, Kickoff Short of Landing Zone, placed at CIN 40. PENALTY on CIN-E.All, Unnecessary Roughness, 15 yards, enforced between downs."
+ },
+ "pen_multi 4018730051892": {
+  "tidy": "K.Cousins pass incomplete short left to T.Tucker. PENALTY on BUF-D.Igbinosun, Defensive Holding, 5 yards, enforced at BUF 33 - No Play. PENALTY on BUF-C.Gardner-Johnson, Disqualification, 14 yards, enforced between downs."
+ },
+ "pen_placed 4018730322305": {
+  "tidy": "J.Karty kicks 44 yards from LA 35 to LAC 21, short of landing zone. PENALTY on LA-J.Karty, Kickoff Short of Landing Zone, placed at LAC 40."
+ },
+ "pen_placed 4018730612440": {
+  "tidy": "J.Karty kicks 63 yards from LA 35 to ARZ 2, out of bounds. PENALTY on LA-J.Karty, Kickoff Out of Bounds, placed at ARZ 40."
+ },
+ "pen_placed 4018729392057": {
+  "tidy": "J.Slye kicks 35 yards from TEN 35 to PHI 30, short of landing zone. PENALTY on TEN-J.Slye, Kickoff Short of Landing Zone, placed at PHI 40."
+ },
+ "pen_on_turnover 4018730234072": {
+  "tidy": "J.Williams to GB 22 for -5 yards. FUMBLE, GB recovers at GB 21. J.Love pass incomplete short right. PENALTY on GB-J.Love, Intentional Grounding, 15 yards, enforced at GB 27.",
+  "kept by GB": 0
+ },
+ "pen_on_turnover 401873025459": {
+  "tidy": "M.Penix pass short right intended for D.London INTERCEPTED by A.Anzalone at ATL 41. A.Anzalone to ATL 33 for 8 yards. PENALTY on ATL-D.London, Unnecessary Roughness, 15 yards, enforced at ATL 33.",
+  "int": {
+   "by": "A.Anzalone",
+   "at": "ATL 41",
+   "play": "M.Penix pass short right",
+   "target": "D.London",
+   "from": "INTERCEPTED by A.Anzalone at ATL 41. A.Anzalone to ATL 33 for 8 yards (D.London).PENALTY on ATL-D.London, Unnecessary Roughness, 15 yards, enforced at ATL 33.",
+   "after": "A.Anzalone to ATL 33 for 8 yards (D.London).PENALTY on ATL-D.London, Unnecessary Roughness, 15 yards, enforced at ATL 33.",
+   "ret": {
+    "yds": 8,
+    "td": false,
+    "stop": "ATL 33"
+   },
+   "pickSixYds": null
+  }
+ },
+ "pen_on_turnover 4018729774593": {
+  "tidy": "J.Herbert sacked at LAC 20 for -9 yards. FUMBLE, SEA recovers at LAC 20. PENALTY on LAC-C.Strange, Unnecessary Roughness, 10 yards, enforced at LAC 20."
+ },
+ "adm_timeout 4018730383893": {
+  "tidy": "Timeout #3 by ATL at 03:55."
+ },
+ "adm_timeout 4018729881654": {
+  "tidy": "Timeout #1 by NYG at 03:40."
+ },
+ "adm_timeout 4018729512116": {
+  "tidy": "Timeout #2 by IND at 00:39."
+ },
+ "adm_official_to 4018730121821": {
+  "tidy": "Official Timeout at 00:50."
+ },
+ "adm_official_to 4018729922468": {
+  "tidy": "Official Timeout at 13:11."
+ },
+ "adm_official_to 4018729793535": {
+  "tidy": "Official Timeout at 12:55."
+ },
+ "adm_2min 4018730241815": {
+  "tidy": "Two-Minute Warning"
+ },
+ "adm_2min 4018730421691": {
+  "tidy": "Two-Minute Warning"
+ },
+ "adm_2min 4018726573769": {
+  "tidy": "Two-Minute Warning"
+ },
+ "adm_end_q 401873003878": {
+  "tidy": "END QUARTER 1"
+ },
+ "adm_end_q 401873002940": {
+  "tidy": "END QUARTER 1"
+ },
+ "adm_end_q 4018729251009": {
+  "tidy": "END QUARTER 1"
+ },
+ "adm_end_half 401873004888": {
+  "tidy": "END QUARTER 1"
+ },
+ "adm_end_half 4018729732284": {
+  "tidy": "END QUARTER 2"
+ },
+ "adm_end_half 4018729392038": {
+  "tidy": "END QUARTER 2"
+ },
+ "adm_end_game 4018729244104": {
+  "tidy": "END GAME"
+ },
+ "adm_end_game 4018729784948": {
+  "tidy": "END GAME"
+ },
+ "adm_end_game 4018730454353": {
+  "tidy": "END GAME"
+ },
+ "adm_last_play 4018730092272": {
+  "tidy": "B.Aubrey 27 yard field goal is GOOD.",
+  "line": "B.Aubrey, 27 yds",
+  "story": "Field goal · 8 plays, 78 yds, 1:14 · from DAL 13",
+  "stars": [
+   "D.Prescott · 4/7, 78 yds",
+   "C.Lamb · 2 catches, 44 yds",
+   "B.Aubrey · 27 yd FG"
+  ]
+ },
+ "adm_last_play 4018730584624": {
+  "tidy": "M.Penix pass incomplete short left to C.Blair."
+ },
+ "adm_last_play 4018730141953": {
+  "tidy": "S.Shrader 43 yard field goal is GOOD.",
+  "line": "S.Shrader, 43 yds",
+  "story": "Field goal · 17 plays, 39 yds, 6:37 · from IND 46",
+  "stars": [
+   "S.Shrader · 43 yd FG",
+   "D.Jones · 3/4, 25 yds, 3 carries, 10 yds",
+   "L.Treadwell · 1 catch, 12 yds"
+  ]
+ },
+ "rev_chal_rev 401873065751": {
+  "tidy": "J.Herbert pass deep right to T.Harris to BLT 26 for 31 yards."
+ },
+ "rev_chal_rev 4018730601749": {
+  "tidy": "J.Love pass incomplete short left to M.Golden."
+ },
+ "rev_chal_rev 4018730543447": {
+  "tidy": "C.Klubnik pass incomplete short left to A.Mitchell."
+ },
+ "rev_chal_up 4018729401281": {
+  "tidy": "B.Nix left end to 50 for 1 yard."
+ },
+ "rev_chal_up 4018729891514": {
+  "tidy": "B.Nix up the middle to DEN 45 for 1 yard."
+ },
+ "rev_chal_up 401872924790": {
+  "tidy": "G.Smith pass incomplete short middle to M.Taylor."
+ },
+ "rev_booth_rev 401872972396": {
+  "tidy": "D.Swift right guard to NYJ 1 for 2 yards."
+ },
+ "rev_booth_rev 4018730002903": {
+  "tidy": "C.Donaldson up the middle to NYG 1 for no gain."
+ },
+ "rev_booth_rev 4018729951880": {
+  "tidy": "S.Darnold pass incomplete deep right to R.Shaheed."
+ },
+ "rev_booth_up 4018729612148": {
+  "tidy": "K.Cousins pass short left to B.Bowers pushed ob at NO 14 for 15 yards."
+ },
+ "rev_booth_up 4018729374001": {
+  "tidy": "T.Bagent pass incomplete short left to L.Burden."
+ },
+ "rev_booth_up 4018729571859": {
+  "tidy": "D.Maye scrambles up the middle to JAX 6 for 8 yards. FUMBLE, recovered at JAX 5.",
+  "kept by JAX": 0,
+  "kept by NE": 0
+ },
+ "adm_injury 4018730493453": {
+  "tidy": "D.Maye pass incomplete deep right to L.Larison."
+ },
+ "adm_injury 4018730252553": {
+  "tidy": "K.Herbert right guard to TB 43 for 9 yards."
+ },
+ "adm_injury 4018729822386": {
+  "tidy": "J.Burrow pass short middle to D.Sample to CIN 22 for 5 yards."
+ },
+ "adm_eligible 4018730553640": {
+  "tidy": "T.Shough sacked at NO 41 for -17 yards. PENALTY on CAR-J.Phillips, Horse Collar Tackle, 15 yards, enforced at CAR 42 - No Play."
+ },
+ "adm_eligible 4018730363798": {
+  "tidy": "PENALTY on CHI, Delay of Game, 4 yards, enforced at SEA 1 - No Play."
+ },
+ "adm_eligible 4018730653713": {
+  "tidy": "J.Hill right tackle to BLT 41 for 1 yard."
+ },
+ "adm_runoff 4018729644460": {
+  "tidy": "PENALTY on CLV-Z.Johnson, False Start, 5 yards, enforced at CLV 43 - No Play."
+ },
+ "adm_runoff 4018729241999": {
+  "tidy": "PENALTY on NYJ-G.Wilson, False Start, 5 yards, enforced at TEN 47 - No Play."
+ },
+ "adm_runoff 4018730471843": {
+  "tidy": "PENALTY on SF-C.McCaffrey, False Start, 5 yards, enforced at SF 27 - No Play."
+ },
+ "lat_multi 4018730634831": {
+  "tidy": "D.Prescott pass short middle to R.Flournoy to DAL 21 for 12 yards. Lateral to C.Beebe to DAL 15 for -6 yards. Lateral to T.Bass to DAL 20 for 5 yards. FUMBLE, DAL recovers at DAL 16. FUMBLE, DAL recovers at DAL 12. Lateral to D.Prescott to DAL 7 for -4 yards. Lateral to C.Brown to DAL 2 for -5 yards. Lateral to T.Steele to DAL 23 for 21 yards. FUMBLE, SF recovers at DAL 23."
+ },
+ "stub_text 401873054737": {
+  "tidy": "Josh Allen run for 1 yards, TOUCHDOWN. PAT good.",
+  "line": "Josh Allen run for 1 yds, TOUCHDOWN",
+  "story": "Touchdown · 14 plays, 46 yds, 6:27 · from BUF 37",
+  "stars": [
+   "K.Shakir · 2 carries, 18 yds",
+   "J.Cook · 4 carries, 13 yds",
+   "J.Allen · 2/3, 11 yds, 1 carry, 2 yds"
+  ]
+ },
+ "stub_text 4018729281087": {
+  "tidy": "Kirk Cousins pass to Michael Mayer for 5 yards."
+ },
+ "stub_text 4018729591699": {
+  "tidy": "Kyler Murray pass to Jordan Addison for 41 yards, TOUCHDOWN. PAT good.",
+  "line": "Kyler Murray pass to Jordan Addison for 41 yds, TOUCHDOWN",
+  "story": "Touchdown · 4 plays, 73 yds, 1:22 · from MIN 27",
+  "stars": [
+   "J.Addison · 1 catch, 30 yds",
+   "K.Murray · 1/2, 30 yds",
+   "A.Jones · 1 carry, 2 yds"
+  ]
+ },
+ "adm_other 4018726613752": {
+  "tidy": "Bryce Young pass to Tetairoa McMillan for 21 yards. Tetairoa McMillan FUMBLE, Devin Bush recovers."
+ },
+ "adm_other 4018730471924": {
+  "tidy": "Interception return by Jaden Dugger for 35 yards, TOUCHDOWN. PAT good.",
+  "line": "Interception return by Jaden Dugger for 35 yds, TOUCHDOWN",
+  "story": "Touchdown · 1 play, 35 yds, 0:17 · from LV 30",
+  "stars": []
+ },
+ "ko_fair 4018729972318": {
+  "tidy": "B.Pinion kicks 60 yards from SF 35 to LAR 5, fair catch."
+ },
+ "fg_doink_in 4018729554119": {
+  "tidy": "J.Tucker 48 yard field goal is GOOD, Hit Left Upright.",
+  "line": "J.Tucker, 48 yds",
+  "story": "Field goal · 13 plays, 28 yds, 7:19 · from WSH 40",
+  "stars": [
+   "J.Tucker · 48 yd FG",
+   "M.Mariota · 4/4, 27 yds, 2 carries, 4 yds",
+   "S.Diggs · 2 catches, 14 yds"
+  ]
+ },
+ "fg_blocked_ret 4018730363024": {
+  "tidy": "J.Myers 44 yard field goal is BLOCKED, RECOVERED by CHI-J.Johnson at CHI 30. J.Johnson to SEA 32 for 38 yards.",
+  "line": "J.Myers, 44 yds",
+  "story": "Field goal · 13 plays, 49 yds, 6:29 · from SEA 41",
+  "stars": [
+   "Z.Charbonnet · 3 carries, 16 yds, 1 catch, 6 yds",
+   "S.Darnold · 3/4, 36 yds",
+   "A.Barner · 1 catch, 17 yds"
+  ]
+ },
+ "downs_live 4018730211856": {
+  "tidy": "K.Cousins pass incomplete short left to C.White."
+ }
+}

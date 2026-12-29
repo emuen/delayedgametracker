@@ -22,6 +22,7 @@ var FEED_LAG_SAMPLES=25;        /* the lag estimate is the middle of this many r
 var SNAP_KEEP_EXTRA_MS=60000;   /* box scores are kept this much longer than the delay, as a margin */
 var EARLY_FRESH_MS=180000;      /* a game's early state is usable this long after it was read */
 var EARLY_RETRY_MS=60000;       /* and read again at most this often */
+var FINAL_LONG_AGO_MS=12*3600*1000;   /* a game that kicked off this long ago ended long ago */
 var FINAL_RETRY_MS=60000;       /* "has it ended a delay ago?" downloads at most this often per game */
 
 /* ---------- the rule ---------- */
@@ -147,6 +148,9 @@ function fetchEarly(id,done){
    the feed lag). Pass j (the summary already loaded) to check the open game without fetching it. */
 var FINALOK=load("db_finalok",{}), FINALTRY={};
 function finalSafe(id){return !!FINALOK[id]}
+/* May a game from the week's scoreboard (e) show as over? The one rule for the game list, the team card and
+   the pregame page: known to have ended a delay ago, or kicked off so long ago that it ended long ago. */
+function finalOk(e,now){return finalSafe(e.id)||now-Date.parse(e.date)>FINAL_LONG_AGO_MS}
 function checkFinal(id,done,j){
   if(FINALOK[id])return;
   var now=Date.now();
@@ -171,7 +175,7 @@ return {
   ms:delayMs, lagMs:lagMs, isDue:dueBy, happenedDue:happenedDue, newestDue:newestDue, waitMs:waitMs,
   receivedAt:playTime, dueAt:playDueAt, visible:visibleOf, markShown:markShown, holdTexts:holdTexts,
   noteFeedLag:noteFeedLag, lagEst:lagEst, pruneSnaps:pruneSnaps,
-  stateAt:delayedState, early:earlyOf, fetchEarly:fetchEarly, finalSafe:finalSafe, checkFinal:checkFinal,
+  stateAt:delayedState, early:earlyOf, fetchEarly:fetchEarly, finalSafe:finalSafe, finalOk:finalOk, checkFinal:checkFinal,
   known:{finalOk:FINALOK, finalTry:FINALTRY, early:EARLY}
 };
 })();
