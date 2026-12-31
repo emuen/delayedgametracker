@@ -23,6 +23,7 @@ async function main() {
   onWork(c);
   fs.rmSync(out, { force: true });
   if (L.git('status', '--porcelain')) throw L.stop('commit the changes first, so it is clear which version was checked');
+  if (!L.fullHistory()) throw L.stop('could not fetch the history');
   L.must('could not update ' + c.branches.work + ' from GitHub', 'git', ['pull', '-q', '--ff-only', 'origin', c.branches.work]);
   L.must('could not fetch production', 'git', ['fetch', '-q', 'origin', '+refs/heads/' + c.branches.production + ':refs/remotes/origin/' + c.branches.production]);
   const results = await C.runChecks(c, { strict: true });

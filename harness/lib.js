@@ -61,6 +61,9 @@ function run(cmd, args, o) {
 }
 const git = (...args) => run('git', args);
 function must(message, cmd, args) { const out = run(cmd, args); if (out === null) throw stop(message); return out; }
+/* Session clones often hold only the newest commit. Without the whole history git can't tell that one branch already holds
+   another, and sees a conflict that isn't there. (A fetch with a depth doesn't help: it skips branches that are up to date.) */
+function fullHistory() { return git('rev-parse', '--is-shallow-repository') !== 'true' || git('fetch', '-q', '--unshallow', 'origin') !== null; }
 /* A command line from harness.json, run in a shell. */
 function shell(line, env) {
   const r = cp.spawnSync(line, { cwd: ROOT, shell: true, encoding: 'utf8', maxBuffer: 1e8, env: Object.assign({}, process.env, env) });
@@ -107,4 +110,4 @@ function openPull(c, title, head, body) {
   return pullLink(c, n);
 }
 
-module.exports = { ROOT, NOTE, MAINT, DEFAULTS, stop, read, parseConfig, config, configProblems, loosened, run, git, must, shell, serve, findings, blocking, changedSince, hash, openPull };
+module.exports = { ROOT, NOTE, MAINT, DEFAULTS, stop, read, parseConfig, config, configProblems, loosened, run, git, must, fullHistory, shell, serve, findings, blocking, changedSince, hash, openPull };

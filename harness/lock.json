@@ -1,5 +1,5 @@
 {
- "version": "1.0.0",
+ "version": "1.0.1",
  "started": "2026-12-31",
  "checked": "2026-12-31",
  "options": [
@@ -14,15 +14,15 @@
   "harness/check.js": "5e6f2c7921110c1a12aed738d93d44a54bb01dce0bab651d5f24828817202761",
   "harness/drill.js": "67e792b5f25cb218859700daa6575c6ddaf147978961d9dba7267ece9b1e2f47",
   "harness/finish.js": "968d13a554e7c5f59967622ab57f2c79990ec8c4fc826bc17ce713f357fe81c1",
-  "harness/golive.js": "de46d534c9043d954cdd82a276ae76bc925c93a0391dce929bd170ab43cd96ef",
+  "harness/golive.js": "35b5d2e2936453b94ebccc7a57f6314ef4ef0fdf5e7d92f7bd010e14e27a6c1d",
   "harness/guide/everyday.md": "4ef958928354a16a945fcdb2618799bccfe7e08cd22bc227b335e96b2761c6c8",
   "harness/guide/going-live.md": "4f9ed16e9325be4e5464c6b5ac0017926fb9fc035bfef434367324470053f97a",
   "harness/guide/maintenance.md": "e50f30344ea78c17d7c7a5114545fb7a31c074b1f31a9908c2a096115e3888c3",
-  "harness/lib.js": "31b68d27d8ea3038d98bad2f955875371977c1d568bf50afe23d7a5e4971941c",
+  "harness/lib.js": "1cc6ac71e4cb36ea0d6471d3e50d5aed022481ec1e8d38fdcbff9625b0860f52",
   "harness/run.js": "0bf20485a162a533914de0f662a14b625b78ab165b9520183037f5310654b009",
   "harness/self-check.js": "261cfd54496573117d55ec2c7b9ada6b9ac3bb8b6acf3e431c7bc1797d5c1967",
-  "harness/start.js": "e8e9802189ac6b2eb37d6c3e33eb8e96e91e21e383136b83e20bb830fadfd97b",
-  "harness/undo.js": "a28d7c539824bbb6eb1b74f30dfb5ef6c13d6b93e62317c1ba4a240efd078fd0",
+  "harness/start.js": "ecc7fd5332b51ed34d19b8f9eaa658974ead0ce7a61ca779776ecbb4884025a1",
+  "harness/undo.js": "c58e6d9685189bc9c5df4f0e2b42aac54b154f7304c5468b83c552a504c37c4a",
   "harness/upkeep.js": "96fd9bdf5fc4e58e71eccd05045cd6bdbc1ebebe44e133ce363360e83296d0bd",
   ".claude/agents/designer.md": "3bfa28999cb3c13c52ef00bcadb4e26ade4ab13f3e5a25c002b3fff662ae3295",
   "harness/guide/design.md": "1c89b84f4dded606ab248b7df6d984151f8f40a89a4513a32bf2a5434e52b3f1"

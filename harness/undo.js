@@ -6,7 +6,7 @@ const L = require('./lib.js');
 function main(args) {
   const c = L.config(), { production, work } = c.branches;
   if (L.git('status', '--porcelain')) throw L.stop('uncommitted changes. Commit them first');
-  if (L.git('rev-parse', '--is-shallow-repository') === 'true') L.must('could not fetch the history', 'git', ['fetch', '-q', '--unshallow', 'origin']);
+  if (!L.fullHistory()) throw L.stop('could not fetch the history');
   L.must('could not reach GitHub', 'git', ['fetch', '-q', 'origin', ...[production, work].map(b => '+refs/heads/' + b + ':refs/remotes/origin/' + b)]);
   /* A release is a merge on production's own line. */
   const last = L.git('log', 'origin/' + production, '--first-parent', '--merges', '-1', '--format=%H');

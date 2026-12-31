@@ -12,9 +12,9 @@ function tools(c) {
 function branch(c) {
   const { production, work } = c.branches;
   if (L.git('status', '--porcelain')) return say('! Uncommitted changes: skipped fetching and switching branch');
-  /* Session clones are often shallow and follow one branch only. */
+  /* Session clones often follow one branch only. */
   L.git('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*');
-  if (L.git('fetch', '-q', ...(L.git('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth=200'] : []), 'origin') === null) return say('! Could not fetch from GitHub');
+  if (!L.fullHistory() || L.git('fetch', '-q', 'origin') === null) return say('! Could not fetch from GitHub');
   if (L.git('rev-parse', '-q', '--verify', 'origin/' + work) === null) return say('! There is no "' + work + '" branch on GitHub yet: create it from ' + production);
   const ahead = L.git('rev-list', '--count', 'origin/' + work + '..' + work);
   if (Number(ahead) > 0) { L.git('checkout', '-q', work); say('! ' + ahead + ' commit(s) on ' + work + ' are not pushed yet: kept, nothing fetched on top'); }
