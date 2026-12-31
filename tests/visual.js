@@ -1,13 +1,13 @@
 /* Visual check: pictures compared with saved "known good" pictures (tests/visual/), like the play check does for text.
    node tests/visual.js            draws the drive chart for a set of example plays (flat and 3D) plus key UI screens,
                                    and flags any picture that changed by more than a little (diff images: tests/out/visual-diff/)
-   node tests/visual.js --accept   saves this run as known good (finish.sh does this at go-live, like the play check)
+   node tests/visual.js --accept   saves this run as known good (the go-live does this, like the play check)
    Runs in the session only, not on GitHub: pictures depend on the machine's fonts and graphics, and the sessions all
    use the same machine image, so comparing there is steady. Covers the drawing and styling rules (drive-chart,
    info-box placement and styling, chips, cards, team colours); a flagged change is shown to the owner at go-live.
    On GitHub it compares against production drawn on the same machine in the same run (VISUAL_GOLD = the folder
    production's pictures were saved to), so the machine's fonts and graphics cancel out; there it only lists
-   changes and keeps the diff images as a download (checks.yml). */
+   changes and keeps the diff images as a download (scripts/visual-check.sh). */
 const B = require('./browser');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const DIR = __dirname, OUT = path.join(DIR, 'out'), GOLD = process.env.VISUAL_GOLD || path.join(DIR, 'visual'), DIFF = path.join(OUT, 'visual-diff');

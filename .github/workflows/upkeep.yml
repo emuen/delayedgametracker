@@ -1,10 +1,10 @@
 name: Upkeep reminder
-# Reminds the owner of outstanding maintenance as a GitHub issue (GitHub notifies him), at a rhythm that doesn't
-# interrupt building: nothing until beta has been quiet for two days. What counts and how often: scripts/upkeep.js.
-# Closing the issue means "not now". Uses no Claude tokens.
+# From the harness (foundation). Reminds the owner of outstanding maintenance as a GitHub issue, at a rhythm that
+# doesn't interrupt building: nothing until the work branch has been quiet for two days (harness/upkeep.js). Closing the
+# issue means "not now". Uses no Claude tokens. GitHub runs it from production, so it starts after the first go-live.
 on:
   schedule:
-    - cron: '37 15 * * *'    # late afternoon in Copenhagen; GitHub may run it hours late, which doesn't matter here
+    - cron: '37 15 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with: { ref: beta }    # maintenance happens on beta, so its lists are the current ones
-      - run: node scripts/upkeep.js --remind
+      - name: Look at the work branch, where maintenance happens
+        run: |
+          work=$(node -p "(require('./harness.json').branches || {}).work || 'beta'")
+          git fetch -q --depth=1 origin "$work" && git checkout -q FETCH_HEAD
+      - run: node harness/run.js upkeep --remind
         env:
           GH_TOKEN: ${{ github.token }}

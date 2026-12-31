@@ -6,7 +6,7 @@
    Each test loads the files fresh into their own sandbox, with the page's state S stood in. */
 const test = require('node:test'), assert = require('node:assert/strict');
 const vm = require('vm'), fs = require('fs'), path = require('path');
-/* The sabotage drill (scripts/drill.sh) plants one bug at a time and names it in this variable; every
+/* The sabotage drill (harness/drill.js) plants one bug at a time and names it in this variable; every
    sandbox below gets it, so the page files can switch the planted bug on. Normal runs are unaffected. */
 if (process.env.__STRYKER_ACTIVE_MUTANT__) {
   const make = vm.createContext;

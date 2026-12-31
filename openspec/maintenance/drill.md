@@ -1,6 +1,6 @@
 # Sabotage drill
 
-Last run: 2026-12-28 · `node scripts/drill.js` · planted bugs the unit check caught, per file.
+Last run: 2026-12-28 · `node harness/run.js drill` · planted bugs the unit check caught, per file.
 
 A bug that got through is a gap in tests/unit.js: add a test that fails with it (normal case, boundary, missing data), or, if it changes nothing anyone could see, leave it. The browser checks cover some of these; the drill only runs the unit check.
 

@@ -1,0 +1,25 @@
+{
+  "name": "Delay Booth",
+  "repo": "emuen/delayedgametracker",
+  "links": { "production": "https://emuen.github.io/delayedgametracker/", "beta": "https://emuen.github.io/delayedgametracker/beta/" },
+  "install": { "session": "sh scripts/install-check-tools.sh", "github": "bash scripts/install-check-tools.sh" },
+  "serve": { "run": "python3 -m http.server $CHECK_PORT", "port": 8765, "ready": "/index.html" },
+  "checks": [
+    { "name": "Files", "run": "node tests/files.js" },
+    { "name": "Unit", "run": "node tests/unit.js" },
+    { "name": "Watcher", "run": "node tests/watcher.js" },
+    { "name": "Design", "run": "node tests/design.js" },
+    { "name": "Types", "run": "node tests/types.js" },
+    { "name": "Lint", "run": "node tests/lint.js" },
+    { "name": "Play", "run": "node tests/run.js" },
+    { "name": "Delay", "run": "node tests/delay.js" },
+    { "name": "Rules", "run": "node tests/rules.js" },
+    { "name": "Load", "run": "node tests/load.js" },
+    { "name": "UI", "run": "node tests/ui.js" },
+    { "name": "Reporting", "run": "node tests/monitor.js" },
+    { "name": "Play differences", "run": "node tests/run.js", "strict": "node tests/run.js --strict", "confirm": true, "accept": "node tests/run.js --accept" },
+    { "name": "Picture differences", "run": "sh scripts/visual-check.sh", "confirm": true, "accept": "node tests/visual.js --accept" }
+  ],
+  "drill": { "files": ["delay.js", "playtext.js"], "run": "node tests/unit.js", "ignore": ["firebase", "tests/out", "tests/visual", "*.mp3"] },
+  "reviewIgnores": ["design/"]
+}

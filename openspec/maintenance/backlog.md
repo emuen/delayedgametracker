@@ -1,6 +1,6 @@
 # Maintenance backlog
 
-Craft findings from code reviews: the code works, but is harder to maintain than it should be. One item never blocks a go-live; more than ten waiting do, unless the owner says not now. Work through them as beta changes (see guide/maintenance.md); behaviour must not change.
+Craft findings from code reviews: the code works, but is harder to maintain than it should be. One item never blocks a go-live; more than ten waiting do, unless the owner says not now. Work through them as beta changes (see harness/guide/maintenance.md); behaviour must not change.
 
 Newest items are added at the end of "Open". Items marked "(on beta)" are done on beta and move to "Done" when they go live. When an item is done, move it to "Done" with the date and the release it went live in.
 
@@ -146,6 +146,13 @@ Newest items are added at the end of "Open". Items marked "(on beta)" are done o
 - Suggestion: Remove the checks in the files loaded after core.js, and keep the one in drivecore.js, which loads before it. feed.js also runs alone in the unit check, so give the test page the same stand-in.
 - Size: small
 - From: go-live lighter-page-and-upkeep (review)
+
+### M-055 A stand-in for the old reminder script
+- Where: scripts/upkeep.js
+- What: Production's reminder job still runs this file from beta until the switch to foundation's harness has gone live. After that nothing uses it.
+- Suggestion: Delete it once the go-live with the new harness is merged.
+- Size: small
+- From: switch to foundation, 31 Dec 2026
 
 ## Done
 

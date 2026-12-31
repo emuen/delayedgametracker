@@ -1,101 +1,36 @@
 name: Checks
-# Runs the play, delay, rules, UI and reporting checks after every push, including the roster and crew bots'
-# commits (their workflows start this one, because a bot's own push can't), so the latest commit
-# always has a result. A red result blocks going live (spec: openspec/specs/environments-and-release).
+# From the harness (foundation). Runs every check in harness.json after each push and on pull requests. Production's
+# ruleset requires the job "checks", so a red result blocks going live.
 on:
   push:
-    branches-ignore: [data]   # the bots' data branch has no code
+    branches-ignore: [data, undo]
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
-  group: checks-${{ github.sha }}
-  cancel-in-progress: false
+  group: checks-${{ github.event_name }}-${{ github.sha }}
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install test tools
+        with: { node-version: 22 }
+      - name: Install the project's tools
         run: |
-          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
-          npm init -y >/dev/null
-          # Pinned, so a check never turns red because a tool updated itself; update them as a beta change.
-          npm i -s playwright@1.63.0 three@0.128.0 typescript@6.0.2 eslint@10.1.0
-          npx playwright install --with-deps chromium
-          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
-          echo "THREE_JS=$RUNNER_TEMP/tools/node_modules/three/build/three.min.js" >> "$GITHUB_ENV"
-      - name: Every script loads (syntax check)
-        run: |
-          fail=0
-          for f in *.js tests/*.js scripts/*.js; do
-            if [ -f "$f" ]; then node --check "$f" || fail=1; fi
-          done
-          exit $fail
-      - name: Shared data files are readable (players.json, crews.json, ranks.json)
+          line=$(node -p "(require('./harness.json').install || {}).github || ''")
+          if [ -n "$line" ]; then bash -c "$line"; fi
+      - name: Checks
+        run: node harness/run.js check --github
+      - name: Keep what the checks drew or wrote
         if: always()
-        run: |
-          python3 -c "import json; d=json.load(open('players.json')); n=len(d['players']); print(n, 'players'); assert n >= 1700, 'players.json looks incomplete'"
-          python3 -c "import json; json.load(open('crews.json')); print('crews.json ok')"
-          python3 -c "import json; d=json.load(open('ranks.json')); assert d['season']==0, 'ranks.json in the repo must stay the empty sample (season 0); the live one is on the data branch'; print('ranks.json ok')"
-      - name: Unit check
-        if: always()
-        run: node tests/unit.js
-      - name: Harness check
-        if: always()
-        run: node tests/harness.js
-      - name: Design check
-        if: always()
-        run: node tests/design.js
-      - name: Type check
-        if: always()
-        run: node tests/types.js
-      - name: Lint check
-        if: always()
-        run: node tests/lint.js
-      - name: Serve the site
-        run: |
-          python3 -m http.server 8765 >/dev/null 2>&1 &
-          sleep 1
-      # Known good = production. On main and on go-live pull requests any difference fails; on beta and lab
-      # differences are expected (they are what the owner confirms at go-live), so they are listed, not failed.
-      - name: Play check
-        if: always()
-        run: |
-          if [ "${{ github.ref_name }}" = main ] || [ "${{ github.event_name }}" = pull_request ]; then node tests/run.js --strict; else node tests/run.js; fi
-      - name: Delay check
-        if: always()
-        run: node tests/delay.js
-      - name: Rules check
-        if: always()
-        run: node tests/rules.js
-      - name: Load check
-        if: always()
-        run: node tests/load.js
-      - name: UI check
-        if: always()
-        run: node tests/ui.js
-      - name: Reporting check
-        if: always()
-        run: node tests/monitor.js
-      # Pictures: production (main) is drawn on this same machine first, so fonts and graphics cancel out, then
-      # this commit is compared with it. Listed only (a go-live's changes are intended); the diff images are kept
-      # as a download ("visual-diff") for the go-live. Main's own run has nothing to compare and skips it.
-      - name: Visual check (listed, compared with production drawn here)
-        if: always() && github.ref_name != 'main'
-        run: |
-          git fetch -q --depth=1 origin main
-          git worktree add -q "$RUNNER_TEMP/prod" FETCH_HEAD
-          (cd "$RUNNER_TEMP/prod" && CHECK_PORT=8766 node tests/visual.js --accept >/dev/null 2>&1) || true
-          VISUAL_GOLD="$RUNNER_TEMP/prod/tests/visual" node tests/visual.js || true
-      - name: Keep the picture differences
-        if: always() && github.ref_name != 'main'
         uses: actions/upload-artifact@v4
         with:
-          name: visual-diff
-          path: tests/out/visual-diff/
+          name: check-output
+          path: |
+            tests/out/
+            harness/out/
           if-no-files-found: ignore
           retention-days: 14
