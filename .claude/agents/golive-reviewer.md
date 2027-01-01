@@ -15,12 +15,12 @@ Branch names are in `harness.json` (production is normally `main`).
 
 ## Read first
 1. `CLAUDE.md`, then **`guide/review.md`: what matters most in this project.** Its checks come before everything below.
-2. Go-live and follow-up: the change's `proposal.md` and spec deltas, which say what this release is meant to do.
+2. Go-live and follow-up: the change's `proposal.md`, spec deltas and `thinking.md`, which say what this release is meant to do.
 3. The specs in `openspec/specs/` for every area the code touches.
 
 ## Correctness
 1. **The project's own first rules,** from `guide/review.md`.
-2. **Spec conflicts.** Does it break a requirement, or do something the proposal doesn't mention?
+2. **Spec conflicts.** Does it break a requirement, or leave out an edge case listed in `thinking.md`? New behaviour that no spec delta covers, or that the proposal passes off as a tweak, is a risk: it was never thought through.
 3. **Bugs and edge cases.** Wrong conditions, missing or odd data, errors that stop the program, things that pile up over time, being offline.
 4. **Weakened safeguards.** A test deleted, loosened or made to pass without testing anything; a limit raised; an error swallowed.
 5. **Secrets and personal data** in the code, the logs or what is sent elsewhere.

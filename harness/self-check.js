@@ -1,8 +1,8 @@
 /* The harness checks itself, first in every run: the shared files are untouched, the settings make sense, the guide
-   is short and points at things that exist. Returns a list of problems in words. */
+   is short and points at things that exist, and every rule in an open spec change was thought through. Returns a list of problems in words. */
 "use strict";
 const fs = require('fs'), path = require('path');
-const L = require('./lib.js');
+const L = require('./lib.js'), T = require('./thinking.js');
 const words = t => t.split(/\s+/).filter(Boolean).length;
 
 function problems(root) {
@@ -27,6 +27,7 @@ function problems(root) {
   let own = []; try { own = fs.readdirSync(path.join(root, 'guide')).filter(f => f.endsWith('.md')); } catch (e) { /* said above */ }
   own.forEach(f => { if (!named.has('guide/' + f)) out.push('guide/' + f + ' is not mentioned in CLAUDE.md, so nobody will read it'); });
   if (/FILL-IN/.test(guide + extra + JSON.stringify(c))) out.push('there is still a FILL-IN in CLAUDE.md, guide/review.md or harness.json');
+  out.push(...T.problems(root));
   return out;
 }
 module.exports = { problems };

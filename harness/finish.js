@@ -3,7 +3,7 @@
    backlog, "known good" is saved, the change is archived, and the pull request is opened for the owner. */
 "use strict";
 const fs = require('fs'), path = require('path');
-const L = require('./lib.js'), G = require('./golive.js'), U = require('./upkeep.js');
+const L = require('./lib.js'), G = require('./golive.js'), U = require('./upkeep.js'), T = require('./thinking.js');
 const BACKLOG = L.MAINT + '/backlog.md';
 
 /* Moves open craft findings from a review into the backlog. Pure: [review, backlog] in, [review, backlog, number] out. */
@@ -37,6 +37,7 @@ function reasons(c, dir) {
       : 'changed after the review, so nobody independent has seen it: run the golive-reviewer agent as a follow-up (' + since.join(', ') + ')');
     L.blocking(L.findings(review)).forEach(f => out.push('finding still open: ' + f.title));
   }
+  T.problems().forEach(t => out.push(t));
   G.openReviews().forEach(f => out.push('finding still open in a full review: ' + f));
   U.pastLimit().forEach(i => out.push('upkeep past its limit, do it or ask the owner: ' + i.text));
   return out;

@@ -4,8 +4,9 @@ context: |
   Delay Booth: a personal NFL tracker page held back by the user's delay. The owner is a
   product manager, not a coder: write proposals and specs in plain words he can approve.
   Most important rule: never show anything ahead of the delay (spec delay-and-spoilers).
-  Lab and beta changes need no spec; specs are written at go-live from the running note
-  in changes/next-release/proposal.md. See harness/guide/going-live.md.
+  New features, new or changed rules and anything that could spoil are challenged, specced and
+  approved before they are built, in changes/next-release: harness/guide/new-behaviour.md.
+  Small tweaks and lab need no spec; tweaks get a line in its proposal.md.
 
 rules:
   specs:

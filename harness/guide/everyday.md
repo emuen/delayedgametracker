@@ -9,8 +9,15 @@ The same in every project that uses the harness. Branch names below are the defa
 
 `node harness/run.js start` gets a session onto an up-to-date beta and prints what is pending. In Claude Code it runs by itself; in a chat, run it by hand. Deal with lines starting with `!` first.
 
+## First: tweak or new behaviour?
+- **New feature, new or changed rule, or anything that touches what must never go wrong:** read `new-behaviour.md` in this folder and follow it. You challenge the idea and bring the edge cases, he decides, the spec is written and approved, and only then do you build.
+- **Small tweak, or a bug that breaks a rule that already exists:** straight to the fast loop.
+- **Lab:** no spec. It gets one when he wants it on beta.
+
+Say what you think also about a tweak: if it works against a rule or makes something worse, tell him before you build it.
+
 ## The fast loop
-No spec and no full test run. Going live is a separate gate, only when the owner says so.
+No full test run. Going live is a separate gate, only when the owner says so.
 1. Make the change on beta.
 2. Run the checks that fit it: `node harness/run.js check <name> ...`. Fix and repeat until they pass, **at most three tries at the same problem**, then stop and tell the owner what is in the way. Never make a check pass by weakening it.
 3. Commit and push.
@@ -23,7 +30,7 @@ The owner tries it himself and replies in batches.
 - **Fix the cause, not the example.** Find the rule behind a problem and fix the whole class of cases. Every bug fixed gets a test that would have caught it.
 - **Everything new has to earn its place:** a component, a library, a file, a check. Reuse first.
 - **A rule that matters gets a check.** Written rules are requests; a check is what stops a mistake. Write a rule down only when it takes judgement.
-- **A new rule from the owner** goes in the running note now and into a spec at go-live, not only into a guide.
+- **A new rule from the owner** goes into the spec now (`new-behaviour.md`), not only into a guide or the running note.
 - **Only the owner makes a rule easier to pass:** raising a limit, dropping a check, adding a "not now". Ask first. The go-live pull request lists every such change.
 - **Reports are a few lines:** what changed, the full link to try it on a line of its own, anything to decide. No recaps.
 - **Tokens are the owner's budget.** Sessions and helper agents run on Sonnet; only the go-live reviewer runs on Opus. Make small and medium changes directly, and use no reviewer in the fast loop.
